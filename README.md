@@ -51,7 +51,7 @@ eddie/            core package (stdlib-only)
 eddie/adapters/   format adapters (24 registered)
 eddie/reports/    json / csv / markdown / html renderers
 scripts/          synthetic corpus generator
-tests/            92 automated tests incl. security tests
+tests/            124 automated tests incl. security + acceptance tests
 data/  reports/   generated at runtime (gitignored)
 ```
 
