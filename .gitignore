@@ -21,3 +21,4 @@ synthetic/
 # OS / editor
 .DS_Store
 *.swp
+hermes_session_backup.json

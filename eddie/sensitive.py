@@ -74,6 +74,12 @@ PATTERNS: dict[str, re.Pattern] = {
         r"([^\s\"',;}\]]{4,})\3?"),
 }
 
+# credential embedded in a connection string (scheme://user:secret@host).
+# Not a 11th detection type: reported as secret_assignment, protected by
+# full redaction of the secret segment (EDD-013 connection strings).
+_CONN_RE = re.compile(
+    r"(?i)\b([a-z][a-z0-9+.\-]*://[^/\s:@\"']+):([^\s/@\"']{4,})(@)")
+
 PSEUDONYM_TYPES = {"email", "phone_mx", "rfc_mx", "curp_mx", "ssn_us"}
 REDACT_TYPES = {"credit_card", "password", "api_key", "auth_token",
                 "secret_assignment"}
@@ -128,6 +134,7 @@ _SCRUB_STEPS: list[tuple[re.Pattern, object]] = [
     # patterns), then pseudonyms, strongest identifiers first
     (PATTERNS["api_key"], lambda m: _redacted("api_key")),
     (PATTERNS["auth_token"], lambda m: _redacted("auth_token")),
+    (_CONN_RE, lambda m: f"{m.group(1)}:{_redacted('password')}{m.group(3)}"),
     (PATTERNS["password"], _rep_secret("password")),
     (PATTERNS["secret_assignment"], _rep_secret("secret_assignment")),
     (PATTERNS["credit_card"],
@@ -201,6 +208,14 @@ def scrub_payload(obj, _key: str | None = None, _stats: dict | None = None):
                 while f"{base}#conflict{i}" in result:
                     i += 1
                 nk = f"{base}#conflict{i}"
+            # credential field context: scalar values are redacted even
+            # without an inline keyword (structured configuration, EDD-013)
+            if isinstance(k, str) and k.strip().lower() in CRED_FIELDS \
+                    and isinstance(v, (str, int, float)) \
+                    and not isinstance(v, bool):
+                result[nk] = _redacted("password")
+                _stats["values_scrubbed"] += 1
+                continue
             result[nk] = scrub_payload(v, hint, _stats)
         if _stats["key_collisions"]:
             result["__scrub_key_collisions__"] = _stats["key_collisions"]
@@ -224,6 +239,10 @@ def classify_identity(value: str, column: str | None = None,
     v = (value or "").strip()
     if not v:
         return None
+    # credential column context: any value under a credential field is a
+    # credential assignment (EDD-013 structured configuration)
+    if (column or "").strip().lower() in CRED_FIELDS:
+        return "password"
     if PATTERNS["curp_mx"].fullmatch(v):
         return "curp_mx"
     if PATTERNS["ssn_us"].fullmatch(v):
@@ -256,7 +275,7 @@ def protect_identity(value: str, column: str | None = None,
     if itype in REDACT_TYPES:  # card: full redaction, no identity key
         return "redacted", _redacted(itype), _redacted(itype)
     display = mask_display(itype, value)
-    return f"pseudo:{itype}", _pseudo_token(itype, value), display
+    return "pseudo", _pseudo_token(itype, value), display
 
 
 def mask_display(itype: str, value: str) -> str:
@@ -293,6 +312,14 @@ def scan_text(text: str) -> dict:
         hits = PATTERNS[name].findall(text)
         if hits:
             add(name, len(hits), [_redacted(name)])
+    conn_hits = _CONN_RE.findall(text)
+    if conn_hits:
+        prev = out.get("secret_assignment")
+        if prev:
+            prev["count"] += len(conn_hits)
+        else:
+            add("secret_assignment", len(conn_hits),
+                [_redacted("secret_assignment")])
     cc = [h for h in PATTERNS["credit_card"].findall(text)
           if _luhn_ok(h if isinstance(h, str) else "")]
     if cc:
