@@ -1,5 +1,124 @@
 # Changelog
 
+## v0.1.3 — 2026-12-05 (correctness, integration & secure-deployment readiness)
+Corrective release for requirements EDD-023 … EDD-040 identified during
+independent human-operated acceptance testing of v0.1.2. Schema remains
+version 3 (no migration needed; pseudonym tag scheme changed, see
+EDD-028). Suite: **312 tests, 0 failures, 18 documented skips** (all
+18 are OS-gated boundary probes blocked by this host — skips are
+blockers, not passes). Acceptance report:
+`reports/EDDiE_v0.1.3_ACCEPTANCE.md`.
+
+### Fixed
+- **EDD-023** `discover --out` exposes the output-directory capability
+  through the public CLI; all four report formats (json/csv/markdown/
+  html + `all`) honour it. The documented comprehensive command now
+  runs with no Python workaround. Standalone `report --out` unchanged.
+  Subprocess-tested end to end.
+- **EDD-024** Exit semantics: `discover --full` no longer returns 0 on
+  unsuccessful completion. Machine-readable outcome map now: 0 complete,
+  1 execution failure, 2 authorization failure, 3 usage, 4 **partial
+  completion**, 5 **security refusal**, 6 interrupted. Process exit
+  code, `--json` status and pipeline `overall` agree (subprocess-tested).
+- **EDD-026** New files now invalidate derived analysis (the invalidator
+  considered only changed/gone). Restored files (which return as new)
+  and re-canonicalised duplicates invalidate too; inventory revisions
+  drive analytical freshness; unchanged datasets are not spuriously
+  invalidated.
+- **EDD-027** Report freshness is decided by a dedicated dependency
+  fingerprint (inventory revision, per-stage generations, formats,
+  destination, artifact existence, schema version), never the generic
+  stage-freshness check. Missing artifacts are never "successful reuse";
+  same-second regeneration writes `-2`/`-3` suffixed files so historical
+  reports are never overwritten.
+- **EDD-029** A skipped-on-resume stage keeps its prior analytical
+  outcome (`status: "skipped"` + `analytical_outcome: completed|
+  completed_partial|failed`); overall outcome is computed from
+  analytical outcomes only — resume can no longer turn partial analysis
+  into "completed success". (Documented assertion rename in
+  `tests/test_generations_v012.py`, with a strengthened carry assertion.)
+- **EDD-030** Cumulative unresolved inspection errors are exposed in
+  report provenance (`provenance.unresolved_errors`) and keep the
+  overall outcome `partial`; a successful incremental run cannot hide
+  open adapter errors. Latest-run stats, cumulative coverage, active
+  unresolved and resolved errors are distinguished.
+- **EDD-031** Inspection revision semantics documented in provenance
+  (`provenance.inspection`): one current row per file (freshness via
+  inventory revision); the generation counter counts completed
+  inspection executions for provenance.
+- **EDD-028** Pseudonym tags were 16 base32 chars (80 bits) while the
+  CLI claimed 128. Tags are now **26 chars = 130 effective bits** with
+  scheme domain separation (`PSEUDONYM_SCHEME="p2-t130"` mixed into the
+  MAC message): legacy tags are never produced and cryptographically
+  unreachable under the same key. `PROTECTION_VERSION=0.1.3-p3` marks
+  affected stages stale automatically; no silent interchanging of
+  schemes (type/scope/key-version separation retained).
+
+### Implemented
+- **EDD-032** Corporate mode (`EDDIE_MODE=corporate`) fails CLOSED
+  before any work on absent/unreadable/malformed/<256-bit keys, loose
+  file modes, key-version mismatch, missing/default scope, or env-var
+  keys (exit 5, `corporate_key_error`); no ephemeral degradation.
+  `keys status` stays runnable as a non-disclosing diagnostic (exit 5
+  when invalid). `rotation_fingerprint()` (non-secret) is baked into
+  the sensitive/entities policy hashes so key/version/scope changes
+  invalidate affected analysis. Cross-process identity stability proven
+  with the same key across independent CLI invocations.
+- **EDD-033** Restricted execution gateway (`eddie/gateway.py`):
+  structured requests carry only dataset IDs; deny-all field policy
+  (host-authority fields refused by name at any depth); administrator
+  policy catalog (image by digest, run identity, limits, key reference,
+  scope, exposure, per-agent grants); ExecutionSpec validated and
+  digest-bound; append-only audit carrying no argv/secrets/paths;
+  MockExecutor + evaluation-only scaffold CLI. No privileged service
+  installed.
+- **EDD-037** `ops/run_readonly_docker.sh` rewritten spec-driven:
+  accepts only `--spec`; positional source/output, trailing arguments,
+  `EDDIE_IMAGE/UID/GID` overrides and the live-repository mount removed;
+  spec digest re-verified and structurally revalidated before exec
+  (root uid, `--privileged`, `--cap-add`, docker.sock, host network all
+  refused).
+- **EDD-036** Deny-all `.dockerignore` (only `eddie/` + `schema/`
+  included; explicit exclusions for Git, DBs, reports, keys, `.env`,
+  `hermes_session_backup.json`, logs, venvs, fixtures); Dockerfile uses
+  explicit enumerated COPY; `scripts/build_image.sh` (administrator)
+  builds, writes a build manifest with the immutable image ID as the
+  authority, and fails on forbidden image content.
+- **EDD-038** Explicit container paths: `/source` ro, `/output` rw,
+  `/output/eddie.db`, `/output/reports`, key mounted read-only at
+  `/run/eddie/keys/pseudo.key`; source/output equality and ancestor/
+  descendant overlap refused in both directions (normalised); key never
+  under source/output; root filesystem read-only; tmpfs scoped
+  (`noexec,nosuid,size=256m`).
+- **EDD-039** Aggregate storage-bound verification in the runner
+  (user quota detected OR dedicated volume ≤ 1.5× policy
+  `limits.storage_mb`), fail-closed otherwise; `RLIMIT_FSIZE`
+  documented as single-file-only and insufficient by itself.
+- **EDD-040** `ops/ADMIN_BOUNDARY.md` rewritten around four identities
+  (human admin / GLINX agent / trusted gateway service / container
+  runtime uid), Docker-context-is-not-authorization rule, rootless
+  feasibility checks (subuid/subgid, cgroup v2 delegation), 18-point
+  independent verification checklist, rollback and an explicit
+  authorization gate; manual read-only mounting declared insufficient.
+- **EDD-034** `tests/test_isolation_v013.py`: app-level acceptance tests
+  that pass now (integrity, key non-exposure, overlap refusal, gateway
+  authorization, exposure, concrete limits) plus the 18-point
+  OS-enforced checklist as real container probes, skipped with the
+  exact recorded host blocker.
+- **EDD-035** Benchmark ground-truth scoring
+  (`reports/bench_relationships_v013.json`): precision/recall/F1 vs
+  fixture truth (identifier + schema pairs). n=100 complete: P=1.0
+  R=1.0; hot high-frequency pairs suppressed (zero false positives);
+  n=1,000 and 10,000 budget-limited: P=1.0 with recall 0.444/0.044 —
+  budget exhaustion now visible AS recall loss instead of hidden by
+  matching expected counts.
+- **EDD-025** (investigation) The 14-vs-13 sensitive-file discrepancy
+  was a fixture difference: the v0.1.2 acceptance workspace contained
+  an extra EDDiE-authored probe fixture (`IT/config_erp.txt`) from
+  invalidation testing. Pristine corpus reproduces the independent
+  result exactly (13 files / 293 detections, same per-type totals);
+  detector unchanged. Errata noted in the acceptance report.
+
 ## v0.1.2 — 2026-12-05 (security, scalability & analytical consistency)
 Corrective release for requirements EDD-013 … EDD-022 identified during
 human-supervised security review of v0.1.1. Schema version 3, auto-migrated

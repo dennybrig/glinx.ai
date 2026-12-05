@@ -44,3 +44,12 @@ formats, agent JSON contract.
 - Full-text semantic search / knowledge graph (owned by other GLINX
   engines); EDDiE stops at discovery facts and hints.
 - OS-enforced sandboxing (operational responsibility — see SECURITY.md).
+
+## v0.1.3 (current) — Correctness, integration & secure-deployment readiness
+Released on this host for SYNTHETIC use. Corporate pilot remains NO-GO
+until an administrator completes ops/ADMIN_BOUNDARY.md §6 on the target
+host (OS-enforced isolation blocked here: AppArmor userns restriction,
+no setuid bwrap, no docker.sock access). Next: admin dry-run of the
+gateway policy on a docker-capable staging host; wire a real submission
+transport for agent requests (queue/service); quota provisioning on the
+deployment volume.

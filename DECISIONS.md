@@ -221,3 +221,84 @@
   synthetic acceptance DB is preserved untouched as evidence.
 - Why: "updating/deleting rows" provides no confidentiality guarantee
   on SQLite; pretending otherwise would be a false control.
+
+
+## ADR-020: Execution disposition is separate from analytical outcome (v0.1.3, EDD-029/030)
+- Context: on `--resume`, a previously partial inspection stage was
+  skipped as "already done" and the pipeline declared completed success
+  — the skip disposition erased the analytical history (confirmed defect
+  in human acceptance).
+- Decision: a stage record carries `status` (executed | skipped) and an
+  independent `analytical_outcome` (completed | completed_partial |
+  failed | not_assessed). A skipped stage carries forward its prior
+  outcome; the pipeline overall outcome is computed from analytical
+  outcomes only. Cumulative unresolved inspection errors are exposed in
+  `provenance.unresolved_errors` and force `partial`.
+- Consequence: `skipped_already_completed` was renamed to `skipped`
+  (one test assertion updated and strengthened with the new field);
+  resume can never launder incomplete analysis into success.
+
+## ADR-021: Report freshness has its own dependency authority (v0.1.3, EDD-027)
+- Context: the report stage reused the generic stage-freshness check,
+  which ignores destination, formats and artifact existence — analytical
+  generations advanced while reports stayed "completed", and a deleted
+  artifact still counted as reuse.
+- Decision: report reuse requires a dedicated fingerprint match over
+  {inventory revision, per-stage analytical generations, policy versions,
+  coverage/failure states, requested formats, destination, report schema
+  version} AND existence of every expected artifact. Regeneration never
+  overwrites history: same-second collisions append `-2`, `-3`…
+- Consequence: reports are always distinguishable current vs historical,
+  and a missing file is a regeneration trigger, never a success.
+
+## ADR-022: Tag-length fix via domain-separated scheme, never silent migration (v0.1.3, EDD-028)
+- Context: the CLI advertised a 128-bit HMAC tag while the implementation
+  truncated to 16 base32 chars (80 effective bits).
+- Decision: tags are 26 base32 chars (130 bits, ≥128 required) and the
+  scheme constant `PSEUDONYM_SCHEME="p2-t130"` is mixed into the MAC
+  message. Legacy 80-bit tags therefore remain computationally
+  unreachable even under the same key — the two schemes can never be
+  silently mixed in one dataset. `PROTECTION_VERSION` bump makes affected
+  stages stale automatically; no automatic conversion is offered
+  (conversion would fabricate cross-scheme linkage).
+- Consequence: pseudonyms change at v0.1.3 by design; documents now state
+  pseudonymization, not anonymization, and the real bit length.
+
+## ADR-023: Corporate mode fails closed; key policy changes propagate as fingerprints (v0.1.3, EDD-032)
+- Context: ephemeral fallback keys are a synthetic-development facility;
+  silently degrading corporate runs to a per-process key would break
+  identity consistency invisibly.
+- Decision: `EDDIE_MODE=corporate` validates the full key policy BEFORE
+  any command runs (absent/unreadable/malformed/<256-bit keys, any
+  group/other permission bits, version mismatch, missing or default
+  scope, env-var keys all refused → exit 5 `security_refusal`, never an
+  ephemeral fallback). A non-secret `rotation_fingerprint()` (HMAC over
+  scheme/mode/scope/version) is baked into the sensitive/entities stage
+  policy hashes, so a key/version/scope change makes exactly those stages
+  stale. `keys status` remains runnable as a diagnostic (exit 5 when
+  invalid) and never prints key material. Validation collects ALL
+  problems before raising.
+- Consequence: misprovisioned corporate runs fail loudly and early;
+  rotation invalidation is automatic and metadata-discloses nothing.
+
+## ADR-024: Agent authority flows through a policy-rendered, digest-bound ExecutionSpec (v0.1.3, EDD-033/037/038/039)
+- Context: the v0.1.2 runner accepted agent-supplied source/output paths,
+  trailing arguments and image/UID env overrides — every one of them a
+  way for the requesting party to move the security boundary.
+- Decision: agents submit structured requests naming only dataset IDs.
+  The gateway (administrator-owned) validates against a policy catalog
+  (image pinned by immutable digest, uid/gid>0, limits, key reference,
+  explicit scope, per-agent grants, result exposure) and renders an
+  ExecutionSpec; argv is built ONLY from policy over a fixed operation
+  map (no interpolation of request text). The spec's digest binds its
+  content; the runner re-validates and re-verifies it before exec,
+  verifies an aggregate storage bound (quota or dedicated volume), and
+  fails closed otherwise. Mounts are exactly three (`/source` ro,
+  `/output`, key ro); unknown request fields are rejected and
+  host-authority fields refused by name at any depth. The gateway is a
+  scaffold: no privileged service is installed or activated.
+- Consequence: agent, gateway and runtime are separate identities with
+  decreasing authority (ops/ADMIN_BOUNDARY.md §1); request logic is
+  fully testable without a container runtime, while OS-enforcement
+  remains a separately verified admin gate — mocked tests never claim
+  OS isolation.

@@ -75,3 +75,15 @@ content without extra libraries · **planned** = v0.2+ · **unsupported**.
 | Agent JSON output (`--json`) | ✔ |
 | LLM-assisted classification | stub (local endpoint only) |
 | MCP / REST / SDK interfaces | planned v0.2 |
+
+## v0.1.3 additions
+- Restricted execution gateway (EDD-033): dataset-ID requests, policy
+  catalog, ExecutionSpec with digest binding, audit JSONL, result
+  exposure control — scaffold, administrator-deployed (VERIFIED logic
+  via 35 tests; deployment PROPOSED).
+- Spec-driven boundary runner (EDD-037/038/039): only `--spec`; tamper
+  detection; aggregate storage-bound verification (VERIFIED behaviour
+  incl. fail-closed paths; OS enforcement blocked on this host).
+- Benchmark analytical accuracy (EDD-035): precision/recall/F1 against
+  fixture ground truth (reports/bench_relationships_v013.json): n=100
+  P=1.0 R=1.0; budget-limited runs report recall loss explicitly.

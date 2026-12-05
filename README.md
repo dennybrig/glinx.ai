@@ -1,6 +1,6 @@
 # EDDiE — Enterprise Data Discovery Engine
 
-**EDDiE** · powered by **GLINX** · v0.1.2
+**EDDiE** · powered by **GLINX** · v0.1.3
 
 *Discover what your enterprise knows.*
 
@@ -35,12 +35,32 @@ autonomous agent: humans and AI agents invoke it through a CLI or Python API.
 cd ~/Desktop/EDDiE
 .venv/bin/python -m venv .venv 2>/dev/null || true   # once, if .venv missing
 ./bin/eddie gen-synth                                 # build synthetic corpus
-./bin/eddie discover --source synthetic --full        # complete workflow:
+# comprehensive workflow, reports to an explicit destination (EDD-023):
+./bin/eddie discover --source synthetic --full --report-format all \
+        --out reports/run1
         #   discovery + inspection + classification + quality +
         #   sensitive-info + entities/relationships + reports, with
-        #   per-stage completion states (v0.1.1)
+        #   per-stage completion states
 ./bin/eddie status                                    # reconciled numbers
 ```
+
+`--out` directs every requested report format (json/csv/markdown/html and
+the `all` expansion) to one directory; standalone `report --out` is
+unchanged. `bin/eddie` is a shell launcher — invoke it directly, not
+through `python`.
+
+### Exit codes (EDD-024) — process exit == `--json` status == pipeline overall
+
+| code | meaning |
+|---|---|
+| 0 | complete success |
+| 1 | execution failure |
+| 2 | authorization failure (unauthorized source) |
+| 3 | usage error |
+| 4 | **partial completion** — lower bound; see `provenance.unresolved_errors` |
+| 5 | **security refusal** — corporate key policy not satisfied |
+| 6 | interrupted (progress saved; re-run to resume) |
+
 
 Stepwise control remains available (`discover`, `analyze`, `classify`,
 `report` are individually callable and record the same stage states).
@@ -54,9 +74,24 @@ eddie/            core package (stdlib-only)
 eddie/adapters/   format adapters (24 registered)
 eddie/reports/    json / csv / markdown / html renderers
 scripts/          synthetic corpus generator
-tests/            124 automated tests incl. security + acceptance tests
+tests/            312 automated tests incl. security + acceptance tests
 data/  reports/   generated at runtime (gitignored)
+eddie/gateway.py  EDD-033 restricted execution gateway (admin-deployed)
+ops/              boundary runner, gateway policy template, admin procedure
 ```
+
+### Modes and deployment posture
+
+- **synthetic mode (default):** development/testing with generated data;
+  ephemeral fallback keys permitted (identities then unstable across
+  runs — loudly warned).
+- **corporate mode (`EDDIE_MODE=corporate`):** fails closed before any
+  work unless a persistent key (≥256-bit, mode 0600), explicit enterprise
+  scope and pinned key version are all valid — no ephemeral degradation
+  (exit 5). See SECURITY.md.
+- **Agents must not run Docker or choose paths.** Approved operations go
+  through the administrator-run gateway (dataset IDs, not paths) and the
+  digest-verified spec runner: `ops/ADMIN_BOUNDARY.md`.
 
 ## Documentation
 

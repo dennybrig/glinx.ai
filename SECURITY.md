@@ -218,3 +218,68 @@ staleness in `tests/test_generations_v012.py`, semantics/boundedness in
 `tests/test_relationships_v012.py`, plus the pre-existing 124-test
 regression suite (unweakened; two assertions replaced by strictly
 stronger format-independent checks — see CHANGELOG).
+
+## v0.1.3 hardening (EDD-024/028/032/033/036–040)
+
+### Exit-code honesty (EDD-024)
+`0` complete · `1` execution failure · `2` authorization failure ·
+`3` usage · `4` partial completion · `5` security refusal · `6`
+interrupted. Process exit, `--json` status and pipeline `overall` agree,
+subprocess-tested. A partial run is never reported as success.
+
+### Pseudonym tag strength (EDD-028)
+Tags are 26 base32 characters = **130 effective bits** (the v0.1.2
+implementation was 16 chars / 80 bits while docs claimed 128 — now
+corrected in code and docs). The scheme constant `p2-t130` is mixed into
+the MAC message: legacy 80-bit tags are cryptographically unreachable,
+so schemes can never be silently mixed in one dataset. Pseudonyms are
+**pseudonymization, not anonymization** — with the key, values can be
+re-identified deterministically; the key is the bearer asset.
+
+### Corporate key policy — fail closed (EDD-032)
+`EDDIE_MODE=corporate` validates before any command executes: key
+present/readable/well-formed, ≥32 bytes (256-bit floor), mode exactly
+0600 (no group/other bits), version pinned to `EDDIE_PSEUDO_KEY_VERSION`,
+scope explicit and not `default-scope`, `EDDIE_PSEUDO_KEY` env-var usage
+refused outright (process-inspection exposure). Any violation → exit 5
+`security_refusal` / `corporate_key_error`; **no ephemeral fallback**.
+`keys status` stays runnable as the non-disclosing diagnostic. A
+non-secret rotation fingerprint (HMAC over scheme/mode/scope/version)
+is part of the sensitive/entities stage policy hashes, so key/version/
+scope changes invalidate exactly the affected analysis. Key material
+never appears in argv, logs, reports, audits or `--json` output.
+
+### Execution gateway & runner trust chain (EDD-033/037/038/039)
+Agents never touch Docker, paths, images, identities, mounts, limits or
+security flags. Requests carry dataset IDs only; unknown fields are
+rejected and host-authority fields refused by name at any nesting depth.
+The ExecutionSpec is rendered exclusively from the administrator-owned
+policy (image pinned by immutable digest; uid/gid > 0; exactly three
+mounts — `/source` ro, `/output` rw, key ro at `/run/eddie/keys/
+pseudo.key`; `--network none`; `--cap-drop ALL`; `no-new-privileges`;
+read-only rootfs; scoped tmpfs) and digest-bound; the runner re-verifies
+the digest and re-validates structurally before exec. Aggregate storage
+must be verifiably bounded (quota or dedicated volume ≤ 1.5× policy),
+else the runner refuses. Audit log is append-only JSONL with decisions
+and digests only. The gateway is a scaffold — no privileged service is
+installed by this project; account separation and the deployment gate
+are in `ops/ADMIN_BOUNDARY.md`.
+
+### Image supply chain (EDD-036)
+Deny-all `.dockerignore` (only `eddie/` + `schema/`); Dockerfile copies
+explicit enumerated paths; `scripts/build_image.sh` records the immutable
+image ID (the security authority — tags are convenience) with per-file
+hashes and fails the build on forbidden image content (`.git`,
+`hermes_session_backup.json`, keys, DBs, reports, `.env`, venvs). The
+runtime never mounts the live repository.
+
+### What is verified vs proposed (v0.1.3)
+VERIFIED by tests on this host: request/policy/spec validation, runner
+fail-closed behaviour (usage/tamper/daemon-blocker), key policy, exit
+codes, source integrity, key non-exposure, image/context declarations,
+benchmark precision/recall. PROPOSED (admin-gated, NOT claimed):
+OS-enforced container isolation (the 18-point checklist — every probe
+skips with the recorded host blocker), real quota enforcement, deployed
+account separation. Mocked tests establish logic, never OS isolation.
+Pattern-based detection remains non-comprehensive: no claim of
+exhaustive DLP.

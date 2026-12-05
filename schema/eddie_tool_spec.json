@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "EDDiE tool specification",
-  "version": "0.1.2",
-  "description": "Machine-readable specification of EDDiE v0.1.2 operations for AI agents. All commands accept --json (structured output), --db PATH, --quiet. stdout is JSON when --json is set; progress goes to stderr. Envelope: {ok: bool, command: str, ...} on success; {ok: false, command: str, error: str} on failure. Exit codes: 0 ok, 1 error, 2 authorization/usage (argparse usage errors exit 2).",
+  "version": "0.1.3",
+  "description": "Machine-readable specification of EDDiE v0.1.3 operations for AI agents. All commands accept --json (structured output), --db PATH, --quiet. stdout is JSON when --json is set; progress goes to stderr. Envelope: {ok: bool, command: str, ...} on success; {ok: false, command: str, error: str} on failure. Process exit code, --json status and pipeline overall agree (EDD-024).",
   "x-invocation": "./bin/eddie <command> [options] --json",
   "x-python-api": "from eddie.cli import main; main(['discover', '--source', PATH, '--full', '--json'])",
   "stage_semantics": {
@@ -27,6 +27,7 @@
         "full": {"type": "boolean", "default": false, "description": "v0.1.1: run the comprehensive workflow (all analytical stages + reports) after discovery. Result gains pipeline:{overall, stages:{...}, partial}."},
         "resume": {"type": "boolean", "default": false, "description": "With --full: skip stages already completed for this scan."},
         "report_format": {"type": "array", "items": {"type": "string", "enum": ["json", "csv", "markdown", "html", "all"]}, "description": "With --full: repeatable; 'all' expands to every format; default markdown, html, json."},
+        "out": {"type": "string", "description": "EDD-023: destination directory for every requested report format (files land directly inside; csv produces a <base>_csv/ bundle). Default: project reports/. Applies to --full runs; standalone 'report --out' behavior unchanged."},
         "resume_note_v012": "With --full --resume: a stage is skipped ONLY if completed/completed_partial AND not stale AND its policy fingerprint matches the current options (EDD-020).",
         "hash_mode": {"type": "string", "enum": ["full", "headtail", "none"], "default": "full"},
         "inspect_level": {"type": "string", "enum": ["none", "metadata", "sample"], "default": "sample"},
@@ -142,9 +143,32 @@
       "security": "Agents must never read, print or commit key material; provisioning for corporate use is an operator/admin action."
     }
   },
+  "exit_codes": {
+    "0": "success (complete)",
+    "1": "execution failure",
+    "2": "authorization failure (unauthorized source; also argparse usage in this release)",
+    "3": "usage error",
+    "4": "partial completion (unresolved errors, budget limits, or partial stages — results are lower bounds; see provenance.unresolved_errors)",
+    "5": "security refusal (corporate key policy; authorization security gate)",
+    "6": "interrupted (progress saved; re-run discover to resume)"
+  },
+  "corporate_mode": {
+    "env": ["EDDIE_MODE=synthetic|corporate (default synthetic)", "EDDIE_PSEUDO_KEY_FILE", "EDDIE_PSEUDO_SCOPE (explicit, never 'default-scope')", "EDDIE_PSEUDO_KEY_VERSION"],
+    "policy": "Corporate mode fails CLOSED before any work when the key is absent/unreadable/malformed/<32 bytes/not mode 0600, the version mismatches, the scope is missing/default, or an EDDIE_PSEUDO_KEY env var is used (exit 5 security_refusal, error corporate_key_error). No ephemeral fallback. 'keys status' remains runnable as the diagnostic (never prints key material). Key/version/scope changes invalidate sensitive+entities stages via a non-disclosing rotation fingerprint (EDD-032).",
+    "tag": "Pseudonym tags are 26 base32 chars = 130 effective bits under scheme p2-t130 (EDD-028); legacy 16-char/80-bit tags are never produced and cryptographically unreachable."
+  },
+  "agent_gateway": {
+    "purpose": "EDD-033: agents request approved operations through the administrator-run gateway (eddie/gateway.py) using dataset IDs — never filesystem paths, images, identities, mounts or limits.",
+    "request": {"request_id": "token", "agent_id": "token", "dataset_id": "token", "operation": "discover.full|discover.incremental|status|report", "options": "report_formats?, resume?"},
+    "guarantees": "Unknown fields rejected; host-authority fields refused by name at any depth; ExecutionSpec built only from administrator policy (image pinned by digest, uid/gid>0, exactly 3 mounts, key read-only); digest-verified spec-driven runner; append-only audit without secrets; result_exposure summary_only|full.",
+    "note": "The gateway is a scaffold: no privileged service is installed or activated by this project; deployment per ops/ADMIN_BOUNDARY.md."
+  },
   "errors": {
     "AuthorizationError": {"exit_code": 2, "retry": "only after correcting the source path with the operator"},
-    "usage": {"exit_code": 2},
+    "usage": {"exit_code": 3, "also": "argparse usage errors exit 2"},
+    "partial": {"exit_code": 4},
+    "security_refusal": {"exit_code": 5, "examples": ["corporate_key_error", "authorization security gate"]},
+    "interrupted": {"exit_code": 6},
     "runtime": {"exit_code": 1, "examples": ["sqlite_error", "unknown scan id", "report write failure"]}
   },
   "idempotency": {

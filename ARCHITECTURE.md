@@ -143,3 +143,33 @@ parser. Exit codes: 0 ok, 2 usage/authz error, 3 runtime error.
    destroys the current one (EDD-022).
 8. Identity is a keyed pseudonym or a business id — never a display mask
    (EDD-014/018).
+
+## v0.1.3 — gateway, execution spec and deployment architecture (EDD-033/037–040)
+
+```
+GLINX agent account          trusted gateway (eddie-gw)             container
+──────────────────           ────────────────────────────           ───────────────────────
+request JSON                 eddie/gateway.py                       uid 10001 runtime
+ {request_id,                1 validate (allowlists; deny-all        python3 -m eddie.cli
+  agent_id,                   fields; host-authority names           (immutable image,
+  dataset_id,                2 authorize against policy               digest-pinned)
+  operation,                  catalog (ops/gateway_policy.json)      /source  ro
+  options}                   3 render ExecutionSpec (digest-bound)   /output  rw
+        │                    4 audit (append-only JSONL)             keys  ro
+        ▼                    5 ops/run_readonly_docker.sh --spec     --network none
+   (no Docker, no paths)        verify digest → revalidate →        --cap-drop ALL
+                                 verify storage bound → exec         reports → /output/reports
+```
+
+Pipeline correctness additions: every inventory event (new/changed/gone,
+incl. restores and re-canonicalisations) advances the inventory revision
+and invalidates derived stages (EDD-026); stage records separate
+execution disposition from analytical outcome (EDD-029); reports carry a
+dependency fingerprint (revision + generations + formats + destination
++ artifact existence) and never overwrite history (EDD-027); report
+provenance exposes cumulative unresolved errors and inspection revision
+semantics (EDD-030/031). Identity: `p2-t130` (130-bit tags, scheme
+domain separation) with mode-aware key policy (EDD-028/032). Modules:
+`eddie/gateway.py` (Request/Policy/ExecutionSpec/AuditLog/Gateway),
+`ops/run_readonly_docker.sh` (spec-driven boundary runner),
+`scripts/build_image.sh` (image + build manifest).

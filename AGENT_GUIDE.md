@@ -166,3 +166,29 @@ same stage states when called through the CLI helpers.
   on the current host).
 
 Machine-readable tool specification: `schema/eddie_tool_spec.json`.
+
+## v0.1.3 agent contract changes
+- **Exit codes are machine-readable outcomes** (EDD-024): treat `4`
+  (partial — results are lower bounds) and `5` (security refusal) as
+  distinct from `0`/`1`. Process exit, `--json` status and
+  `pipeline.overall` always agree.
+- **Read provenance before counts** (EDD-030/031):
+  `provenance.unresolved_errors` lists inspection failures still open
+  across runs (they keep the run `partial`); `provenance.inspection`
+  documents revision vs generation semantics;
+  `provenance.inventory_revision` is the freshness anchor. A stage
+  skipped on resume carries its prior `analytical_outcome` — a skipped
+  stage is not evidence of fresh analysis.
+- **Reports never overwrite** (EDD-027): each regeneration writes a new
+  artifact (`-2`, `-3` suffixes within the same second); pick the newest
+  by name, never assume a fixed filename is current.
+- **Corporate data requires corporate mode** (EDD-032): without a valid
+  persistent key/scope the CLI exits 5 — do not retry, report the
+  provisioning gap (`keys status` explains it without touching key
+  material). Pseudonyms are 130-bit under scheme `p2-t130` (EDD-028) —
+  never treat them as anonymous.
+- **Never invoke Docker or pass filesystem paths as an agent**
+  (EDD-033): request approved operations through the administrator
+  gateway with a `dataset_id`; requests containing paths, images,
+  identities, mounts, limits or commands are rejected (`forbidden_field`)
+  and audited.
