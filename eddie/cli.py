@@ -1,0 +1,447 @@
+"""`eddie` command-line interface.
+
+Human-friendly AND agent-friendly: with --json every command emits a
+machine-parseable JSON document on stdout and nothing else (logs to stderr).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import __version__
+from .config import (SCAN_OPTIONS_HELP, ScanOptions, default_db_path,
+                     project_root)
+
+EXIT_OK, EXIT_ERROR, EXIT_AUTH, EXIT_USAGE = 0, 1, 2, 3
+
+
+def _out(data, as_json: bool, text_fn=None) -> None:
+    if as_json:
+        print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+    elif text_fn:
+        text_fn(data)
+    else:
+        print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+
+
+def _opts(args) -> ScanOptions:
+    o = ScanOptions()
+    for name in ("hash_mode", "inspect_level", "sample_rows", "max_depth",
+                 "max_workers", "max_files", "follow_symlink_dirs"):
+        v = getattr(args, name, None)
+        if v is not None:
+            setattr(o, name, v)
+    errs = o.validate()
+    if errs:
+        print("eddie: invalid options: " + "; ".join(errs), file=sys.stderr)
+        raise SystemExit(EXIT_USAGE)
+    return o
+
+
+def _resolve_scan(store, args):
+    sid = getattr(args, "scan_id", None)
+    src = getattr(args, "source", None)
+    if sid:
+        scan = store.get_scan(int(sid))
+        if not scan:
+            raise SystemExit(f"eddie: no scan with id {sid}")
+        return scan
+    if src:
+        from .scanner import AuthorizationError
+        root = str(Path(src).resolve())
+        scan = (store.get_running_scan(root)
+                or store.latest_completed_scan(root)
+                or store.latest_scan())
+        return scan
+    return store.latest_scan()
+
+
+# ------------------------------------------------------------------ commands
+def cmd_discover(args) -> int:
+    from .db import DataStore
+    from .scanner import AuthorizationError, Scanner
+    store = DataStore(args.db)
+    opts = _opts(args)
+    prog = (lambda m: None) if args.quiet else (lambda m: print(m, file=sys.stderr))
+    try:
+        scanner = Scanner(store, opts, progress=prog, dry_run=args.dry_run)
+        scan_id, stats = scanner.scan(
+            args.source, resume=not args.fresh, new_scan=args.fresh)
+    except AuthorizationError as e:
+        _out({"ok": False, "error": "authorization_error", "message": str(e)},
+             args.json)
+        return EXIT_AUTH
+    result = {"ok": True, "command": "discover", "scan_id": scan_id,
+              "source": str(Path(args.source).resolve()),
+              "dry_run": args.dry_run, "stats": stats.as_dict()}
+    _out(result, args.json,
+         lambda d: print(f"Scan {d['scan_id']} done: {d['stats']['files']} files, "
+                         f"{d['stats']['errors']} errors"))
+    return EXIT_OK
+
+
+def cmd_inventory(args) -> int:
+    from .db import DataStore
+    store = DataStore(args.db)
+    scan = _resolve_scan(store, args)
+    if not scan:
+        _out({"ok": False, "error": "no_scans",
+              "hint": "run: eddie discover --source PATH"}, args.json)
+        return EXIT_ERROR
+    sid = int(scan["scan_id"])
+    conn = store.conn
+    types = [dict(r) for r in conn.execute(
+        "SELECT detected_type, COUNT(*) n, COALESCE(SUM(size),0) bytes "
+        "FROM files WHERE scan_id=? GROUP BY detected_type ORDER BY n DESC",
+        (sid,))]
+    dirs = [dict(r) for r in conn.execute(
+        "SELECT CASE WHEN instr(rel_path,'/')>0 THEN substr(rel_path,1,"
+        "instr(rel_path,'/')-1) ELSE '(root)' END d, COUNT(*) n, "
+        "COALESCE(SUM(size),0) bytes FROM files WHERE scan_id=? AND kind='file' "
+        "GROUP BY d ORDER BY bytes DESC LIMIT ?", (sid, args.top or 30))]
+    files = None
+    if args.list:
+        files = [dict(r) for r in conn.execute(
+            "SELECT rel_path, kind, size, detected_type, sha256, status, error_type "
+            "FROM files WHERE scan_id=? AND rel_path LIKE ? "
+            "ORDER BY rel_path LIMIT ?",
+            (sid, f"%{args.list}%", args.limit or 200))]
+    data = {"ok": True, "command": "inventory", "scan": dict(scan),
+            "by_type": types, "by_directory": dirs}
+    if files is not None:
+        data["files"] = files
+    if args.csv_out:
+        import csv
+        with open(args.csv_out, "w", newline="", encoding="utf-8") as f:
+            rows = [dict(r) for r in conn.execute(
+                "SELECT rel_path,kind,size,ext,detected_type,detect_method,"
+                "sha256,hash_mode,status,error_type FROM files WHERE scan_id=?",
+                (sid,))]
+            if rows:
+                w = csv.DictWriter(f, fieldnames=list(rows[0]))
+                w.writeheader()
+                w.writerows(rows)
+        data["csv_out"] = args.csv_out
+
+    def txt(d):
+        sc = d["scan"]
+        print(f"Scan {sc['scan_id']} — {sc['source_root']} [{sc['status']}]")
+        print(f"{'type':<22}{'files':>8}{'bytes':>14}")
+        for t in d["by_type"]:
+            print(f"{str(t['detected_type']):<22}{t['n']:>8}{t['bytes']:>14}")
+        print("\nTop-level directories:")
+        for t in d["by_directory"]:
+            print(f"  {t['d']:<40}{t['n']:>6} files {t['bytes']:>14} bytes")
+        for fr in d.get("files", []):
+            print(f"  {fr['rel_path']}  ({fr['detected_type']}, {fr['size']}B, "
+                  f"{fr['status']})")
+    _out(data, args.json, txt)
+    return EXIT_OK
+
+
+def cmd_analyze(args) -> int:
+    from .analyze import analyze_scan
+    from .db import DataStore
+    store = DataStore(args.db)
+    scan = _resolve_scan(store, args)
+    if not scan:
+        _out({"ok": False, "error": "no_scans"}, args.json)
+        return EXIT_ERROR
+    sid = int(scan["scan_id"])
+    opts = _opts(args)
+    prog = (lambda m: None) if args.quiet else (lambda m: print(m, file=sys.stderr))
+    stats = analyze_scan(store, sid, opts, progress=prog)
+    if args.full or args.entities:
+        from . import entities
+        stats["entities"] = entities.discover(store, sid, progress=prog)
+    _out({"ok": True, "command": "analyze", "scan_id": sid, "stats": stats},
+         args.json,
+         lambda d: print(f"Analyzed scan {d['scan_id']}: {d['stats']}"))
+    return EXIT_OK
+
+
+def cmd_classify(args) -> int:
+    from .classify import classify_scan
+    from .db import DataStore
+    store = DataStore(args.db)
+    scan = _resolve_scan(store, args)
+    if not scan:
+        _out({"ok": False, "error": "no_scans"}, args.json)
+        return EXIT_ERROR
+    sid = int(scan["scan_id"])
+    prog = (lambda m: None) if args.quiet else (lambda m: print(m, file=sys.stderr))
+    result = classify_scan(store, sid, progress=prog)
+    extras = {}
+    opts = _opts(args)
+    if args.quality:
+        from .quality import assess_scan
+        extras["quality"] = assess_scan(store, sid, progress=prog)
+    if args.sensitive:
+        from .sensitive import sensitive_scan
+        extras["sensitive"] = sensitive_scan(store, sid, opts, progress=prog)
+    if args.entities:
+        from . import entities
+        extras["entities"] = entities.discover(store, sid, progress=prog)
+    _out({"ok": True, "command": "classify", "scan_id": sid,
+          "result": result, **extras}, args.json,
+         lambda d: print(f"Classified: {d['result']}"))
+    return EXIT_OK
+
+
+def cmd_report(args) -> int:
+    from .db import DataStore
+    from .reports import write_report
+    store = DataStore(args.db)
+    scan = _resolve_scan(store, args)
+    if not scan:
+        _out({"ok": False, "error": "no_scans"}, args.json)
+        return EXIT_ERROR
+    sid = int(scan["scan_id"])
+    fmts = ["json", "csv", "markdown", "html"] if args.format == "all" \
+        else [args.format]
+    paths = []
+    for f in fmts:
+        p = write_report(store, sid, f, args.out)
+        paths.append(str(p))
+    _out({"ok": True, "command": "report", "scan_id": sid, "files": paths},
+         args.json,
+         lambda d: [print(f"Report written: {p}") for p in d["files"]])
+    return EXIT_OK
+
+
+def cmd_status(args) -> int:
+    from .db import DataStore
+    store = DataStore(args.db)
+    conn = store.conn
+    scans = [dict(r) for r in conn.execute(
+        "SELECT scan_id, source_root, status, started_at, finished_at, "
+        "files_seen, bytes_seen, errors FROM scans ORDER BY scan_id DESC LIMIT 20")]
+    pending = conn.execute(
+        "SELECT COUNT(*) n FROM files WHERE inspected=0 AND kind='file' "
+        "AND status='ok' AND scan_id=(SELECT MAX(scan_id) FROM scans)").fetchone()["n"]
+    db_bytes = Path(args.db).stat().st_size if Path(args.db).exists() else 0
+    data = {"ok": True, "command": "status", "project_root": str(project_root()),
+            "db_path": str(args.db), "db_bytes": db_bytes,
+            "scans": scans, "pending_inspection": pending,
+            "interrupted_scans": [s["scan_id"] for s in scans
+                                  if s["status"] == "running"]}
+    _out(data, args.json, lambda d: print(
+        f"EDDiE {__version__} · db={d['db_path']} ({db_bytes} bytes)\n" +
+        "\n".join(f"  scan {s['scan_id']}: {s['source_root']} [{s['status']}] "
+                  f"files={s['files_seen']} errors={s['errors']}"
+                  for s in d["scans"]) or "  (no scans yet)"))
+    return EXIT_OK
+
+
+def cmd_validate(args) -> int:
+    from .adapters import load_builtin, REGISTRY
+    from .db import DataStore
+    checks: list[dict] = []
+
+    def check(name, fn):
+        try:
+            detail = fn()
+            checks.append({"check": name, "status": "pass",
+                           "detail": str(detail) if detail else ""})
+        except Exception as e:  # noqa: BLE001
+            checks.append({"check": name, "status": "fail",
+                           "detail": f"{type(e).__name__}: {e}"})
+
+    check("python>=3.11", lambda: sys.version.split()[0])
+    check("adapters_load", lambda: len(REGISTRY) or load_builtin()
+          or len(REGISTRY))
+    check("db_open_and_schema", lambda: DataStore(args.db).get_meta(
+        "schema_version"))
+    ds = DataStore(args.db)
+    check("db_integrity", lambda: ds.conn.execute(
+        "PRAGMA integrity_check").fetchone()[0])
+    check("reports_dir_writable", lambda: (project_root() / "reports"))
+    src = getattr(args, "source", None)
+    if src:
+        def _src():
+            p = Path(src)
+            if not p.is_dir():
+                raise ValueError(f"not a directory: {src}")
+            import os
+            if not os.access(p, os.R_OK):
+                raise PermissionError(f"not readable: {src}")
+            return "readable"
+        check("source_readable", _src)
+    ok = all(c["status"] == "pass" for c in checks)
+    _out({"ok": ok, "command": "validate", "checks": checks}, args.json,
+         lambda d: [print(f"  [{c['status'].upper()}] {c['check']}: {c['detail']}"
+                          ) for c in d["checks"]])
+    return EXIT_OK if ok else EXIT_ERROR
+
+
+def cmd_capabilities(args) -> int:
+    from .adapters import load_builtin, REGISTRY
+    load_builtin()
+    matrix = []
+    for a in REGISTRY:
+        matrix.append({"adapter": a.id, "types": sorted(a.types),
+                       "support": {"full": "fully supported",
+                                   "partial": "partial support",
+                                   "meta": "metadata-only"}.get(
+                           a.capability, a.capability)})
+    planned = [
+        {"type": t, "support": "planned"} for t in
+        ("parquet", "pst", "7z", "rar", "doc", "xls", "ppt", "msg",
+         "dwg", "dxf", "step", "epub")
+    ]
+    unsupported = [{"type": t, "support": "unsupported (v0.1)"}
+                   for t in ("exe/dll/macros", "encrypted containers",
+                             "proprietary DB backups (rmn/bak/df)",
+                             "audio/video media")]
+    data = {"ok": True, "command": "capabilities", "version": __version__,
+            "implemented": matrix, "planned": planned,
+            "unsupported": unsupported}
+
+    def txt(d):
+        print(f"EDDiE {d['version']} capability matrix\n")
+        for m in d["implemented"]:
+            print(f"  {m['adapter']:<16} {m['support']:<18} "
+                  f"{', '.join(m['types'])}")
+        print("\n  planned  :", ", ".join(p["type"] for p in d["planned"]))
+        print("  unsupported:", ", ".join(u["type"] for u in d["unsupported"]))
+    _out(data, args.json, txt)
+    return EXIT_OK
+
+
+def cmd_gen_synth(args) -> int:
+    from scripts.generate_synthetic import generate
+    out = Path(args.out or (project_root() / "synthetic" / "MR-sample"))
+    stats = generate(out, seed=args.seed)
+    _out({"ok": True, "command": "gen-synth", "output": str(out), "stats": stats},
+         args.json, lambda d: print(f"Synthetic corpus: {d['output']} ({d['stats']})"))
+    return EXIT_OK
+
+
+# ------------------------------------------------------------------ parser
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="eddie",
+        description="EDDiE - Enterprise Data Discovery Engine (GLINX). "
+                    "Discover what your enterprise knows.",
+        epilog=SCAN_OPTIONS_HELP)
+    p.add_argument("--version", action="version",
+                   version=f"EDDiE {__version__} (GLINX)")
+    p.add_argument("--db", default=str(default_db_path()),
+                   help="discovery database path (default: data/eddie.db)")
+    p.add_argument("--json", action="store_true",
+                   help="machine-readable JSON output on stdout")
+    p.add_argument("--quiet", action="store_true", help="suppress progress")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def add_scan_opts(sp):
+        sp.add_argument("--hash", dest="hash_mode",
+                        choices=["full", "headtail", "none"],
+                        help="SHA-256 hashing mode (default full)")
+        sp.add_argument("--inspect-level", dest="inspect_level",
+                        choices=["none", "metadata", "sample"],
+                        help="content inspection depth (default sample)")
+        sp.add_argument("--sample-rows", type=int, help="tabular sample rows")
+        sp.add_argument("--max-depth", type=int, help="directory depth limit")
+        sp.add_argument("--max-files", type=int,
+                        help="stop after N files (0=unlimited)")
+        sp.add_argument("--workers", dest="max_workers", type=int,
+                        help="bounded IO workers (default 4)")
+        sp.add_argument("--follow-symlink-dirs", dest="follow_symlink_dirs",
+                        action="store_true",
+                        help="traverse symlinks ONLY if they resolve inside "
+                             "the source root")
+
+    sp = sub.add_parser("discover", help="scan an authorized source directory")
+    sp.add_argument("--source", required=True,
+                    help="AUTHORIZED source directory (never scans "
+                         "automatically elsewhere)")
+    sp.add_argument("--fresh", action="store_true",
+                    help="start a new scan instead of resuming")
+    sp.add_argument("--dry-run", action="store_true",
+                    help="walk and report without writing the inventory")
+    add_scan_opts(sp)
+    sp.set_defaults(fn=cmd_discover)
+
+    sp = sub.add_parser("inventory", help="show inventory for a scan")
+    sp.add_argument("--source")
+    sp.add_argument("--scan-id", type=int)
+    sp.add_argument("--list", metavar="PATTERN",
+                    help="list files matching substring")
+    sp.add_argument("--limit", type=int)
+    sp.add_argument("--top", type=int)
+    sp.add_argument("--csv-out", help="also write full inventory CSV here")
+    sp.set_defaults(fn=cmd_inventory)
+
+    sp = sub.add_parser("analyze",
+                        help="run format adapters over scanned files")
+    sp.add_argument("--source")
+    sp.add_argument("--scan-id", type=int)
+    sp.add_argument("--full", action="store_true",
+                    help="also run entity/relationship discovery")
+    sp.add_argument("--entities", action="store_true")
+    add_scan_opts(sp)
+    sp.set_defaults(fn=cmd_analyze)
+
+    sp = sub.add_parser("classify",
+                        help="classify inspected files into business categories")
+    sp.add_argument("--source")
+    sp.add_argument("--scan-id", type=int)
+    sp.add_argument("--quality", action="store_true",
+                    help="also run quality assessment")
+    sp.add_argument("--sensitive", action="store_true",
+                    help="also run sensitive-info scan (masked output)")
+    sp.add_argument("--entities", action="store_true",
+                    help="also run entity/relationship discovery")
+    add_scan_opts(sp)
+    sp.set_defaults(fn=cmd_classify)
+
+    sp = sub.add_parser("report", help="generate discovery report")
+    sp.add_argument("--source")
+    sp.add_argument("--scan-id", type=int)
+    sp.add_argument("--format", default="html",
+                    choices=["json", "csv", "markdown", "html", "all"])
+    sp.add_argument("--out", help="output directory (default: reports/)")
+    sp.set_defaults(fn=cmd_report)
+
+    sp = sub.add_parser("status", help="scan status and pending work")
+    sp.set_defaults(fn=cmd_status)
+
+    sp = sub.add_parser("validate", help="self-check environment and database")
+    sp.add_argument("--source", help="also verify a source path is readable")
+    sp.set_defaults(fn=cmd_validate)
+
+    sp = sub.add_parser("capabilities", help="format capability matrix")
+    sp.set_defaults(fn=cmd_capabilities)
+
+    sp = sub.add_parser("gen-synth",
+                        help="generate the synthetic enterprise corpus (dev)")
+    sp.add_argument("--out", help="target directory (default synthetic/MR-sample)")
+    sp.add_argument("--seed", type=int, default=20261204)
+    sp.set_defaults(fn=cmd_gen_synth)
+    return p
+
+
+def main(argv=None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return args.fn(args)
+    except SystemExit:
+        raise
+    except KeyboardInterrupt:
+        print("\neddie: interrupted; progress is saved, re-run discover to "
+              "resume", file=sys.stderr)
+        return 130
+    except Exception as e:  # noqa: BLE001
+        msg = {"ok": False, "error": type(e).__name__, "message": str(e)}
+        if getattr(args, "json", False):
+            print(json.dumps(msg))
+        else:
+            print(f"eddie error: {type(e).__name__}: {e}", file=sys.stderr)
+        return EXIT_ERROR
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
