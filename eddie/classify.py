@@ -28,10 +28,11 @@ CATEGORIES = [
 # path/content keyword tokens (English + Spanish, lowercase substrings)
 RULES: dict[str, dict[str, list[str]]] = {
     "sales": {
-        "path": ["ventas", "sale", "sales", "cotiza", "quote", "pedido",
-                 "orden_venta", "ordenventa", "crm", "comercial", "promo"],
+        "path": ["ventas", "venta", "sale", "sales", "cotiza", "quote",
+                 "pedido", "orden_venta", "ordenventa", "crm", "comercial",
+                 "promo"],
         "content": ["orden de venta", "sales order", "invoice", "factura",
-                    "customer order", "precio de venta", "sales order"],
+                    "customer order", "precio de venta"],
     },
     "purchasing": {
         "path": ["compra", "purchase", "purchasing", "orden_compra",
@@ -99,7 +100,7 @@ RULES: dict[str, dict[str, list[str]]] = {
         "content": ["catalogo de clientes", "customer master", "cliente"],
     },
     "suppliers": {
-        "path": ["proveedor", "supplier", "providers"],
+        "path": ["proveedor", "proveedores", "supplier", "providers"],
         "content": ["master de proveedores", "supplier"],
     },
     "products": {
@@ -126,11 +127,11 @@ RULES: dict[str, dict[str, list[str]]] = {
                     "permiso sanitario", "protecci\u00f3n civil"],
     },
     "information_technology": {
-        "path": ["sistemas", "it", "ti_", "software", "backup", "respaldo",
+        "path": ["sistemas", "it", "ti", "software", "backup", "respaldo",
                  "red", "network", "servidor", "erp", "sap", "contpaq",
                  "siigo", "odoo", "quickbooks", "dynamo"],
-        "content": ["servidor", "server", "database backup", "respaldo",
-                    "credenciales", "erp"],
+        "content": ["servidor", "database backup", "credenciales",
+                    "sistema erp", "erp system"],
     },
     "business_strategy": {
         "path": ["estrategia", "strategy", "planeacion", "plan_", "joint_venture",
@@ -171,32 +172,80 @@ def _tokens(text: str) -> set[str]:
 
 def classify_file(rel_path: str, detected_type: str | None,
                   payload: dict | None) -> list[dict]:
-    """Return list of {category, confidence, method, evidence, limitations}."""
+    """Return list of {category, confidence, method, evidence, limitations}.
+
+    Matching discipline (EDD-007):
+      * Path tokens match whole normalized path SEGMENTS (or token-prefix
+        for tokens ending in '_'), never raw substrings — so 'it' cannot
+        match 'testing' and 'ti' cannot match 'sintetica'.
+      * Content tokens match payload VALUES only — never serialized dict
+        keys ('excerpt' contains 'erp').
+      * Signal strength matters: a single weak path token is not enough to
+        assign a business category; weak-only files come back ambiguous
+        (uncategorized with the weak candidates listed as evidence).
+    """
+    payload = payload or {}
     scores: dict[str, float] = {}
     evidence: dict[str, list[dict]] = {}
-    path_norm = normalize_name(rel_path)
-    path_tok = set(re.split(r"_", path_norm)) | set(_tokens(rel_path))
-    fname = normalize_name(rel_path.rsplit("/", 1)[-1])
 
     def add(cat: str, weight: float, field: str, match: str):
         scores[cat] = min(0.95, scores.get(cat, 0) + weight)
         evidence.setdefault(cat, []).append(
             {"field": field, "match": match[:120], "weight": weight})
 
+    # path segments: split on anything non-alphanumeric, normalize accents.
+    # Filename and directory matches are INDEPENDENT signals (EDD-007):
+    # a business word in the filename is stronger than one in a directory;
+    # both together corroborate.
+    name_segs = {normalize_name(s)
+                 for s in re.split(r"[^A-Za-z0-9]+",
+                                   rel_path.rsplit("/", 1)[-1])}
+    dir_segs = {normalize_name(s)
+                for s in re.split(r"[^A-Za-z0-9]+",
+                                  rel_path.rsplit("/", 1)[0]
+                                  if "/" in rel_path else "")}
+    name_segs.discard("")
+    dir_segs.discard("")
+
+    def seg_match(tok: str, segs: set[str], full_norm: str) -> bool:
+        tn = normalize_name(tok)
+        if not tn:
+            return False
+        if tok.endswith("_"):           # explicit prefix token e.g. 'orden_'
+            return any(s.startswith(tn) for s in segs)
+        if tn in segs:                  # whole-segment match
+            return True
+        # multi-word/multi-segment path tokens (e.g. 'orden_venta')
+        if "_" in tn and tn in full_norm:
+            return True
+        return False
+
+    full_norm = normalize_name(rel_path.replace("/", "_"))
     for cat, rule in RULES.items():
+        name_hit = dir_hit = None
         for tok in rule.get("path", []):
-            tn = normalize_name(tok)
-            if tn and (tn in path_tok or tn in fname or
-                       re.search(re.escape(tn), path_norm)):
-                add(cat, 0.35, "path", tok)
+            if name_hit is None and seg_match(tok, name_segs, full_norm):
+                name_hit = tok
+            if dir_hit is None and seg_match(tok, dir_segs, full_norm):
+                dir_hit = tok
+            if name_hit is not None and dir_hit is not None:
                 break
+        if name_hit:
+            add(cat, 0.40, "path(filename)", name_hit)
+        if dir_hit:
+            add(cat, 0.25, "path(directory)", dir_hit)
         for tok in rule.get("content", []):
-            if tok.lower() in json.dumps(
-                    {k: (payload or {}).get(k) for k in
-                     ("text_excerpt", "title", "subject", "headers",
-                      "excerpt", "tables", "root_element", "head")},
-                    default=str).lower():
-                add(cat, 0.25, "content", tok)
+            tl = tok.lower()
+            # values only — dict keys are excluded by dumping a LIST of the
+            # content-bearing values ('excerpt' as a key once matched 'erp')
+            blob = json.dumps(
+                [payload.get(k) for k in
+                 ("text_excerpt", "title", "subject", "headers", "excerpt",
+                  "tables", "root_element", "head", "entries", "notes")
+                 if (payload or {}).get(k) is not None],
+                default=str).lower()
+            if tl in blob:
+                add(cat, 0.30, "content", tok)
                 break
     for ext, cats in EXT_HINTS.items():
         if rel_path.lower().endswith(ext):
@@ -209,29 +258,42 @@ def classify_file(rel_path: str, detected_type: str | None,
         etype = hint.get("etype")
         cat = ETYPE_TO_CATEGORY.get(etype)
         if cat:
-            add(cat, 0.30, "structure", f"column/table '{col}' -> {etype}")
-    # ERP suspicion is IT evidence
-    if re.search(r"(erp|sap\b|contpaq|siigo|dynamo|quickbooks)", path_norm):
-        add("information_technology", 0.35, "path", "erp-vendor token")
+            add(cat, 0.35, "structure", f"column/table '{col}' -> {etype}")
+    # ERP suspicion is IT evidence (word-boundary, path only)
+    if re.search(r"(?:^|_)(erp|sap|contpaq|siigo|dynamo|quickbooks)(?:$|_)",
+                 normalize_name(rel_path.replace("/", "_"))):
+        add("information_technology", 0.30, "path", "erp-vendor token")
 
+    STRONG_FIELDS = ("structure", "content", "path(filename)")
     results = []
     for cat, score in sorted(scores.items(), key=lambda kv: -kv[1]):
-        if score < 0.30:
+        if cat == "uncategorized":
             continue
-        limitations = ("heuristic evidence; verify before acting"
-                       if score < 0.6 else None)
-        results.append({"category": cat, "confidence": round(score, 3),
-                        "method": "rule", "evidence": evidence[cat][:10],
-                        "limitations": limitations})
+        fields = {e["field"] for e in evidence[cat]}
+        strong = fields & set(STRONG_FIELDS)
+        # emission rule: >=0.60 from any evidence, or >=0.40 when at least
+        # one signal is specific (structure, content, or a business word in
+        # the filename itself)
+        if score >= 0.60 or (score >= 0.40 and strong):
+            limitations = (None if score >= 0.60 else
+                           "heuristic evidence; verify before acting")
+            results.append({"category": cat, "confidence": round(score, 3),
+                            "method": "rule", "evidence": evidence[cat][:10],
+                            "limitations": limitations})
         if len(results) >= 3:
             break
     if not results:
+        weak = [{"field": e["field"], "match": e["match"], "weight": e["weight"]}
+                for cat, es in sorted(evidence.items(),
+                                      key=lambda kv: -scores.get(kv[0], 0))
+                for e in es if scores.get(cat, 0) < 0.45][:5]
         results.append({"category": "uncategorized", "confidence": 0.2,
                         "method": "rule",
-                        "evidence": [{"field": "none",
-                                      "match": "no rule matched",
-                                      "weight": 0.0}],
-                        "limitations": "no evidence found; needs content "
+                        "evidence": weak or [{"field": "none",
+                                               "match": "no rule matched",
+                                               "weight": 0.0}],
+                        "limitations": "insufficient evidence for a confident "
+                                       "category; ambiguous — needs content "
                                        "access or LLM classification"})
     return results
 

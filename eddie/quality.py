@@ -1,10 +1,44 @@
-"""Data quality assessment per file from scan + inspection evidence."""
+"""Data-quality assessment per file — dimensioned methodology (EDD-005).
+
+Separate dimensions, never conflated into a single flattering number:
+
+  readability   : readable | empty | unreadable       (can we open it at all)
+  structure     : intact | damaged | not_assessed     (does its container/
+                  format parse; adapter errors, truncation, ragged rows)
+  completeness  : 0..1 | null      (content present & fill rates of tabular
+                  structures; null = not assessable)
+  consistency   : 0..1 | null      (record duplication / raggedness inside
+                  the sampled window; null = not assessable)
+  coverage      : full | partial | meta | error | none (how deeply EDDiE
+                  could analyze it — analytical coverage, NOT file quality)
+  readiness     : ready | ready_with_review | blocked | not_assessed
+                  (ingestion readiness; operational, not a quality score)
+  score         : 0..1 | NULL — composite over assessable dimensions only.
+                  NULL means NOT_ASSESSED: an unsupported or metadata-only
+                  file is NEVER credited with a good content-quality score.
+
+Security findings are reported by the sensitive-detection stage and are
+deliberately NOT part of the quality score. Missing values and repeated
+records are only penalized when the sample is large enough to give context
+(<10 sampled rows: no missing-rate penalty; <20 rows: no duplicate-rate
+penalty). Duplicate identical issue observations are deduplicated.
+"""
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 
 from .db import DataStore
+
+# dimension weights (over available dimensions only)
+_WEIGHTS = {"structure": 0.30, "completeness": 0.30,
+            "consistency": 0.20, "coverage": 0.20}
+_COVERAGE_S = {"full": 1.0, "partial": 0.7, "meta": 0.3,
+               "error": 0.1, "none": 0.0}
+_STRUCT_S = {"intact": 1.0, "damaged": 0.15}
+
+DAMAGED_TOKENS = ("corrupt", "truncat", "invalid", "adapter_error",
+                  "unexpected_adapter", "ragged", "malformed", "damaged",
+                  "no_core", "bad_")
 
 
 def _ext_type_mismatch(row) -> bool:
@@ -17,7 +51,6 @@ def _ext_type_mismatch(row) -> bool:
     if not expected:
         return False
     exp = expected[0]
-    # aliases that are compatible
     compat = {exp, {"tar": "gzip", "text": "markdown"}.get(exp, exp)}
     if exp == "tar" and dt == "gzip":
         return False  # .tar.gz renames
@@ -27,69 +60,183 @@ def _ext_type_mismatch(row) -> bool:
                                      ("docx", "xlsx", "pptx"))
 
 
-def assess_scan(store: DataStore, scan_id: int, progress=None) -> dict:
-    progress = progress or (lambda m: print(m, file=sys.stderr))
-    store.clear_derived  # no-op guard; cleared separately for entities
-    n = 0
-    by_issue: dict[str, int] = {}
-    total_score = 0.0
-    for frow, payload in store.inspections_for(scan_id):
-        issues: list[str] = []
-        if frow["status"] != "ok":
-            issues.append(f"file_status_{frow['status']}")
-        if payload.get("capability") == "error":
-            issues.extend(payload.get("issues", [])[:5])
-        else:
-            issues.extend(str(i)[:200] for i in payload.get("issues", [])[:8])
-        size = frow["size"] or 0
-        if size == 0:
-            issues.append("empty_file")
-        if _ext_type_mismatch(frow):
-            issues.append("extension_mismatch "
-                          f"(ext={frow['ext']} detected={frow['detected_type']})")
-        # tabular specifics
-        cols = payload.get("columns") or []
-        for c in cols[:50]:
-            mr = c.get("missing_rate_sample")
-            if isinstance(mr, (int, float)) and mr > 0.5:
-                issues.append(f"high_missing_rate column '{c['name']}' "
-                              f"{mr:.0%}")
-        dr = payload.get("sample_duplicate_rate")
-        if isinstance(dr, (int, float)) and dr > 0.3:
-            issues.append(f"duplicate_records_in_sample {dr:.0%}")
-        sheets = payload.get("sheets") or []
-        for sh in sheets[:20]:
-            if sh.get("rows_approx", 0) == 0:
-                issues.append(f"empty_sheet '{sh.get('name')}'")
-            for c in (sh.get("columns") or [])[:50]:
+def _norm_issue(text: str) -> str:
+    """Canonical issue key so identical observations deduplicate."""
+    t = str(text).split(":")[0].split("(")[0].strip()
+    return t[:80]
+
+
+def _row_cap(frow, payload: dict):
+    """Analytical capability: prefer the inspections column, fall back to
+    the payload copy (older rows)."""
+    try:
+        c = frow["capability"]
+    except (IndexError, KeyError):
+        c = None
+    return c or payload.get("capability")
+
+
+def assess_file(frow, payload: dict) -> tuple[float | None, list, dict]:
+    """Return (score|None, issues, dims) for one file."""
+    issues: dict[str, str] = {}   # normalized key -> display text
+    size = frow["size"] or 0
+    cap = _row_cap(frow, payload)
+
+    # ---- readability
+    if frow["status"] != "ok":
+        readability = "unreadable"
+        issues[f"file_status_{frow['status']}"] = \
+            f"file status: {frow['status']} ({(frow['error'] or '')[:120]})"
+    elif size == 0:
+        readability = "empty"
+        issues["empty_file"] = "file is empty (0 bytes)"
+    else:
+        readability = "readable"
+
+    # ---- structure
+    raw_issues = [str(i)[:200] for i in (payload.get("issues") or [])]
+    damaged = (cap == "error"
+               or any(any(t in i.lower() for t in DAMAGED_TOKENS)
+                      for i in raw_issues))
+    if readability == "unreadable":
+        structure = "damaged"
+    elif cap in (None, "none") or readability == "empty":
+        structure = "not_assessed"
+    elif damaged:
+        structure = "damaged"
+    elif cap in ("full", "partial", "meta"):
+        structure = "intact"
+    else:
+        structure = "not_assessed"
+    for i in raw_issues[:12]:
+        key = _norm_issue(i)
+        if key and key not in issues:
+            issues[key] = i
+
+    if _ext_type_mismatch(frow):
+        issues["extension_mismatch"] = (
+            f"extension {frow['ext']} disagrees with detected type "
+            f"{frow['detected_type']}")
+
+    # ---- completeness / consistency (tabular, sample-contextual)
+    completeness: float | None = None
+    consistency: float | None = None
+    cols = payload.get("columns") or []
+    sheets = payload.get("sheets") or []
+    if not cols and sheets:
+        cols = sheets[0].get("columns") or []
+    rows_n = payload.get("rows_estimate")
+    if rows_n is None and sheets:
+        rows_n = sum(int(s.get("rows_approx") or 0) for s in sheets)
+    rows_n = int(rows_n or 0)
+
+    if cols and rows_n:
+        miss = [c.get("missing_rate_sample") for c in cols
+                if isinstance(c.get("missing_rate_sample"), (int, float))]
+        if miss and rows_n >= 10:
+            completeness = 1.0 - (sum(miss) / len(miss))
+            for c in cols[:50]:
                 mr = c.get("missing_rate_sample")
                 if isinstance(mr, (int, float)) and mr > 0.5:
-                    issues.append(
-                        f"high_missing_rate sheet '{sh.get('name')}' "
-                        f"column '{c['name']}' {mr:.0%}")
-        rows_est = payload.get("rows_estimate")
-        if isinstance(rows_est, int) and rows_est == 0 and size > 1024:
-            issues.append("no_rows_detected_in_nonempty_table")
-        # score: 1 - penalties, floor 0.05
-        penalty = 0.0
-        for i in issues:
-            if "encrypted" in i or "corrupt" in i or "invalid" in i or \
-               "error" in i or "mismatch" in i:
-                penalty += 0.35
-            elif "missing_rate" in i or "duplicate" in i or "ragged" in i:
-                penalty += 0.15
-            else:
-                penalty += 0.05
-        score = max(0.05, min(1.0, 1 - penalty))
-        store.add_quality(int(frow["id"]), score, issues[:30])
+                    issues[f"high_missing_rate:{c['name']}"] = (
+                        f"column '{c['name']}' {mr:.0%} missing "
+                        f"in {rows_n}-row sample")
+        dr = payload.get("sample_duplicate_rate")
+        if isinstance(dr, (int, float)) and rows_n >= 20:
+            consistency = 1.0 - dr
+            if dr > 0.3:
+                issues["duplicate_records_in_sample"] = (
+                    f"{dr:.0%} duplicate records in sample "
+                    f"({rows_n} rows) — verify against business rules "
+                    f"before treating as defects")
+        elif isinstance(dr, (int, float)):
+            issues["duplicate_records_small_sample"] = (
+                f"{dr:.0%} duplicates in small sample ({rows_n} rows) — "
+                f"not penalized, insufficient context")
+    elif readability == "readable" and cap in ("full", "partial") \
+            and payload.get("text_chars"):
+        completeness = 1.0
+    elif readability == "empty":
+        completeness = 0.0
+
+    for sh in sheets[:20]:
+        if sh.get("rows_approx", 0) == 0:
+            issues[f"empty_sheet:{sh.get('name')}"] = (
+                f"empty sheet '{sh.get('name')}'")
+
+    rows_est = payload.get("rows_estimate")
+    if isinstance(rows_est, int) and rows_est == 0 and size > 1024 \
+            and structure != "damaged":
+        issues["no_rows_detected_in_nonempty_table"] = (
+            "no rows detected in non-empty table file")
+
+    # ---- analytical coverage
+    coverage = {"full": "full", "partial": "partial", "meta": "meta",
+                "error": "error"}.get(cap or "none", "none")
+
+    # ---- readiness
+    if readability == "unreadable" or structure == "damaged":
+        readiness = "blocked"
+    elif coverage in ("meta", "none", "error"):
+        readiness = "not_assessed"
+    elif completeness is not None and completeness < 0.5 \
+            or (consistency is not None and consistency < 0.6):
+        readiness = "ready_with_review"
+    else:
+        readiness = "ready"
+
+    # ---- composite score over assessable dimensions only
+    dims = {"readability": readability, "structure": structure,
+            "completeness": completeness, "consistency": consistency,
+            "coverage": coverage, "readiness": readiness}
+    parts: list[tuple[str, float]] = []
+    if structure in _STRUCT_S:
+        parts.append(("structure", _STRUCT_S[structure]))
+    if completeness is not None:
+        parts.append(("completeness", completeness))
+    if consistency is not None:
+        parts.append(("consistency", consistency))
+    if coverage in _COVERAGE_S and structure != "not_assessed":
+        parts.append(("coverage", _COVERAGE_S[coverage]))
+    # NOT_ASSESSED rule: metadata-only / no-adapter / unparseable files
+    # get NO content-quality score at all (never a flattering default).
+    if coverage in ("meta", "none", "error") or structure == "not_assessed":
+        score = None
+    elif not parts:
+        score = None
+    else:
+        wsum = sum(_WEIGHTS[k] for k, _ in parts)
+        score = sum(_WEIGHTS[k] * v for k, v in parts) / wsum
+    dims["assessable_dimensions"] = [k for k, _ in parts]
+    dims["note"] = ("NOT_ASSESSED: metadata-only coverage; content quality "
+                    "cannot be verified" if score is None else None)
+    return score, list(issues.values())[:30], dims
+
+
+def assess_scan(store: DataStore, scan_id: int, progress=None) -> dict:
+    progress = progress or (lambda m: print(m, file=sys.stderr))
+    n = n_assessed = n_not = 0
+    total_score = 0.0
+    by_issue: dict[str, int] = {}
+    for frow, payload in store.inspections_for(scan_id):
+        score, issues, dims = assess_file(frow, payload)
+        store.add_quality(int(frow["id"]), score, issues, dims)
         n += 1
-        total_score += score
+        if score is None:
+            n_not += 1
+        else:
+            n_assessed += 1
+            total_score += score
         for i in issues:
-            key = i.split(" ")[0].split(":")[0][:60]
+            key = _norm_issue(i)[:60]
             by_issue[key] = by_issue.get(key, 0) + 1
     store.conn.commit()
-    progress(f"[eddie] quality: assessed {n} files, avg score "
-             f"{total_score / n if n else 0:.2f}")
-    return {"files_assessed": n,
-            "avg_score": round(total_score / n, 3) if n else None,
+    avg = total_score / n_assessed if n_assessed else None
+    progress(f"[eddie] quality: {n} files ({n_assessed} scored, "
+             f"{n_not} NOT_ASSESSED), avg score "
+             f"{avg:.2f}" if avg is not None else
+             "[eddie] quality: no files scoreable (all NOT_ASSESSED)")
+    return {"files_assessed": n, "files_scored": n_assessed,
+            "files_not_assessed": n_not,
+            "avg_score": round(avg, 3) if avg is not None else None,
             "by_issue": dict(sorted(by_issue.items(), key=lambda kv: -kv[1]))}

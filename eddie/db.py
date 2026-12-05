@@ -23,7 +23,8 @@ from typing import Any, Iterable
 
 from .config import ScanOptions
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+USER_VERSION = 2  # PRAGMA user_version; migrations keyed off this
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -38,11 +39,16 @@ CREATE TABLE IF NOT EXISTS scans (
     started_at TEXT NOT NULL,
     finished_at TEXT,
     options_json TEXT NOT NULL,
-    files_seen INTEGER NOT NULL DEFAULT 0,
-    bytes_seen INTEGER NOT NULL DEFAULT 0,
-    errors INTEGER NOT NULL DEFAULT 0,
+    files_seen INTEGER NOT NULL DEFAULT 0,       -- CUMULATIVE inventory (kind=file, not gone)
+    bytes_seen INTEGER NOT NULL DEFAULT 0,       -- cumulative inventory bytes
+    errors INTEGER NOT NULL DEFAULT 0,           -- cumulative current-error files
     last_progress_at TEXT,
-    last_progress_path TEXT
+    last_progress_path TEXT,
+    run_new INTEGER,                             -- per-latest-run deltas (EDD-001)
+    run_changed INTEGER,
+    run_unchanged INTEGER,
+    run_errors INTEGER,
+    run_gone INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_scans_root ON scans(source_root, status);
 
@@ -64,11 +70,20 @@ CREATE TABLE IF NOT EXISTS files (
     error TEXT,
     error_type TEXT,
     inspected INTEGER NOT NULL DEFAULT 0,         -- 1 when adapter ran
-    visit_seq INTEGER NOT NULL DEFAULT 0
+    visit_seq INTEGER NOT NULL DEFAULT 0,
+    content_id INTEGER                            -- canonical content identity (EDD-006)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_files_scan_path ON files(scan_id, rel_path);
 CREATE INDEX IF NOT EXISTS idx_files_hash ON files(scan_id, sha256);
 CREATE INDEX IF NOT EXISTS idx_files_type ON files(scan_id, detected_type);
+
+CREATE TABLE IF NOT EXISTS contents (
+    content_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sha256 TEXT NOT NULL UNIQUE,                  -- FULL-hash verified only
+    size INTEGER,
+    ref_count INTEGER NOT NULL DEFAULT 0,
+    canonical_file_id INTEGER REFERENCES files(id)
+);
 
 CREATE TABLE IF NOT EXISTS inspections (
     id INTEGER PRIMARY KEY,
@@ -94,8 +109,9 @@ CREATE INDEX IF NOT EXISTS idx_class_cat ON classifications(category);
 
 CREATE TABLE IF NOT EXISTS quality (
     file_id INTEGER PRIMARY KEY REFERENCES files(id),
-    score REAL NOT NULL,
-    issues_json TEXT NOT NULL
+    score REAL,                                   -- NULL = NOT_ASSESSED (EDD-005)
+    issues_json TEXT NOT NULL,
+    dims_json TEXT                                -- dimension breakdown
 );
 
 CREATE TABLE IF NOT EXISTS sensitive (
@@ -134,7 +150,51 @@ CREATE TABLE IF NOT EXISTS events (
     code TEXT NOT NULL,
     message TEXT NOT NULL
 );
+
+-- Pipeline stage completion state (EDD-004/EDD-010): current state per
+-- (scan, stage). History lives in events rows with code 'stage_*'.
+CREATE TABLE IF NOT EXISTS scan_stages (
+    scan_id INTEGER NOT NULL REFERENCES scans(scan_id),
+    stage TEXT NOT NULL,        -- discover|inspect|classify|quality|sensitive|entities|report
+    status TEXT NOT NULL,       -- running|completed|completed_partial|failed
+    started_at TEXT,
+    finished_at TEXT,
+    records INTEGER,
+    detail_json TEXT,
+    PRIMARY KEY (scan_id, stage)
+);
 """
+
+# Stable logical identities -> unique indexes (EDD-002). Created AFTER
+# de-duplication in _migrate so existing databases upgrade cleanly.
+_UNIQUE_INDEXES = (
+    ("ux_insp_file", "inspections(file_id)"),
+    ("ux_class_identity", "classifications(file_id, category, method)"),
+    ("ux_sens_file", "sensitive(file_id)"),
+    ("ux_ent_identity", "entities(scan_id, etype, value, file_id)"),
+    ("ux_rel_identity", "relationships(scan_id, file_a, file_b, basis)"),
+)
+
+_DEDUP_SQL = (
+    "DELETE FROM inspections WHERE id NOT IN "
+    "(SELECT MIN(id) FROM inspections GROUP BY file_id)",
+    "DELETE FROM classifications WHERE id NOT IN "
+    "(SELECT MIN(id) FROM classifications GROUP BY file_id, category, method)",
+    "DELETE FROM sensitive WHERE id NOT IN "
+    "(SELECT MIN(id) FROM sensitive GROUP BY file_id)",
+    "DELETE FROM entities WHERE id NOT IN "
+    "(SELECT MIN(id) FROM entities GROUP BY scan_id, etype, value, file_id)",
+    "DELETE FROM relationships WHERE id NOT IN "
+    "(SELECT MIN(id) FROM relationships GROUP BY scan_id, file_a, file_b, basis)",
+)
+
+_ADDED_COLUMNS = (
+    ("scans", "run_new", "INTEGER"), ("scans", "run_changed", "INTEGER"),
+    ("scans", "run_unchanged", "INTEGER"), ("scans", "run_errors", "INTEGER"),
+    ("scans", "run_gone", "INTEGER"),
+    ("files", "content_id", "INTEGER"),
+    ("quality", "dims_json", "TEXT"),
+)
 
 
 def now_iso() -> str:
@@ -178,9 +238,26 @@ class DataStore:
         self.conn.execute("PRAGMA busy_timeout=5000")
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.executescript(_SCHEMA)
+        self._migrate()
         ver = self.get_meta("schema_version")
         if ver is None:
             self.set_meta("schema_version", str(SCHEMA_VERSION))
+        self.conn.commit()
+
+    def _migrate(self) -> None:
+        """Idempotent v1 -> v2 migration: added columns, de-duplicated
+        analytical rows, unique logical-identity indexes (EDD-002/006)."""
+        for table, col, typ in _ADDED_COLUMNS:
+            cols = {r["name"] for r in
+                    self.conn.execute(f"PRAGMA table_info({table})")}
+            if col not in cols:
+                self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+        for sql in _DEDUP_SQL:
+            self.conn.execute(sql)
+        for name, spec in _UNIQUE_INDEXES:
+            self.conn.execute(
+                f"CREATE UNIQUE INDEX IF NOT EXISTS {name} ON {spec}")
+        self.conn.execute(f"PRAGMA user_version={USER_VERSION}")
         self.conn.commit()
 
     # ------------------------------------------------------------------ meta
@@ -226,6 +303,7 @@ class DataStore:
         self.conn.commit()
 
     def finish_scan(self, scan_id: int, status: str = "completed") -> None:
+        self.refresh_scan_totals(scan_id)
         self.conn.execute(
             "UPDATE scans SET status=?, finished_at=? WHERE scan_id=?",
             (status, now_iso(), scan_id),
@@ -234,12 +312,81 @@ class DataStore:
 
     def touch_progress(self, scan_id: int, files: int, bytes_: int,
                        errors: int, path: str) -> None:
+        # progress marker ONLY. Cumulative totals live in refresh_scan_totals
+        # so an incremental run can never clobber them (EDD-001).
         self.conn.execute(
-            "UPDATE scans SET files_seen=?, bytes_seen=?, errors=?, "
-            "last_progress_at=?, last_progress_path=? WHERE scan_id=?",
-            (files, bytes_, errors, now_iso(), path, scan_id),
+            "UPDATE scans SET last_progress_at=?, last_progress_path=? "
+            "WHERE scan_id=?",
+            (now_iso(), path, scan_id),
         )
         self.conn.commit()
+
+    def set_run_stats(self, scan_id: int, stats: dict) -> None:
+        """Store per-run deltas from the latest discover execution."""
+        self.conn.execute(
+            "UPDATE scans SET run_new=?, run_changed=?, run_unchanged=?, "
+            "run_errors=?, run_gone=? WHERE scan_id=?",
+            (stats.get("new", 0), stats.get("changed", 0),
+             stats.get("unchanged", 0), stats.get("errors", 0),
+             stats.get("gone", 0), scan_id),
+        )
+        self.conn.commit()
+
+    def refresh_scan_totals(self, scan_id: int) -> dict:
+        """Recompute cumulative scan counters from the authoritative files
+        table (EDD-001: status/inventory/report all reconcile with DB)."""
+        row = self.conn.execute(
+            "SELECT COUNT(*) n, COALESCE(SUM(size),0) b FROM files "
+            "WHERE scan_id=? AND kind='file' AND status<>'gone'",
+            (scan_id,)).fetchone()
+        errs = self.conn.execute(
+            "SELECT COUNT(*) n FROM files WHERE scan_id=? AND kind='file' "
+            "AND status='error'", (scan_id,)).fetchone()["n"]
+        totals = {"files": int(row["n"]), "bytes": int(row["b"]),
+                  "errors": int(errs)}
+        self.conn.execute(
+            "UPDATE scans SET files_seen=?, bytes_seen=?, errors=? "
+            "WHERE scan_id=?",
+            (totals["files"], totals["bytes"], totals["errors"], scan_id))
+        self.conn.commit()
+        return totals
+
+    def scan_totals(self, scan_id: int) -> dict:
+        """Authoritative reconciled counts for status/report display."""
+        rows = self.conn.execute(
+            "SELECT kind, status, COUNT(*) n, COALESCE(SUM(size),0) bytes "
+            "FROM files WHERE scan_id=? GROUP BY kind, status",
+            (scan_id,)).fetchall()
+        out = {"files": 0, "files_ok": 0, "files_error": 0, "files_gone": 0,
+               "dirs": 0, "symlinks": 0, "bytes": 0, "inspected": 0,
+               "unique_contents": 0}
+        for r in rows:
+            n = int(r["n"])
+            if r["kind"] == "file":
+                out["files"] += n
+                out["bytes"] += int(r["bytes"])
+                if r["status"] == "gone":
+                    out["files_gone"] += n
+                elif r["status"] == "ok":
+                    out["files_ok"] += n
+                elif r["status"] == "error":
+                    out["files_error"] += n
+            elif r["kind"] == "dir":
+                out["dirs"] += n
+            elif r["kind"] == "symlink":
+                out["symlinks"] += n
+        out["files"] -= out["files_gone"]
+        out["bytes"] -= int(self.conn.execute(
+            "SELECT COALESCE(SUM(size),0) b FROM files WHERE scan_id=? "
+            "AND status='gone'", (scan_id,)).fetchone()["b"])
+        out["inspected"] = int(self.conn.execute(
+            "SELECT COUNT(*) n FROM files WHERE scan_id=? AND kind='file' "
+            "AND inspected=1 AND status<>'gone'", (scan_id,)).fetchone()["n"])
+        out["unique_contents"] = int(self.conn.execute(
+            "SELECT COUNT(DISTINCT COALESCE(f.content_id, -f.id)) n "
+            "FROM files f WHERE f.scan_id=? AND f.kind='file' "
+            "AND f.status='ok'", (scan_id,)).fetchone()["n"])
+        return out
 
     def latest_completed_scan(self, source_root: str) -> sqlite3.Row | None:
         return self.conn.execute(
@@ -369,9 +516,10 @@ class DataStore:
     # ----------------------------------------------------------- inspections
     def set_inspection(self, file_id: int, adapter: str, capability: str,
                        payload: dict) -> None:
+        # one current inspection per file (ux_insp_file)
         self.conn.execute(
-            "INSERT INTO inspections(file_id,adapter,capability,payload_json,created_at) "
-            "VALUES(?,?,?,?,?)",
+            "INSERT OR REPLACE INTO inspections(file_id,adapter,capability,"
+            "payload_json,created_at) VALUES(?,?,?,?,?)",
             (file_id, adapter, capability, json.dumps(payload, default=str), now_iso()),
         )
         self.conn.execute(
@@ -400,9 +548,13 @@ class DataStore:
     # -------------------------------------------------------- classification
     def add_classification(self, file_id: int, category: str, confidence: float,
                            method: str, evidence: list, limitations: str = "") -> None:
+        # logical identity (file_id, category, method): idempotent re-run
         self.conn.execute(
             "INSERT INTO classifications(file_id,category,confidence,method,"
-            "evidence_json,limitations) VALUES(?,?,?,?,?,?)",
+            "evidence_json,limitations) VALUES(?,?,?,?,?,?) "
+            "ON CONFLICT(file_id,category,method) DO UPDATE SET "
+            "confidence=excluded.confidence, evidence_json=excluded.evidence_json, "
+            "limitations=excluded.limitations",
             (file_id, category, round(confidence, 4), method,
              json.dumps(evidence, default=str), limitations),
         )
@@ -414,15 +566,21 @@ class DataStore:
         )
         self.conn.commit()
 
-    def add_quality(self, file_id: int, score: float, issues: list) -> None:
+    def add_quality(self, file_id: int, score: float | None, issues: list,
+                    dims: dict | None = None) -> None:
         self.conn.execute(
-            "INSERT OR REPLACE INTO quality(file_id,score,issues_json) VALUES(?,?,?)",
-            (file_id, round(score, 4), json.dumps(issues, default=str)),
+            "INSERT OR REPLACE INTO quality(file_id,score,issues_json,dims_json) "
+            "VALUES(?,?,?,?)",
+            (file_id,
+             None if score is None else round(score, 4),
+             json.dumps(issues, default=str),
+             json.dumps(dims, default=str) if dims is not None else None),
         )
 
     def add_sensitive(self, file_id: int, detections: dict) -> None:
+        # logical identity: one current finding-set per file
         self.conn.execute(
-            "INSERT INTO sensitive(file_id,detections_json) VALUES(?,?)",
+            "INSERT OR REPLACE INTO sensitive(file_id,detections_json) VALUES(?,?)",
             (file_id, json.dumps(detections, default=str)),
         )
 
@@ -439,16 +597,100 @@ class DataStore:
         self.conn.commit()
 
     def add_entities(self, rows: list[tuple]) -> None:
+        # logical identity (scan_id, etype, value, file_id)
         self.conn.executemany(
-            "INSERT INTO entities(scan_id,etype,value,file_id,detail_json) "
+            "INSERT OR IGNORE INTO entities(scan_id,etype,value,file_id,detail_json) "
             "VALUES(?,?,?,?,?)", rows)
         self.conn.commit()
 
     def add_relationships(self, rows: list[tuple]) -> None:
+        # logical identity (scan_id, file_a, file_b, basis)
         self.conn.executemany(
             "INSERT INTO relationships(scan_id,file_a,file_b,basis,score,detail_json) "
-            "VALUES(?,?,?,?,?,?)", rows)
+            "VALUES(?,?,?,?,?,?) "
+            "ON CONFLICT(scan_id,file_a,file_b,basis) DO UPDATE SET "
+            "score=excluded.score, detail_json=excluded.detail_json", rows)
         self.conn.commit()
+
+    # -------------------------------------------------- canonical contents
+    def rebuild_contents(self, scan_id: int) -> dict:
+        """Assign canonical content identities by FULL SHA-256 (EDD-006).
+
+        Only files whose hash_mode is 'full' get a content identity; partial
+        hashes are explicitly NOT treated as proof of equality. Every file
+        location keeps its own row and provenance; nothing is deleted.
+        """
+        self.conn.execute(
+            "UPDATE files SET content_id=NULL "
+            "WHERE scan_id=? AND kind='file' AND hash_mode<>'full'",
+            (scan_id,))
+        groups = self.conn.execute(
+            "SELECT sha256, MIN(id) canon, COUNT(*) n, MAX(size) size "
+            "FROM files WHERE scan_id=? AND kind='file' AND status='ok' "
+            "AND hash_mode='full' AND sha256 IS NOT NULL "
+            "GROUP BY sha256", (scan_id,)).fetchall()
+        n_groups = n_dupes = 0
+        for g in groups:
+            self.conn.execute(
+                "INSERT INTO contents(sha256,size,ref_count,canonical_file_id) "
+                "VALUES(?,?,?,?) ON CONFLICT(sha256) DO UPDATE SET "
+                "size=excluded.size, ref_count=excluded.n, "
+                "canonical_file_id=excluded.canon",
+                (g["sha256"], g["size"], g["n"], g["canon"]))
+            cid = self.conn.execute(
+                "SELECT content_id FROM contents WHERE sha256=?",
+                (g["sha256"],)).fetchone()["content_id"]
+            self.conn.execute(
+                "UPDATE files SET content_id=? WHERE scan_id=? AND sha256=? "
+                "AND kind='file' AND status='ok' AND hash_mode='full'",
+                (cid, scan_id, g["sha256"]))
+            n_groups += 1
+            if g["n"] > 1:
+                n_dupes += 1
+        self.conn.commit()
+        return {"content_groups": n_groups, "duplicate_groups": n_dupes}
+
+    def canonical_id(self, scan_id: int, file_id: int) -> int:
+        """Map a file id to its canonical id for analysis purposes:
+        duplicate copies collapse to the canonical file; everything else
+        maps to itself."""
+        row = self.conn.execute(
+            "SELECT c.canonical_file_id c FROM files f "
+            "JOIN contents c ON c.content_id=f.content_id "
+            "WHERE f.id=?", (file_id,)).fetchone()
+        return int(row["c"]) if row and row["c"] is not None else int(file_id)
+
+    # -------------------------------------------------------- stage state
+    def stage_start(self, scan_id: int, stage: str) -> None:
+        self.conn.execute(
+            "INSERT INTO scan_stages(scan_id,stage,status,started_at) "
+            "VALUES(?,?,?,?) ON CONFLICT(scan_id,stage) DO UPDATE SET "
+            "status=excluded.status, started_at=excluded.started_at, "
+            "finished_at=NULL, records=NULL, detail_json=NULL",
+            (scan_id, stage, "running", now_iso()))
+        self.conn.commit()
+        self.log_event(scan_id, "info", f"stage_{stage}_started", "")
+
+    def stage_finish(self, scan_id: int, stage: str, status: str,
+                     records: int | None = None, detail: dict | None = None) -> None:
+        self.conn.execute(
+            "INSERT INTO scan_stages(scan_id,stage,status,started_at,"
+            "finished_at,records,detail_json) VALUES(?,?,?,?,?,?,?) "
+            "ON CONFLICT(scan_id,stage) DO UPDATE SET "
+            "status=excluded.status, finished_at=excluded.finished_at, "
+            "records=excluded.records, detail_json=excluded.detail_json",
+            (scan_id, stage, status, now_iso(), now_iso(), records,
+             json.dumps(detail, default=str) if detail else None))
+        self.conn.commit()
+        self.log_event(scan_id, "info" if status != "failed" else "error",
+                       f"stage_{stage}_{status}",
+                       "" if records is None else f"records={records}")
+
+    def get_stages(self, scan_id: int) -> dict:
+        rows = self.conn.execute(
+            "SELECT stage,status,finished_at,records,detail_json "
+            "FROM scan_stages WHERE scan_id=?", (scan_id,)).fetchall()
+        return {r["stage"]: dict(r) for r in rows}
 
     def log_event(self, scan_id: int | None, level: str, code: str, msg: str) -> None:
         self.conn.execute(

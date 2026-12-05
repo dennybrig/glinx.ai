@@ -202,6 +202,11 @@ class Scanner:
         if not self.dry_run and not limit_hit:
             stats.gone_marked = self.store.mark_gone(scan_id, self.visit)
         if not limit_hit:
+            # EDD-001: per-run deltas stored separately from cumulative totals
+            self.store.set_run_stats(scan_id, {
+                "new": stats.new, "changed": stats.changed,
+                "unchanged": stats.unchanged, "errors": stats.errors,
+                "gone": stats.gone_marked})
             self.store.finish_scan(scan_id, "completed")
         self.progress(
             f"[eddie] scan {scan_id} "

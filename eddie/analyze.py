@@ -12,6 +12,7 @@ from pathlib import Path
 from .adapters import AdapterError, FileContext, get_adapter, load_builtin
 from .config import ScanOptions
 from .db import DataStore
+from .sensitive import scrub_payload
 
 INSPECT_LEVELS = ("none", "metadata", "sample")
 
@@ -43,7 +44,8 @@ def analyze_scan(store: DataStore, scan_id: int, opt: ScanOptions,
             payload = {"adapter": "none", "capability": "meta",
                        "note": f"no adapter for type '{ctx.detected_type}'",
                        "entity_hints": [], "issues": ["no_adapter_available"]}
-            store.set_inspection(int(frow["id"]), "none", "meta", payload)
+            store.set_inspection(int(frow["id"]), "none", "meta",
+                                 scrub_payload(payload))
             stats["no_adapter"] += 1
             continue
         try:
@@ -54,8 +56,9 @@ def analyze_scan(store: DataStore, scan_id: int, opt: ScanOptions,
                            if k in ("adapter", "capability", "path", "size",
                                     "issues", "entity_hints", "category_hints")}
                 payload["metadata_only"] = True
-            cap = payload.pop("capability", adapter.capability)
-            store.set_inspection(int(frow["id"]), adapter.id, cap, payload)
+            cap = payload.get("capability", adapter.capability)
+            store.set_inspection(int(frow["id"]), adapter.id, cap,
+                                 scrub_payload(payload))
             stats["inspected"] += 1
             aid = adapter.id
             stats["by_adapter"][aid] = stats["by_adapter"].get(aid, 0) + 1
@@ -71,7 +74,8 @@ def analyze_scan(store: DataStore, scan_id: int, opt: ScanOptions,
             payload = {"adapter": adapter.id, "capability": "error",
                        "error": str(e)[:400], "entity_hints": [],
                        "issues": [f"adapter_error: {str(e)[:300]}"]}
-            store.set_inspection(int(frow["id"]), adapter.id, "error", payload)
+            store.set_inspection(int(frow["id"]), adapter.id, "error",
+                                 scrub_payload(payload))
             stats["errors"] += 1
         except MemoryError:
             store.log_event(scan_id, "error", "memory_pressure",
