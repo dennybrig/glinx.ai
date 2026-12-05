@@ -1,19 +1,21 @@
 # EDDiE — Implementation Status
 
-Last updated: 2026-12-05 (CST) · Version **0.1.3 in progress** · Branch `main`
+Last updated: 2026-12-05 (CST) · Version **0.1.3 RELEASE-CANDIDATE** · Branch `main`
 
-## Status: v0.1.3 MILESTONES m0–m7 COMPLETE. Suite **280 tests, 0
-failures, 1 documented skip** (`TestDockerBoundary`, host blocker
-below). HEAD chain: `1364512` (v0.1.2) → `2d4b212` (EDD-023/024/026/
-027/029/030/031) → `37e476c` (EDD-025/028/032) → `92e0d27` (EDD-033/
-037). Remaining: m7 finishing commit (EDD-036/038/039/040 artifacts
-done: `.dockerignore` deny-all, explicit-COPY Dockerfile,
-`scripts/build_image.sh` manifest, runner quota verification,
-ADMIN_BOUNDARY.md rewrite, `tests/test_image_v013.py`), then m8
-(EDD-034 isolation acceptance tests + EDD-035 benchmark precision/
-recall), m9 (§7 subprocess reproduction suite), m10 (docs pass,
-acceptance report `reports/EDDiE_v0.1.3_ACCEPTANCE.md`, version bump
-to 0.1.3, final commits).
+## Status: v0.1.3 ALL MILESTONES m0–m10 COMPLETE. Suite **312 tests,
+0 failures, 18 documented skips** (OS-gated container/quota probes;
+host blocker below — every skip names the blocker). HEAD chain:
+`1364512` (v0.1.2) → `2d4b212` (EDD-023/024/026/027/029/030/031) →
+`37e476c` (EDD-025/028/032) → `92e0d27` (EDD-033/037) → `4c3d12d`
+(EDD-036/038/039/040) → `5a4f312` (EDD-034/035) → `37b58d4` (§7 repro
+suite) → `294345a` (docs pass, version 0.1.3) → acceptance report
+commit. Acceptance: `reports/EDDiE_v0.1.3_ACCEPTANCE.md` — **synthetic
+GO / corporate pilot NO-GO / production NO-GO** (no OS-enforced
+isolation verifiable on this host; assignment forbids host changes).
+Benchmark accuracy `reports/bench_relationships_v013.json`: precision
+1.0 at n=100/1k/10k, recall 1.0/0.444/0.044 (budget-limited, reported
+honestly). Fresh-run numbers match the v0.1.2 human baseline exactly
+(59/57/25, 484/272, 26 rel/4 joins, 13 files/293 detections).
 
 ### v0.1.3 progress checklist
 - ✔ EDD-023 `discover --out` (all four formats honour destination;
@@ -42,10 +44,16 @@ to 0.1.3, final commits).
   ✔ EDD-039 runner verifies aggregate storage bound (quota or ≤1.5×
   dedicated volume) else refuses. ✔ EDD-040 ADMIN_BOUNDARY.md rewrite
   (4 identities, rootless feasibility, verification, rollback, auth
-  gate).
+  gate). ✔ EDD-034 `tests/test_isolation_v013.py`: app-level security
+  acceptance passing now (source integrity, key non-inclusion, overlap
+  refusal, authz refusals, summary-only envelope, concrete limits) +
+  18-point container probes that SKIP with the exact blocker — never
+  claimed as passes. ✔ EDD-035 benchmark ground truth + precision/
+  recall/F1 with coverage and budget flags; §7 reproduction suite
+  `tests/test_repro_v013.py` (9 real-subprocess scenarios).
 - Host blocker unchanged: `apparmor_restrict_unprivileged_userns=1`,
-  no setuid bwrap, no docker.sock access → `TestDockerBoundary`
-  skips; corporate-pilot NO-GO stands until ADMIN_BOUNDARY.md §6 runs
+  no setuid bwrap, no docker.sock access → 18 OS-gated probes skip;
+  corporate-pilot NO-GO stands until ADMIN_BOUNDARY.md §6 runs
   green. Runner smoke-verified on this host: tamper/usage refusals +
   fail-closed at daemon blocker.
 
