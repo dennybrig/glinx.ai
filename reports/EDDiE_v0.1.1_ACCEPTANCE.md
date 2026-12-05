@@ -2,7 +2,9 @@
 
 **Product:** EDDiE — Enterprise Data Discovery Engine · powered by GLINX
 **Release:** v0.1.1 (corrective) · **Date:** 2026-12-05 · **Branch:** `main`
-**Release code commit:** `506723b` (this report committed immediately after)
+**Release HEAD:** see `git log --oneline -1` after this report is
+committed (release-code commit `506723b`; HEAD must be clean —
+`git status` empty).
 **Environment:** DGX Spark · Ubuntu 24.04 (ARM64) · Python 3.12.3 · stdlib-only core
 
 ---
