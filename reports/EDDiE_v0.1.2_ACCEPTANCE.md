@@ -1,8 +1,7 @@
 # EDDiE v0.1.2 — Acceptance Report
 
 Release: **v0.1.2** (security, scalability & analytical consistency)
-Date: 2026-12-05 · Branch `main` · Release HEAD: `258b589` (this
-report is committed in the final v0.1.2 commit immediately after it)
+Date: 2026-12-05 · Branch `main` · Release HEAD: `100b548`
 Scope: corrective requirements EDD-013 … EDD-022 plus §3 (deployment
 boundary) and §4 (persistence/migration) of the v0.1.2 assignment.
 Data: synthetic corpus `synthetic/MR-sample` only; all v0.1.2
