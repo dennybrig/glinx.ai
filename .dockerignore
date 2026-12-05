@@ -1,0 +1,64 @@
+# EDDiE v0.1.3 — deny-all build context policy (EDD-036).
+# Everything is excluded by default; ONLY the patterns below with '!'
+# are visible to the build. The application image therefore contains
+# no Git history, databases, reports, keys, environment files,
+# conversation backups (hermes_session_backup.json), logs, personal
+# files, virtual environments, test fixtures or corporate information.
+
+# --- deny-all baseline -------------------------------------------------
+*
+
+# --- the application package (the only runtime code) -------------------
+!eddie/
+!eddie/**
+
+# --- machine-readable interface contract (small, reviewed) -------------
+!schema/
+!schema/**
+
+# --- explicit belt-and-braces: these must NEVER enter a build context
+# even if someone later loosens the baseline above ----------------------
+.git
+.git/**
+**/.git
+.gitignore
+.venv
+**/.venv
+**/*.venv
+data
+data/**
+**/*.db
+**/*.db-journal
+**/*.db-wal
+**/*.sqlite
+**/*.sqlite3
+reports
+reports/**
+keys
+keys/**
+**/*.key
+**/*.pem
+**/secrets
+.env
+**/.env
+**/.env.*
+hermes_session_backup.json
+**/hermes_session_backup.json
+**/*.log
+logs
+logs/**
+synthetic
+synthetic/**
+tests
+tests/**
+docs-archive
+ops
+ops/**
+**/passwd
+**/shadow
+**/id_rsa
+**/id_ed25519
+**/.ssh
+**/.aws
+**/.gnupg
+**/authorized_keys
