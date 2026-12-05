@@ -8,7 +8,10 @@ __pycache__/
 # commit). Anchored to project root: 'reports/' alone also matched the
 # eddie/reports/ Python package and silently kept it out of Git.
 /data/
-/reports/
+/reports/*
+!/reports/EDDiE_v0.1.1_ACCEPTANCE.md
+!/reports/EDDiE_v0.1.2_ACCEPTANCE.md
+!/reports/bench_relationships_v012.json
 /logs/
 
 # Pseudonymization key material (EDD-014): NEVER commit, NEVER log
