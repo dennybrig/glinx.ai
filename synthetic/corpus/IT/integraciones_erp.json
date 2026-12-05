@@ -1,0 +1,15 @@
+{
+  "MARKER": "SYNTHETIC-DATA - NOT REAL COMPANY INFORMATION",
+  "erp_system": "Contpaq-compatible synthetic",
+  "endpoints": [
+    {
+      "name": "clientes",
+      "table": "customers"
+    },
+    {
+      "name": "ordenes_compra",
+      "table": "purchase_orders"
+    }
+  ],
+  "sync_schedule_minutes": 30
+}

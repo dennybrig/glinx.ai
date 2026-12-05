@@ -1,0 +1,78 @@
+{
+  "contract": "eddie_sophie_discovery",
+  "contract_version": "1.0.0",
+  "status": "active",
+  "description": "How SOPHiE consumes EDDiE discovery results through public, documented artifacts only. The input is an EDDiE discovery report JSON (the public --json report artifact) plus a read-only copy of the exact corpus that was scanned. SOPHiE NEVER reads EDDiE's private SQLite schema.",
+  "eddie_report_min_version": "0.1.3",
+  "compatibility_rules": [
+    "Unknown fields in the report are ignored (forward compatible, additive evolution).",
+    "A report whose product is not 'EDDiE' fails contract validation (wrong tool).",
+    "A missing or malformed required field fails validation (error lists every violated path).",
+    "Major contract bumps require an adapter; minor bumps must be consumable by ignoring unknowns.",
+    "Report evidence_level values map to contract evidence classes; nothing inherits VERIFIED from EDDiE that SOPHiE has not re-validated at record level."
+  ],
+  "evidence_classes": {
+    "authoritative": "System-of-record values supplied by the source data itself (record field values); SOPHiE stores them as observations of that source, never as global truth.",
+    "observed": "EDDiE measurements of bytes (paths, sizes, hashes, formats). Trustworthy for the snapshot they describe.",
+    "inferred": "EDDiE heuristic labels (categories, priorities, quality scores). Advisory only; never knowledge.",
+    "candidate": "Hypotheses requiring validation (candidate relationships, identity candidates). SOPHiE may promote only via record-level evidence rules.",
+    "validated": "SOPHiE-established: relationship/fact backed by explicit record-level evidence and a deterministic rule.",
+    "missing": "Explicitly not available; never silently defaulted."
+  },
+  "report_bindings": {
+    "required": {
+      "product": "must equal 'EDDiE'",
+      "product_version": "EDDiE semver >= eddie_report_min_version",
+      "scan.scan_id": "discovery scan identifier",
+      "scan.status": "completed | partial | failed — SOPHiE accepts completed/partial; partial propagates coverage limits",
+      "scan.source_root": "absolute path EDDiE scanned; SOPHiE requires its corpus copy to match the relative-path namespace",
+      "provenance.inventory_scan_id": "inventory identity",
+      "provenance.inventory_revision": "freshness anchor",
+      "provenance.analytical_generations": "per-stage generation map (freshness of observations)",
+      "provenance.unresolved_errors": "cumulative inspection errors; non-zero => discovery partial => knowledge coverage limited",
+      "summary.files": "physical file count (cross-check against corpus copy)",
+      "summary.unique_contents": "duplicate groups cross-check",
+      "summary.error_files": "files EDDiE could not read",
+      "sections": "at least format_distribution present"
+    },
+    "optional_useful": {
+      "sections.spreadsheets.items[]": "observed column metadata per tabular file (path, sheets, columns)",
+      "sections.databases.items[]": "observed tables/columns per SQLite database",
+      "sections.relationships.items[]": "CANDIDATE file-pair relationships (basis, score) — input to exploration only, never knowledge",
+      "sections.sensitive_information": "files_flagged, totals_by_type, coverage — drives SOPHiE sensitive-field policy",
+      "sections.ingestion_recommendations.items[]": "advisory ingest order (action, score) — ordering hint only",
+      "sections.inaccessible_files.items[]": "error_type counts — become coverage gaps",
+      "sections.unsupported_formats.items[]": "format counts SOPHiE must report as unsupported/deferred",
+      "sections.duplicates": "content-dedup hints",
+      "provenance.inspection": "inspection generation + semantics",
+      "limitations[]": "EDDiE-declared limitations; copied into knowledge provenance"
+    }
+  },
+  "partial_completion_semantics": {
+    "rule": "Partial discovery is signalled by ANY of: scan.status='partial' (walk-level), summary.pipeline_partial=true, or provenance.unresolved_errors>0. SOPHiE DERIVES discovery_status='partial' from that union, records it with the unresolved_errors count on the ingestion run, and every downstream coverage report repeats it. Partial discovery is NEVER represented as complete success.",
+    "exit_code_contract": {"0": "completed", "4": "partial (acceptable input, propagates)", "other": "input rejected"},
+    "field_note": "scan.status alone is walk-level; report JSON keeps pipeline_partial and unresolved_errors as the authoritative partialness signals (observed in EDDiE 0.1.3 reports)."
+  },
+  "gaps": [
+    {
+      "id": "EDDI-CP-001",
+      "gap": "The report JSON exposes aggregate counts and selected file listings but NOT the complete per-file inventory (rel_path, sha256, status) needed for content-level change detection.",
+      "workaround": "SOPHiE computes its own content hashes over the authorized corpus copy at snapshot time and cross-checks summary.files / summary.unique_contents against the report; mismatch is a contract violation (corpus does not match report).",
+      "proposal": "EDDiE add an 'inventory' report section (or --export-inventory) with per-file rel_path/sha256/status/size under the same evidence rules.",
+      "status": "documented; workaround implemented and tested"
+    },
+    {
+      "id": "EDDI-CP-002",
+      "gap": "Report section item lists may be display-bounded (e.g. relationships 'displayed' < 'total' in principle).",
+      "workaround": "SOPHiE treats optional section items as advisory input only and never infers absence from truncation.",
+      "proposal": "EDDiE report should mark each section explicitly 'bounded: true|false'.",
+      "status": "documented"
+    }
+  ],
+  "hard_rules": [
+    "Candidate relationships from EDDiE are never promoted to trusted knowledge.",
+    "EDDiE inferred classifications are never stored as facts about reality; they may annotate datasets as advisory.",
+    "The corpus copy must contain exactly the relative-path namespace the report describes; files may be added only via a NEW discovery snapshot.",
+    "Raw sensitive values flagged by EDDiE influence SOPHiE sensitive-column policy but SOPHiE applies its own field-level policy on extracted values."
+  ]
+}

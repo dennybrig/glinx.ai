@@ -1,0 +1,9 @@
+empleado_id,nombre,puesto,rfc,curp,salario_mensual,email,telefono,fecha_ingreso
+SYN-EMP-100,Laura Méndez,Tecnologo de calidad,GOML850101HDF0X1,CRIA900202MVERRRX0,12522.09,laura0@sinteticos.example,228754679,2024-05-27
+SYN-EMP-101,Roberto Salinas,Vendedor,GOML850101HDF1X1,GOML850101HVERRR01,50284.25,roberto1@sinteticos.example,223957180,2023-04-09
+SYN-EMP-102,Ana Patricia Cruz,Vendedor,SOPR900303PDF2X1,CRIA900202MVERRRX2,53679.88,ana2@sinteticos.example,224541832,2023-08-25
+SYN-EMP-103,Miguel Ángel Torres,Almacenista,GOML850101HDF3X1,GOML850101HVERRR03,21297.01,miguel3@sinteticos.example,225715939,2024-02-18
+SYN-EMP-104,Sofía Ibarra,Ingeniero de proceso,SOPR900303PDF4X1,CRIA900202MVERRRX4,34632.32,sofía4@sinteticos.example,223633996,2024-12-05
+SYN-EMP-105,Jorge L. Peñafiel,Contador,TORM780202MDF5X1,GOML850101HVERRR05,41771.35,jorge5@sinteticos.example,227621262,2023-09-22
+SYN-EMP-106,Claudia Ramírez,Almacenista,GOML850101HDF6X1,CRIA900202MVERRRX6,9249.3,claudia6@sinteticos.example,222933482,2023-03-14
+SYN-EMP-107,Óscar Boucher,Almacenista,TORM780202MDF7X1,GOML850101HVERRR07,27322.93,óscar7@sinteticos.example,226150196,2023-11-27

@@ -1,0 +1,18 @@
+From: compras@sinteticos.example
+To: compras-internos@sinteticos.example
+Subject: Cotizacion guantes nitrilo SYN-PRT-9003
+Date: Mon, 05 May 2025 15:02:11 +0000
+Message-ID: <synth@local>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="SYNTHBOUND42"
+
+--SYNTHBOUND42
+Content-Type: text/plain; charset=utf-8
+
+Adjunto cotizacion del proveedor. SYNTHETIC-DATA - NOT REAL COMPANY INFORMATION
+--SYNTHBOUND42
+Content-Type: application/octet-stream; name="cotizacion_guantes.csv"
+Content-Disposition: attachment; filename="cotizacion_guantes.csv"
+
+SyZ6aWNhdGljaW9uIGF0dGFjaG1lbnQgZGF0YSAoZmljdGl0aW9uYWwpLg==
+--SYNTHBOUND42--

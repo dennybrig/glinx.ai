@@ -1,0 +1,5 @@
+part_no,spec_key,spec_value,norma
+SYN-PRT-9001,material,HDPE,NMX-S-42
+SYN-PRT-9001,impacto_max,5 J,ANSI Z89.1
+SYN-PRT-9004,carga_max,141 kg,NOM-009-STPS
+SYN-PRT-9006,eficiencia_filtro,99.97%,NIOSH P100
