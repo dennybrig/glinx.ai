@@ -76,6 +76,16 @@ def cmd_discover(args) -> int:
     result = {"ok": True, "command": "discover", "scan_id": scan_id,
               "source": str(Path(args.source).resolve()),
               "dry_run": args.dry_run, "stats": stats.as_dict()}
+    if getattr(args, "full", False) and not args.dry_run:
+        from .pipeline import run_pipeline
+        pipe = run_pipeline(
+            store, scan_id, opts, progress=prog,
+            report_formats=tuple(getattr(args, "report_format", None)
+                                 or ("markdown", "html", "json")),
+            out=getattr(args, "out", None),
+            skip_completed=getattr(args, "resume", False))
+        result["pipeline"] = pipe
+        result["ok"] = pipe["overall"] in ("completed",)
     _out(result, args.json,
          lambda d: print(f"Scan {d['scan_id']} done: {d['stats']['files']} files, "
                          f"{d['stats']['errors']} errors"))
@@ -152,14 +162,51 @@ def cmd_analyze(args) -> int:
     sid = int(scan["scan_id"])
     opts = _opts(args)
     prog = (lambda m: None) if args.quiet else (lambda m: print(m, file=sys.stderr))
-    stats = analyze_scan(store, sid, opts, progress=prog)
+    store.stage_start(sid, "inspect")
+    try:
+        stats = analyze_scan(store, sid, opts, progress=prog)
+    except Exception as e:  # noqa: BLE001
+        store.stage_finish(sid, "inspect", "failed",
+                           detail={"error": f"{type(e).__name__}: {e}"})
+        raise
+    store.stage_finish(sid, "inspect",
+                       "completed_partial" if stats.get("errors")
+                       else "completed",
+                       records=stats.get("inspected"), detail=stats)
     if args.full or args.entities:
         from . import entities
-        stats["entities"] = entities.discover(store, sid, progress=prog)
+        store.stage_start(sid, "entities")
+        try:
+            store.rebuild_contents(sid)
+            estats = entities.discover(store, sid, progress=prog)
+            store.stage_finish(sid, "entities", "completed",
+                               records=estats.get("relationships"),
+                               detail=estats)
+            stats["entities"] = estats
+        except Exception as e:  # noqa: BLE001
+            store.stage_finish(sid, "entities", "failed",
+                               detail={"error": f"{type(e).__name__}: {e}"})
+            raise
     _out({"ok": True, "command": "analyze", "scan_id": sid, "stats": stats},
          args.json,
          lambda d: print(f"Analyzed scan {d['scan_id']}: {d['stats']}"))
     return EXIT_OK
+
+
+def _stage_run(store, sid, name, fn, records_key=None, prog=None):
+    """Run one analytical stage with explicit state recording (EDD-004):
+    a failure is recorded as FAILED, never as an empty success."""
+    store.stage_start(sid, name)
+    try:
+        res = fn()
+    except Exception as e:  # noqa: BLE001
+        store.stage_finish(sid, name, "failed",
+                           detail={"error": f"{type(e).__name__}: {e}"})
+        raise
+    store.stage_finish(sid, name, "completed",
+                       records=res.get(records_key) if records_key else None,
+                       detail=res)
+    return res
 
 
 def cmd_classify(args) -> int:
@@ -172,18 +219,32 @@ def cmd_classify(args) -> int:
         return EXIT_ERROR
     sid = int(scan["scan_id"])
     prog = (lambda m: None) if args.quiet else (lambda m: print(m, file=sys.stderr))
-    result = classify_scan(store, sid, progress=prog)
+    result = _stage_run(store, sid, "classify",
+                        lambda: classify_scan(store, sid, progress=prog),
+                        records_key="files")
     extras = {}
     opts = _opts(args)
     if args.quality:
         from .quality import assess_scan
-        extras["quality"] = assess_scan(store, sid, progress=prog)
+        extras["quality"] = _stage_run(
+            store, sid, "quality",
+            lambda: assess_scan(store, sid, progress=prog),
+            records_key="files_assessed")
     if args.sensitive:
         from .sensitive import sensitive_scan
-        extras["sensitive"] = sensitive_scan(store, sid, opts, progress=prog)
+        extras["sensitive"] = _stage_run(
+            store, sid, "sensitive",
+            lambda: sensitive_scan(store, sid, opts, progress=prog),
+            records_key="files_scanned")
     if args.entities:
         from . import entities
-        extras["entities"] = entities.discover(store, sid, progress=prog)
+
+        def _ent():
+            store.rebuild_contents(sid)
+            r = entities.discover(store, sid, progress=prog)
+            return r
+        extras["entities"] = _stage_run(store, sid, "entities", _ent,
+                                        records_key="relationships")
     _out({"ok": True, "command": "classify", "scan_id": sid,
           "result": result, **extras}, args.json,
          lambda d: print(f"Classified: {d['result']}"))
@@ -202,9 +263,13 @@ def cmd_report(args) -> int:
     fmts = ["json", "csv", "markdown", "html"] if args.format == "all" \
         else [args.format]
     paths = []
-    for f in fmts:
-        p = write_report(store, sid, f, args.out)
-        paths.append(str(p))
+
+    def _rep():
+        for f in fmts:
+            p = write_report(store, sid, f, args.out)
+            paths.append(str(p))
+        return {"written": True, "paths": paths}
+    _stage_run(store, sid, "report", _rep)
     _out({"ok": True, "command": "report", "scan_id": sid, "files": paths},
          args.json,
          lambda d: [print(f"Report written: {p}") for p in d["files"]])
@@ -215,23 +280,56 @@ def cmd_status(args) -> int:
     from .db import DataStore
     store = DataStore(args.db)
     conn = store.conn
-    scans = [dict(r) for r in conn.execute(
-        "SELECT scan_id, source_root, status, started_at, finished_at, "
-        "files_seen, bytes_seen, errors FROM scans ORDER BY scan_id DESC LIMIT 20")]
+    scans = []
+    for r in conn.execute(
+            "SELECT scan_id, source_root, status, started_at, finished_at, "
+            "files_seen, bytes_seen, errors, run_new, run_changed, "
+            "run_unchanged, run_errors, run_gone FROM scans "
+            "ORDER BY scan_id DESC LIMIT 20"):
+        d = dict(r)
+        # EDD-001: current inventory truth (files table), never the
+        # possibly-stale scans counter alone
+        d["inventory"] = store.scan_totals(int(r["scan_id"]))
+        d["stages"] = {k: v["status"]
+                       for k, v in store.get_stages(int(r["scan_id"])).items()}
+        scans.append(d)
     pending = conn.execute(
         "SELECT COUNT(*) n FROM files WHERE inspected=0 AND kind='file' "
         "AND status='ok' AND scan_id=(SELECT MAX(scan_id) FROM scans)").fetchone()["n"]
     db_bytes = Path(args.db).stat().st_size if Path(args.db).exists() else 0
     data = {"ok": True, "command": "status", "project_root": str(project_root()),
             "db_path": str(args.db), "db_bytes": db_bytes,
+            "definitions": {
+                "inventory": "current cumulative records for this scan "
+                             "(files table; NOT reset by incremental runs)",
+                "latest_run": "what the most recent discover execution "
+                              "changed (new/changed/unchanged/gone/errors)"},
             "scans": scans, "pending_inspection": pending,
             "interrupted_scans": [s["scan_id"] for s in scans
                                   if s["status"] == "running"]}
-    _out(data, args.json, lambda d: print(
-        f"EDDiE {__version__} · db={d['db_path']} ({db_bytes} bytes)\n" +
-        "\n".join(f"  scan {s['scan_id']}: {s['source_root']} [{s['status']}] "
-                  f"files={s['files_seen']} errors={s['errors']}"
-                  for s in d["scans"]) or "  (no scans yet)"))
+
+    def txt(d):
+        print(f"EDDiE {__version__} · db={d['db_path']} "
+              f"({db_bytes} bytes)")
+        for s in d["scans"]:
+            inv = s["inventory"]
+            print(f"  scan {s['scan_id']}: {s['source_root']} "
+                  f"[{s['status']}]")
+            print(f"    inventory: {inv['files']} files "
+                  f"({inv['unique_contents']} unique contents, "
+                  f"{inv['bytes']} bytes), {inv['dirs']} dirs, "
+                  f"{inv['symlinks']} symlinks, {inv['inspected']} inspected, "
+                  f"{inv['files_error']} errors, {inv['files_gone']} gone")
+            print(f"    latest run: +{s['run_new']} new, "
+                  f"{s['run_changed']} changed, {s['run_unchanged']} "
+                  f"unchanged, -{s['run_gone']} gone, "
+                  f"{s['run_errors']} errors")
+            if s["stages"]:
+                st = ", ".join(f"{k}={v}" for k, v in s["stages"].items())
+                print(f"    stages: {st}")
+        if not d["scans"]:
+            print("  (no scans yet)")
+    _out(data, args.json, txt)
     return EXIT_OK
 
 
@@ -370,6 +468,17 @@ def build_parser() -> argparse.ArgumentParser:
                     help="start a new scan instead of resuming")
     sp.add_argument("--dry-run", action="store_true",
                     help="walk and report without writing the inventory")
+    sp.add_argument("--full", action="store_true",
+                    help="comprehensive workflow: after discovery run "
+                         "inspect, classify, quality, sensitive, entities "
+                         "and report generation (stage states recorded)")
+    sp.add_argument("--resume", action="store_true",
+                    help="with --full: skip stages already completed for "
+                         "this scan instead of re-running them")
+    sp.add_argument("--report-format", action="append",
+                    choices=("json", "csv", "markdown", "html"),
+                    help="with --full: report format(s); repeatable "
+                         "(default markdown, html, json)")
     add_scan_opts(sp)
     sp.set_defaults(fn=cmd_discover)
 

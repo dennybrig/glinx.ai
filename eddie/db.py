@@ -634,8 +634,8 @@ class DataStore:
             self.conn.execute(
                 "INSERT INTO contents(sha256,size,ref_count,canonical_file_id) "
                 "VALUES(?,?,?,?) ON CONFLICT(sha256) DO UPDATE SET "
-                "size=excluded.size, ref_count=excluded.n, "
-                "canonical_file_id=excluded.canon",
+                "size=excluded.size, ref_count=excluded.ref_count, "
+                "canonical_file_id=excluded.canonical_file_id",
                 (g["sha256"], g["size"], g["n"], g["canon"]))
             cid = self.conn.execute(
                 "SELECT content_id FROM contents WHERE sha256=?",
