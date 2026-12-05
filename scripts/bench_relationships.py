@@ -106,9 +106,83 @@ def attach_synthetic_analysis(db: DataStore, sid: int, seed: int) -> dict:
             hints.append((sid, "invoice_no", f"N-{i}-{k}", f["id"],
                           json.dumps({"bench": True})))
     db.add_entities(hints)
+    # --- EDD-035 ground truth ------------------------------------------------
+    # identifier truth: the (a,b) pairs that SHARE a V-fam-a-k value
+    id_truth = set()
+    for fam in range(fams):
+        members = [i for i in range(n) if i % fams == fam]
+        for a, b in zip(members[0::2], members[1::2]):
+            id_truth.add((min(files[a]["id"], files[b]["id"]),
+                          max(files[a]["id"], files[b]["id"])))
+    # schema truth: any two files in the same family share the family's
+    # 8 structural columns (ubiquitous ALWAYS_COLS alone must NOT count)
+    schema_truth = set()
+    for fam in range(fams):
+        members = [i for i in range(n) if i % fams == fam]
+        ids = sorted(files[i]["id"] for i in members)
+        for x in range(len(ids)):
+            for y in range(x + 1, len(ids)):
+                schema_truth.add((ids[x], ids[y]))
     return {"files": n, "hints": len(hints),
             "hot_value_files": hot_n,
-            "expected_true_pairs": (n // 2)}
+            "hot_induced_pairs_expected_suppressed":
+                hot_n * (hot_n - 1) // 2,
+            "expected_true_pairs": (n // 2),
+            "_truth_identifier": id_truth,
+            "_truth_schema": schema_truth}
+
+
+def _prf(pred: set, truth: set) -> dict:
+    tp = len(pred & truth)
+    fp = len(pred - truth)
+    fn = len(truth - pred)
+    p = tp / (tp + fp) if (tp + fp) else None
+    r = tp / (tp + fn) if (tp + fn) else None
+    f1 = (2 * p * r / (p + r)) if (p and r) else (
+        0.0 if (p is not None and r is not None) else None)
+    return {"true_positives": tp, "false_positives": fp,
+            "false_negatives": fn,
+            "precision": round(p, 4) if p is not None else None,
+            "recall": round(r, 4) if r is not None else None,
+            "f1": round(f1, 4) if f1 is not None else None}
+
+
+def score_relationships(db: DataStore, sid: int, truth_id: set,
+                        truth_schema: set) -> dict:
+    """EDD-035: returned relationships vs fixture ground truth.
+
+    Overall metrics union every basis (a true pair found under any
+    basis counts once); per-basis counts are diagnostics. High-
+    frequency 'hot' pairs are NOT ground truth by fixture design: if
+    the engine returns them they are honest false positives, if it
+    suppresses them they cost nothing. Matching pair COUNTS is
+    explicitly NOT treated as correct identification.
+    """
+    rows = db.conn.execute(
+        "SELECT file_a, file_b, basis FROM relationships WHERE scan_id=?",
+        (sid,)).fetchall()
+    by_basis = {}
+    pred_all = set()
+    for a, b, basis in rows:
+        pair = (min(a, b), max(a, b))
+        by_basis.setdefault(basis, set()).add(pair)
+        pred_all.add(pair)
+    truth_all = truth_id | truth_schema
+    out = {
+        "method": ("fixture ground truth: identifier pairs share a "
+                   "V-* value; schema pairs share the family's 8 "
+                   "structural columns; hot high-frequency pairs are "
+                   "non-truth by design"),
+        "identifier_truth_pairs": len(truth_id),
+        "schema_truth_pairs": len(truth_schema),
+        "returned_pairs": len(pred_all),
+        "overall": _prf(pred_all, truth_all),
+        "identifier_only": _prf(pred_all, truth_id),
+        "returned_pair_counts_by_basis":
+            {k: len(v) for k, v in sorted(by_basis.items())},
+        "exact_pair_match_claimed": False,
+    }
+    return out
 
 
 def run_size(n_files: int, keep: bool) -> dict:
@@ -122,6 +196,8 @@ def run_size(n_files: int, keep: bool) -> dict:
         sid = index_files(db, root)
         built_in = round(time.monotonic() - t0, 2)
         meta = attach_synthetic_analysis(db, sid, seed=n_files)
+        truth_id = meta.pop("_truth_identifier")
+        truth_schema = meta.pop("_truth_schema")
 
         opt = ScanOptions()
         t0 = time.monotonic()
@@ -130,9 +206,21 @@ def run_size(n_files: int, keep: bool) -> dict:
         secs = round(time.monotonic() - t0, 3)
         peak_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
 
+        accuracy = score_relationships(db, sid, truth_id, truth_schema)
+        accuracy["coverage_complete"] = bool(st["coverage"]["complete"])
+        accuracy["budget_limited_execution"] = bool(
+            st["coverage"]["budget_exceeded"]) or (
+            not st["coverage"]["complete"])
+        accuracy["coverage_note"] = (
+            "coverage=1.0 when the stage completed within budgets; on "
+            "budget-limited runs the engine stops early, so recall is "
+            "measured against the FULL truth and coverage is reported "
+            "as incomplete rather than approximated")
+
         result = {
             "eligible_files": n_files,
             "fixture": meta,
+            "accuracy": accuracy,
             "fixture_build_seconds": built_in,
             "discover_seconds": secs,
             "status": st["status"],
@@ -166,7 +254,7 @@ def main() -> int:
     ap.add_argument("--sizes", default="100,1000,10000")
     ap.add_argument("--out",
                     default=str(ROOT / "reports" /
-                                "bench_relationships_v012.json"))
+                                "bench_relationships_v013.json"))
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()
 
@@ -177,9 +265,10 @@ def main() -> int:
         results.append(r)
         print(json.dumps(r, indent=2))
     out = {
-        "release": "v0.1.2",
+        "release": "v0.1.3",
         "note": ("Synthetic generated fixtures. Measures the bounded "
-                 "index-driven relationship stage only. NOT an "
+                 "index-driven relationship stage only, scored against "
+                 "fixture ground truth (EDD-035). NOT an "
                  "enterprise-scale performance claim: real corpora "
                  "differ in identifier density, file count and I/O."),
         "results": results,

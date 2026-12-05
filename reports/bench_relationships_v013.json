@@ -1,0 +1,199 @@
+{
+  "release": "v0.1.3",
+  "note": "Synthetic generated fixtures. Measures the bounded index-driven relationship stage only, scored against fixture ground truth (EDD-035). NOT an enterprise-scale performance claim: real corpora differ in identifier density, file count and I/O.",
+  "results": [
+    {
+      "eligible_files": 100,
+      "fixture": {
+        "files": 100,
+        "hints": 2330,
+        "hot_value_files": 30,
+        "hot_induced_pairs_expected_suppressed": 435,
+        "expected_true_pairs": 50
+      },
+      "accuracy": {
+        "method": "fixture ground truth: identifier pairs share a V-* value; schema pairs share the family's 8 structural columns; hot high-frequency pairs are non-truth by design",
+        "identifier_truth_pairs": 50,
+        "schema_truth_pairs": 450,
+        "returned_pairs": 450,
+        "overall": {
+          "true_positives": 450,
+          "false_positives": 0,
+          "false_negatives": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "identifier_only": {
+          "true_positives": 50,
+          "false_positives": 400,
+          "false_negatives": 0,
+          "precision": 0.1111,
+          "recall": 1.0,
+          "f1": 0.2
+        },
+        "returned_pair_counts_by_basis": {
+          "candidate_join": 50,
+          "structural_similarity": 400
+        },
+        "exact_pair_match_claimed": false,
+        "coverage_complete": true,
+        "budget_limited_execution": false,
+        "coverage_note": "coverage=1.0 when the stage completed within budgets; on budget-limited runs the engine stops early, so recall is measured against the FULL truth and coverage is reported as incomplete rather than approximated"
+      },
+      "fixture_build_seconds": 0.05,
+      "discover_seconds": 0.017,
+      "status": "completed",
+      "relationships": 450,
+      "kinds": {
+        "structural_similarity": 400,
+        "shared_entity_reference": 0,
+        "candidate_join": 50
+      },
+      "candidate_pairs": 450,
+      "pairs_expanded_values": 150,
+      "pairs_expanded_schema": 3600,
+      "generic_suppressed_values": 1,
+      "generic_suppressed_columns": 3,
+      "budget_exceeded": [],
+      "complete": true,
+      "peak_rss_mb": 25.7,
+      "limits": {
+        "max_candidate_pairs": 250000,
+        "max_relationships": 2000,
+        "max_posting_list": 200,
+        "time_budget_s": 120.0
+      }
+    },
+    {
+      "eligible_files": 1000,
+      "fixture": {
+        "files": 1000,
+        "hints": 23300,
+        "hot_value_files": 300,
+        "hot_induced_pairs_expected_suppressed": 44850,
+        "expected_true_pairs": 500
+      },
+      "accuracy": {
+        "method": "fixture ground truth: identifier pairs share a V-* value; schema pairs share the family's 8 structural columns; hot high-frequency pairs are non-truth by design",
+        "identifier_truth_pairs": 500,
+        "schema_truth_pairs": 4500,
+        "returned_pairs": 2000,
+        "overall": {
+          "true_positives": 2000,
+          "false_positives": 0,
+          "false_negatives": 2500,
+          "precision": 1.0,
+          "recall": 0.4444,
+          "f1": 0.6154
+        },
+        "identifier_only": {
+          "true_positives": 500,
+          "false_positives": 1500,
+          "false_negatives": 0,
+          "precision": 0.25,
+          "recall": 1.0,
+          "f1": 0.4
+        },
+        "returned_pair_counts_by_basis": {
+          "candidate_join": 500,
+          "structural_similarity": 1500
+        },
+        "exact_pair_match_claimed": false,
+        "coverage_complete": false,
+        "budget_limited_execution": true,
+        "coverage_note": "coverage=1.0 when the stage completed within budgets; on budget-limited runs the engine stops early, so recall is measured against the FULL truth and coverage is reported as incomplete rather than approximated"
+      },
+      "fixture_build_seconds": 0.23,
+      "discover_seconds": 0.118,
+      "status": "completed_partial",
+      "relationships": 2000,
+      "kinds": {
+        "structural_similarity": 1500,
+        "shared_entity_reference": 0,
+        "candidate_join": 500
+      },
+      "candidate_pairs": 4500,
+      "pairs_expanded_values": 1500,
+      "pairs_expanded_schema": 36000,
+      "generic_suppressed_values": 1,
+      "generic_suppressed_columns": 3,
+      "budget_exceeded": [
+        "max_relationships"
+      ],
+      "complete": false,
+      "peak_rss_mb": 56.7,
+      "limits": {
+        "max_candidate_pairs": 250000,
+        "max_relationships": 2000,
+        "max_posting_list": 200,
+        "time_budget_s": 120.0
+      }
+    },
+    {
+      "eligible_files": 10000,
+      "fixture": {
+        "files": 10000,
+        "hints": 233000,
+        "hot_value_files": 3000,
+        "hot_induced_pairs_expected_suppressed": 4498500,
+        "expected_true_pairs": 5000
+      },
+      "accuracy": {
+        "method": "fixture ground truth: identifier pairs share a V-* value; schema pairs share the family's 8 structural columns; hot high-frequency pairs are non-truth by design",
+        "identifier_truth_pairs": 5000,
+        "schema_truth_pairs": 45000,
+        "returned_pairs": 2000,
+        "overall": {
+          "true_positives": 2000,
+          "false_positives": 0,
+          "false_negatives": 43000,
+          "precision": 1.0,
+          "recall": 0.0444,
+          "f1": 0.0851
+        },
+        "identifier_only": {
+          "true_positives": 2000,
+          "false_positives": 0,
+          "false_negatives": 3000,
+          "precision": 1.0,
+          "recall": 0.4,
+          "f1": 0.5714
+        },
+        "returned_pair_counts_by_basis": {
+          "candidate_join": 2000
+        },
+        "exact_pair_match_claimed": false,
+        "coverage_complete": false,
+        "budget_limited_execution": true,
+        "coverage_note": "coverage=1.0 when the stage completed within budgets; on budget-limited runs the engine stops early, so recall is measured against the FULL truth and coverage is reported as incomplete rather than approximated"
+      },
+      "fixture_build_seconds": 1.91,
+      "discover_seconds": 0.972,
+      "status": "completed_partial",
+      "relationships": 2000,
+      "kinds": {
+        "structural_similarity": 0,
+        "shared_entity_reference": 0,
+        "candidate_join": 2000
+      },
+      "candidate_pairs": 32800,
+      "pairs_expanded_values": 15000,
+      "pairs_expanded_schema": 249975,
+      "generic_suppressed_values": 1,
+      "generic_suppressed_columns": 3,
+      "budget_exceeded": [
+        "max_candidate_pairs(schema)",
+        "max_relationships"
+      ],
+      "complete": false,
+      "peak_rss_mb": 327.0,
+      "limits": {
+        "max_candidate_pairs": 250000,
+        "max_relationships": 2000,
+        "max_posting_list": 200,
+        "time_budget_s": 120.0
+      }
+    }
+  ]
+}
