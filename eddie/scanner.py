@@ -116,6 +116,7 @@ class Scanner:
         self.visit = self.store.bump_visit(scan_id)
         stats = ScanStats()
         batch: list[dict] = []
+        self._changed_rels = []   # EDD-020: invalidate derived analysis
         last_progress = time.monotonic()
 
         def flush() -> None:
@@ -201,6 +202,24 @@ class Scanner:
 
         if not self.dry_run and not limit_hit:
             stats.gone_marked = self.store.mark_gone(scan_id, self.visit)
+        if not self.dry_run and not limit_hit and (stats.changed
+                                                   or stats.gone_marked):
+            # EDD-020: derived analysis of changed/removed files must not
+            # remain 'current'; all analytical stages become stale and
+            # must be re-run (freshness != idempotency).
+            inv: list[int] = []
+            for rel in self._changed_rels:
+                fid = self.store.file_id(scan_id, rel)
+                if fid:
+                    inv.append(fid)
+            inv += [int(r["id"]) for r in self.store.query(
+                "SELECT id FROM files WHERE scan_id=? AND status='gone'",
+                (scan_id,))]
+            if inv:
+                self.store.invalidate_files(
+                    scan_id, inv,
+                    reason=f"discover: {stats.changed} changed, "
+                           f"{stats.gone_marked} gone")
         if not limit_hit:
             # EDD-001: per-run deltas stored separately from cumulative totals
             self.store.set_run_stats(scan_id, {
@@ -288,6 +307,7 @@ class Scanner:
                 stats.new += 1
             elif tag == "changed":
                 stats.changed += 1
+                self._changed_rels.append(row["rel_path"])
 
     def _record_dir_error(self, root, d, etype, msg, batch) -> None:
         try:
@@ -355,5 +375,8 @@ class Scanner:
                "ext": ext, "detected_type": dtype, "detect_method": method,
                "sha256": digest, "hash_mode": eff_mode, "status": "ok",
                "error": None, "error_type": None, "visit_seq": self.visit,
-               "declared_mime": mime}
+               "declared_mime": mime,
+               # EDD-016: identity captured at discovery for validation
+               # at inspection time (detect replacement between passes)
+               "dev": st.st_dev, "ino": st.st_ino}
         return row, tag

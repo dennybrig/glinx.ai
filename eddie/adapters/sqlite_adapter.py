@@ -26,6 +26,7 @@ class SqliteAdapter(Adapter):
 
     def inspect(self, ctx: FileContext) -> dict:
         issues: list[str] = []
+        ctx.validate_for_path_use()   # EDD-016 (sqlite URI needs a path)
         uri = f"file:{pathname2url(str(ctx.path))}?mode=ro"
         try:
             conn = sqlite3.connect(uri, uri=True, timeout=5)

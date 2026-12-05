@@ -92,6 +92,7 @@ class MboxAdapter(Adapter):
         bad = 0
         first_date = last_date = None
         try:
+            ctx.validate_for_path_use()   # EDD-016 (mailbox needs a path)
             mb = mailbox.mbox(ctx.path)
         except Exception as e:  # noqa: BLE001
             raise AdapterError(f"cannot open mbox: {str(e)[:150]}")

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import BinaryIO, Iterator
 
 from ..config import ScanOptions
+from ..safefile import SafeRoot
 from ..util import decode_bytes
 
 
@@ -30,16 +31,36 @@ class AdapterError(Exception):
 
 @dataclass(slots=True)
 class FileContext:
-    path: Path              # absolute; open read-only via helpers below
+    path: Path              # absolute; NEVER open directly - use helpers
     rel_path: str           # relative to authorized source root
     detected_type: str
     size: int
     opt: ScanOptions
+    safe_root: SafeRoot | None = field(default=None, repr=False)
+    expected: dict | None = field(default=None, repr=False)
     _enc: str | None = field(default=None, repr=False)
 
     # ---------------------------------------------------------------- reads
     def open_ro(self) -> BinaryIO:
+        """EDD-016: descriptor-relative, no-follow, fd-validated open.
+        With a safe_root attached this is the ONLY sanctioned way for an
+        adapter to touch the source file (pass the returned object to
+        ZipFile/tarfile/gzip/mailbox instead of ctx.path)."""
+        if self.safe_root is not None:
+            f, _st = self.safe_root.open(self.rel_path,
+                                         expected=self.expected)
+            return f
         return open(self.path, "rb")
+
+    def validate_for_path_use(self) -> None:
+        """Some stdlib APIs (mailbox.mbox, sqlite URI) require a path,
+        not an fd. Validate identity through the safe root first (raises
+        SafeAccessError on symlink/special/changed), then the caller may
+        use the path. Residual micro-race documented in SECURITY.md."""
+        if self.safe_root is not None:
+            f, _st = self.safe_root.open(self.rel_path,
+                                         expected=self.expected)
+            f.close()
 
     def head(self, n: int) -> bytes:
         n = min(n, self.size, 64 * 1024 * 1024)

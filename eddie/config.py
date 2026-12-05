@@ -79,6 +79,10 @@ class ScanOptions:
     progress_every: int = 500          # files between progress reports
     progress_seconds: float = 5.0
 
+    # relationship discovery resource budgets (EDD-019); merged over
+    # entities.REL_DEFAULTS — see entity/relationship docs
+    rel_limits: dict = field(default_factory=dict)
+
     def validate(self) -> list[str]:
         errs = []
         if self.hash_mode not in HASH_MODES:
@@ -98,3 +102,31 @@ class ScanOptions:
         d = json.loads(s)
         known = {k: v for k, v in d.items() if k in cls.__dataclass_fields__}
         return cls(**known)
+
+
+def stage_policy_hash(stage: str, opt: ScanOptions | None = None,
+                      extra: dict | None = None) -> str:
+    """Fingerprint of the ANALYSIS POLICY that produced a stage's current
+    results (EDD-020: --resume must not reuse results computed under a
+    different protection policy, detector version, schema or option set).
+    Cheap, deterministic, contains no source data and no key material."""
+    import hashlib
+    from .sensitive import PROTECTION_VERSION          # lazy: cycle-safe
+    from .db import SCHEMA_VERSION
+    payload = {
+        "stage": stage,
+        "protection_version": PROTECTION_VERSION,
+        "schema_version": SCHEMA_VERSION,
+    }
+    if opt is not None:
+        payload["opts"] = {
+            k: (asdict(opt)[k] if k != "rel_limits"
+                else sorted((asdict(opt)[k] or {}).items()))
+            for k in ("inspect_level", "hash_mode", "sample_rows",
+                      "sample_bytes", "follow_symlink_dirs",
+                      "rel_limits")
+        }
+    if extra:
+        payload["extra"] = extra
+    blob = json.dumps(payload, sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()[:16]

@@ -14,6 +14,7 @@ One *active* scan row per source root gives us resume + incremental scans:
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 import time
@@ -23,8 +24,8 @@ from typing import Any, Iterable
 
 from .config import ScanOptions
 
-SCHEMA_VERSION = 2
-USER_VERSION = 2  # PRAGMA user_version; migrations keyed off this
+SCHEMA_VERSION = 3
+USER_VERSION = 3  # PRAGMA user_version; migrations keyed off this
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -194,6 +195,19 @@ _ADDED_COLUMNS = (
     ("scans", "run_gone", "INTEGER"),
     ("files", "content_id", "INTEGER"),
     ("quality", "dims_json", "TEXT"),
+    # v0.1.2 (EDD-016/017/018/020/022)
+    ("files", "dev", "INTEGER"),
+    ("files", "ino", "INTEGER"),
+    ("sensitive", "gen", "INTEGER DEFAULT 1"),
+    ("relationships", "gen", "INTEGER DEFAULT 1"),
+    ("classifications", "gen", "INTEGER DEFAULT 1"),
+    ("quality", "gen", "INTEGER DEFAULT 1"),
+    ("entities", "gen", "INTEGER DEFAULT 0"),
+    ("entities", "origin", "TEXT DEFAULT 'hint'"),
+    ("entities", "id_kind", "TEXT DEFAULT 'plain'"),
+    ("entities", "display", "TEXT"),
+    ("scan_stages", "policy_hash", "TEXT"),
+    ("scan_stages", "stale", "INTEGER DEFAULT 0"),
 )
 
 
@@ -245,8 +259,10 @@ class DataStore:
         self.conn.commit()
 
     def _migrate(self) -> None:
-        """Idempotent v1 -> v2 migration: added columns, de-duplicated
-        analytical rows, unique logical-identity indexes (EDD-002/006)."""
+        """Idempotent migration (v1 -> v2 -> v3): added columns,
+        de-duplicated analytical rows, unique logical-identity indexes
+        (EDD-002/006), generation bookkeeping (EDD-022) and entity
+        identity provenance (EDD-018)."""
         for table, col, typ in _ADDED_COLUMNS:
             cols = {r["name"] for r in
                     self.conn.execute(f"PRAGMA table_info({table})")}
@@ -257,6 +273,20 @@ class DataStore:
         for name, spec in _UNIQUE_INDEXES:
             self.conn.execute(
                 f"CREATE UNIQUE INDEX IF NOT EXISTS {name} ON {spec}")
+        # v3 backfill: existing entity rows are all adapter hints; the
+        # 'extract' origin namespace is reserved for value extractors.
+        self.conn.execute("UPDATE entities SET origin='hint' "
+                          "WHERE origin IS NULL")
+        # v3 backfill: pre-existing analytical rows belong to generation 1;
+        # point 'current' at it only for stages that had completed, so a
+        # v2 partial/never-run stage can never masquerade as fresh.
+        self.conn.execute(
+            "INSERT INTO meta(key, value) "
+            "SELECT 'cgen:' || scan_id || ':' || stage, '1' "
+            "FROM scan_stages WHERE status IN ('completed',"
+            "'completed_partial') AND stage <> 'discover' "
+            "AND NOT EXISTS (SELECT 1 FROM meta m WHERE m.key = "
+            "'cgen:' || scan_stages.scan_id || ':' || scan_stages.stage)")
         self.conn.execute(f"PRAGMA user_version={USER_VERSION}")
         self.conn.commit()
 
@@ -429,18 +459,19 @@ class DataStore:
     def upsert_files_many(self, scan_id: int, rows: list[dict]) -> None:
         """rows: dicts with rel_path,kind,size,mtime_ns,ctime_ns,ext,
         declared_mime,detected_type,detect_method,sha256,hash_mode,status,
-        error,error_type,visit_seq"""
+        error,error_type,visit_seq[,dev,ino]"""
         normalized = [{**r, "declared_mime": r.get("declared_mime"),
+                       "dev": r.get("dev"), "ino": r.get("ino"),
                        "scan_id": scan_id} for r in rows]
         self.conn.executemany(
             """
             INSERT INTO files(scan_id,rel_path,kind,size,mtime_ns,ctime_ns,ext,
                               declared_mime,detected_type,detect_method,
                               sha256,hash_mode,
-                              status,error,error_type,visit_seq)
+                              status,error,error_type,visit_seq,dev,ino)
             VALUES(:scan_id,:rel_path,:kind,:size,:mtime_ns,:ctime_ns,:ext,
                    :declared_mime,:detected_type,:detect_method,:sha256,:hash_mode,
-                   :status,:error,:error_type,:visit_seq)
+                   :status,:error,:error_type,:visit_seq,:dev,:ino)
             ON CONFLICT(scan_id,rel_path) DO UPDATE SET
                 kind=excluded.kind, size=excluded.size, mtime_ns=excluded.mtime_ns,
                 ctime_ns=excluded.ctime_ns, ext=excluded.ext,
@@ -448,7 +479,7 @@ class DataStore:
                 detected_type=excluded.detected_type, detect_method=excluded.detect_method,
                 sha256=excluded.sha256, hash_mode=excluded.hash_mode,
                 status=excluded.status, error=excluded.error,
-                error_type=excluded.error_type,
+                error_type=excluded.error_type, dev=excluded.dev, ino=excluded.ino,
                 inspected=0, visit_seq=excluded.visit_seq
             """,
             normalized,
@@ -577,40 +608,205 @@ class DataStore:
              json.dumps(dims, default=str) if dims is not None else None),
         )
 
-    def add_sensitive(self, file_id: int, detections: dict) -> None:
+    def add_sensitive(self, file_id: int, detections: dict,
+                      gen: int | None = None) -> None:
         # logical identity: one current finding-set per file
         self.conn.execute(
-            "INSERT OR REPLACE INTO sensitive(file_id,detections_json) VALUES(?,?)",
-            (file_id, json.dumps(detections, default=str)),
+            "INSERT OR REPLACE INTO sensitive(file_id,gen,detections_json) "
+            "VALUES(?,?,?)",
+            (file_id, gen if gen is not None else 0,
+             json.dumps(detections, default=str)),
         )
 
+    # --------------------------------------------- generations (EDD-022)
+    def current_gen(self, scan_id: int, stage: str) -> int | None:
+        v = self.get_meta(f"cgen:{scan_id}:{stage}")
+        return int(v) if v is not None else None
+
+    def gen_begin(self, scan_id: int, stage: str) -> int:
+        """Allocate the next generation number for a stage. No write:
+        nothing becomes current until commit_generation()."""
+        return (self.current_gen(scan_id, stage) or 0) + 1
+
+    def commit_generation(self, scan_id: int, stage: str, gen: int, *,
+                          replace: list[tuple[str, tuple]] = (),
+                          insert: list[tuple[str, list]] = (),
+                          status: str = "completed",
+                          records: int | None = None,
+                          detail: dict | None = None,
+                          policy_hash: str | None = None) -> int:
+        """Atomically publish an analytical generation (EDD-022).
+
+        replace-statement, inserts, generation-pointer flip and stage
+        state commit in ONE transaction: readers either see the complete
+        previous generation or the complete new one - never a partial
+        mix, never an emptied table. On ANY failure the transaction
+        rolls back (previous generation stays current) and the stage is
+        recorded 'failed' in a separate transaction.
+
+        EDDIE_FAULT_AT="<stage>:after_replace|after_insert|before_commit"
+        is a test-only fault-injection hook (never set in production)."""
+        fault = os.environ.get("EDDIE_FAULT_AT", "")
+        with self._lock:
+            try:
+                for sql, params in replace:
+                    self.conn.execute(sql, params)
+                if fault == f"{stage}:after_replace":
+                    raise RuntimeError(
+                        f"injected fault after_replace@{stage}")
+                for sql, seq in insert:
+                    if seq:
+                        self.conn.executemany(sql, seq)
+                if fault == f"{stage}:after_insert":
+                    raise RuntimeError(
+                        f"injected fault after_insert@{stage}")
+                self.set_meta(f"cgen:{scan_id}:{stage}", str(gen))
+                self.stage_finish(scan_id, stage, status,
+                                  records=records, detail=detail,
+                                  policy_hash=policy_hash, stale=0,
+                                  commit=False, log=False)
+                if fault == f"{stage}:before_commit":
+                    raise RuntimeError(
+                        f"injected fault before_commit@{stage}")
+                self.conn.commit()
+            except BaseException as e:
+                self.conn.rollback()
+                try:  # failure recorded separately; old gen stays current
+                    self.stage_finish(
+                        scan_id, stage, "failed", records=None,
+                        detail={"generation_error": str(e)[:300],
+                                "previous_generation_still_current":
+                                    self.current_gen(scan_id, stage)},
+                        policy_hash=policy_hash, stale=1, commit=False,
+                        log=False)
+                    self.log_event(scan_id, "error",
+                                   f"stage_{stage}_generation_failed",
+                                   str(e)[:500])
+                    self.conn.commit()
+                except Exception:  # pragma: no cover - defensive
+                    pass
+                raise
+        return gen
+
+    # ----------------------------------- invalidation / staleness (EDD-020)
+    def invalidate_files(self, scan_id: int, file_ids: Iterable[int],
+                         reason: str = "") -> int:
+        """Delete current derived rows for changed/removed files and mark
+        analytical stages stale. Relationship/entity rows referencing the
+        file must never survive a source change as 'current'. Canonical
+        twins (identical content) are expanded in: relationships are
+        computed on canonical identities, so a changed duplicate also
+        invalidates rows attached to its representative."""
+        ids = sorted({int(i) for i in file_ids})
+        if not ids:
+            return 0
+        qs = ",".join("?" * len(ids))
+        twins = self.conn.execute(
+            "SELECT id FROM files WHERE content_id IS NOT NULL AND "
+            f"content_id IN (SELECT content_id FROM files WHERE id IN "
+            f"({qs}))", ids).fetchall()
+        ids = sorted(set(ids) | {int(t["id"]) for t in twins})
+        qs = ",".join("?" * len(ids))
+        n = 0
+        with self._lock:
+            n += self.conn.execute(
+                f"DELETE FROM sensitive WHERE file_id IN ({qs})",
+                ids).rowcount
+            n += self.conn.execute(
+                f"DELETE FROM quality WHERE file_id IN ({qs})",
+                ids).rowcount
+            n += self.conn.execute(
+                f"DELETE FROM classifications WHERE file_id IN ({qs})",
+                ids).rowcount
+            n += self.conn.execute(
+                f"DELETE FROM entities WHERE file_id IN ({qs})",
+                ids).rowcount
+            n += self.conn.execute(
+                "DELETE FROM relationships WHERE scan_id=? AND "
+                f"(file_a IN ({qs}) OR file_b IN ({qs}))",
+                [scan_id] + ids + ids).rowcount
+            self.conn.commit()
+        self.mark_stale(scan_id, reason=reason)
+        return n
+
+    def mark_stale(self, scan_id: int, stages: list[str] | None = None,
+                   reason: str = "") -> None:
+        """Mark analytical stage results stale relative to the current
+        inventory. A stale stage must be re-run before its outputs are
+        represented as current; --resume never skips a stale stage."""
+        with self._lock:
+            if stages is None:
+                self.conn.execute(
+                    "UPDATE scan_stages SET stale=1 WHERE scan_id=? "
+                    "AND stage NOT IN ('discover','report')", (scan_id,))
+            else:
+                for st in stages:
+                    self.conn.execute(
+                        "UPDATE scan_stages SET stale=1 WHERE scan_id=? "
+                        "AND stage=?", (scan_id, st))
+            self.conn.commit()
+        if reason:
+            self.log_event(scan_id, "warn", "analysis_stale", reason[:500])
+
+    def stage_is_fresh(self, scan_id: int, stage: str,
+                       policy_hash: str | None) -> bool:
+        """--resume skip rule: completed AND not stale AND the stage was
+        produced under the identical analysis policy."""
+        rows = self.query(
+            "SELECT status, stale, policy_hash FROM scan_stages "
+            "WHERE scan_id=? AND stage=?", (scan_id, stage))
+        if not rows:
+            return False
+        r = rows[0]
+        return (r["status"] in ("completed", "completed_partial")
+                and int(r["stale"] or 0) == 0
+                and r["policy_hash"] is not None
+                and r["policy_hash"] == policy_hash)
+
     def clear_derived(self, scan_id: int) -> None:
-        """Remove derived analysis rows for a scan (idempotent re-analysis)."""
-        self.conn.execute(
-            "DELETE FROM sensitive WHERE file_id IN "
-            "(SELECT id FROM files WHERE scan_id=?)", (scan_id,))
-        self.conn.execute(
-            "DELETE FROM quality WHERE file_id IN "
-            "(SELECT id FROM files WHERE scan_id=?)", (scan_id,))
-        self.conn.execute("DELETE FROM entities WHERE scan_id=?", (scan_id,))
-        self.conn.execute("DELETE FROM relationships WHERE scan_id=?", (scan_id,))
-        self.conn.commit()
+        """Full invalidation of ALL derived analysis for a scan, plus the
+        generation pointers (so nothing hidden is mistaken for current).
+        Historical stage state remains in events."""
+        with self._lock:
+            for t in ("sensitive", "quality", "entities",
+                      "relationships", "classifications"):
+                col = "scan_id" if t in ("entities", "relationships") \
+                    else "file_id"
+                if col == "file_id":
+                    self.conn.execute(
+                        f"DELETE FROM {t} WHERE file_id IN "
+                        "(SELECT id FROM files WHERE scan_id=?)",
+                        (scan_id,))
+                else:
+                    self.conn.execute(
+                        f"DELETE FROM {t} WHERE scan_id=?", (scan_id,))
+            for stage in ("inspect", "classify", "quality", "sensitive",
+                          "entities"):
+                self.conn.execute("DELETE FROM meta WHERE key=?",
+                                  (f"cgen:{scan_id}:{stage}",))
+            self.conn.commit()
+        self.mark_stale(scan_id, reason="derived analysis cleared")
 
     def add_entities(self, rows: list[tuple]) -> None:
-        # logical identity (scan_id, etype, value, file_id)
+        """Adapter-hint rows. Columns:
+        (scan_id, etype, value, file_id, detail_json[, id_kind, display]).
+        value is the PROTECTED identity key (EDD-018) - callers pass
+        values already through sensitive.protect_identity. Hints are
+        invalidated per-file (invalidate_files), not by generation."""
+        norm = []
+        for r in rows:
+            r = tuple(r)
+            kind = r[5] if len(r) > 5 and r[5] else "plain"
+            disp = r[6] if len(r) > 6 and r[6] is not None else r[2]
+            norm.append((r[0], r[1], r[2], r[3], r[4], kind, disp))
         self.conn.executemany(
-            "INSERT OR IGNORE INTO entities(scan_id,etype,value,file_id,detail_json) "
-            "VALUES(?,?,?,?,?)", rows)
+            "INSERT INTO entities(scan_id,etype,value,file_id,detail_json,"
+            "id_kind,display,origin,gen) VALUES(?,?,?,?,?,?,?,'hint',0) "
+            "ON CONFLICT(scan_id,etype,value,file_id) DO UPDATE SET "
+            "detail_json=excluded.detail_json, id_kind=excluded.id_kind, "
+            "display=excluded.display", norm)
         self.conn.commit()
 
-    def add_relationships(self, rows: list[tuple]) -> None:
-        # logical identity (scan_id, file_a, file_b, basis)
-        self.conn.executemany(
-            "INSERT INTO relationships(scan_id,file_a,file_b,basis,score,detail_json) "
-            "VALUES(?,?,?,?,?,?) "
-            "ON CONFLICT(scan_id,file_a,file_b,basis) DO UPDATE SET "
-            "score=excluded.score, detail_json=excluded.detail_json", rows)
-        self.conn.commit()
 
     # -------------------------------------------------- canonical contents
     def rebuild_contents(self, scan_id: int) -> dict:
@@ -672,24 +868,38 @@ class DataStore:
         self.log_event(scan_id, "info", f"stage_{stage}_started", "")
 
     def stage_finish(self, scan_id: int, stage: str, status: str,
-                     records: int | None = None, detail: dict | None = None) -> None:
+                     records: int | None = None, detail: dict | None = None,
+                     policy_hash: str | None = None, stale: int = 0,
+                     commit: bool = True, log: bool = True) -> None:
+        self._stage_finish_row(scan_id, stage, status, records, detail,
+                               policy_hash, stale)
+        if commit:
+            self.conn.commit()
+        if log:
+            self.log_event(scan_id, "info" if status != "failed" else "error",
+                           f"stage_{stage}_{status}",
+                           "" if records is None else f"records={records}")
+
+    def _stage_finish_row(self, scan_id, stage, status, records, detail,
+                          policy_hash=None, stale=0) -> None:
         self.conn.execute(
             "INSERT INTO scan_stages(scan_id,stage,status,started_at,"
-            "finished_at,records,detail_json) VALUES(?,?,?,?,?,?,?) "
+            "finished_at,records,detail_json,policy_hash,stale) "
+            "VALUES(?,?,?,?,?,?,?,?,?) "
             "ON CONFLICT(scan_id,stage) DO UPDATE SET "
             "status=excluded.status, finished_at=excluded.finished_at, "
-            "records=excluded.records, detail_json=excluded.detail_json",
+            "records=excluded.records, detail_json=excluded.detail_json, "
+            "policy_hash=COALESCE(excluded.policy_hash, scan_stages.policy_hash),"
+            " stale=excluded.stale",
             (scan_id, stage, status, now_iso(), now_iso(), records,
-             json.dumps(detail, default=str) if detail else None))
-        self.conn.commit()
-        self.log_event(scan_id, "info" if status != "failed" else "error",
-                       f"stage_{stage}_{status}",
-                       "" if records is None else f"records={records}")
+             json.dumps(detail, default=str) if detail else None,
+             policy_hash, stale))
 
     def get_stages(self, scan_id: int) -> dict:
         rows = self.conn.execute(
-            "SELECT stage,status,finished_at,records,detail_json "
-            "FROM scan_stages WHERE scan_id=?", (scan_id,)).fetchall()
+            "SELECT stage,status,finished_at,records,detail_json,"
+            "policy_hash,stale FROM scan_stages WHERE scan_id=?",
+            (scan_id,)).fetchall()
         return {r["stage"]: dict(r) for r in rows}
 
     def log_event(self, scan_id: int | None, level: str, code: str, msg: str) -> None:

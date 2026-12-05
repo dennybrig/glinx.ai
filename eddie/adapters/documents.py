@@ -68,7 +68,7 @@ class DocxAdapter(Adapter):
     def inspect(self, ctx: FileContext) -> dict:
         issues: list[str] = []
         try:
-            zf = zipfile.ZipFile(ctx.path)
+            zf = zipfile.ZipFile(ctx.open_ro())  # EDD-016 validated fd
         except zipfile.BadZipFile:
             raise AdapterError("docx container is not a valid zip")
         props: dict[str, str] = {}

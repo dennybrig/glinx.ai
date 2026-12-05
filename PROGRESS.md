@@ -1,12 +1,86 @@
 # EDDiE — Implementation Status
 
-Last updated: 2026-12-05 (CST) · Version **0.1.1** · Branch `main`
+Last updated: 2026-01-31 (CST) · Version **0.1.2** · Branch `main`
 
-## Status: v0.1.1 corrective release complete — 124/124 tests green
-(1 documented skip). Independent human verification procedure:
+## Status: v0.1.2 security & scalability hardening — implementation
+complete, regression suite **124 tests, 0 failures, 1 documented skip**.
+New v0.1.2 security/scalability test modules, benchmarks, docs and
+acceptance report are in progress (see checklist below).
+
+### v0.1.2 progress checklist (EDD-013 … EDD-022 + §3/§4)
+- ✔ EDD-013 unified detection+protection policy (single table drives
+  both; PAN/password/token/api-key FULLY REDACTED, never stored, never
+  a business identifier; email/phone/RFC/CURP/SSN keyed pseudonyms;
+  contextual credential detection incl. Spanish clave/usuario).
+- ✔ EDD-014 `eddie/identity.py`: HMAC-SHA256 keyed pseudonyms
+  `{type}@{keyver}~{TAG}` (128-bit base32 tag), identifier-type domain
+  separation, scope separation, per-type normalization; key via
+  `EDDIE_PSEUDO_KEY_FILE` → `secrets/pseudo.key` → break-glass env;
+  fail-safe ephemeral per-process key + loud warning when unprovisioned
+  (identities then NOT stable across runs — documented); `eddie keys
+  generate|status` CLI never prints key material; key version in every
+  pseudonym; rotation documented (SECURITY.md pending).
+- ✔ EDD-015 recursive `scrub_payload`: dict KEYS, values, nested
+  containers, numeric identifiers with field context (phone/PAN/SSN via
+  validation, NOT ordinary quantities/prices/dates), collision-safe
+  (renames on key clash, loss counted), applied to all persisted
+  payloads, evidence, error/exception strings, CLI error path.
+- ✔ EDD-016 `eddie/safefile.py` SafeRoot: component-wise openat +
+  O_NOFOLLOW (parents too), rejects `..`/absolute/special files,
+  fstat-on-held-fd validation, (dev,ino,size,mtime) pinning vs the
+  discovery record → replaced file refused as `source_changed`; wired
+  into analyze + adapters (fd-based zip/tar/gzip/docx/xlsx; validate-
+  then-path for mailbox/sqlite with documented residual micro-race);
+  scanner persists dev/ino. Defense-in-depth, NOT OS isolation.
+- ✔ EDD-017 sensitive invalidation: whole-scan generation replace
+  (findings that disappeared are no longer current), per-file
+  invalidation on change/removal, failed assessment recorded as
+  UNASSESSED failure, never "clean"; stage completed_partial when
+  anything unassessed.
+- ✔ EDD-018 entity identity: `protect_identity()` at extraction →
+  (id_kind, protected_key, display); protected key is the matching
+  identity, display never used as key; plain business identifiers
+  (part_no, invoice_no, po_no) pass through unchanged so legitimate
+  joins keep working; provenance in detail_json
+  {column,protection,protection_version}; entities.origin='hint'.
+- ✔ EDD-019 bounded relationship discovery: NO pairwise file loop —
+  inverted identifier + schema indexes, generic-value/generic-column
+  suppression (frequency fraction + posting-list cap), budgets
+  (`rel_limits`: max_candidate_pairs, max_relationships,
+  max_posting_list, …) with explicit `completed_partial` + coverage
+  statement on exhaustion; index_stats reported. Benchmarks: PENDING.
+- ✔ EDD-020 invalidation: `invalidate_files()` (changed/gone +
+  canonical twins) deletes derived rows + marks stages stale;
+  `stage_policy_hash` (protection+schema versions + relevant options,
+  no data/keys) recorded per stage; `--resume` skips only completed,
+  non-stale, matching-policy stages; `eddie status` shows stale +
+  current generations.
+- ✔ EDD-021 relationship semantics: three explicit kinds
+  (`structural_similarity` / `shared_entity_reference` /
+  `candidate_join`); structural similarity alone NEVER claims identity;
+  candidate_join requires shared identifiers + key-ish column overlap;
+  cardinality `unknown` unless sample evidence, never 1:1 assertions;
+  generic columns cannot create relationships; report renders kinds.
+- ✔ EDD-022 transactional generations: `commit_generation()` performs
+  DELETE-replace + inserts + generation-pointer flip + stage state in
+  ONE transaction; any failure rolls back and the PREVIOUS generation
+  stays current, failure recorded separately; readers (reports, status)
+  read only the current generation; reports carry provenance block
+  (inventory scan id + per-stage analytical generations + stale list);
+  `EDDIE_FAULT_AT=<stage>:after_replace|after_insert|before_commit`
+  test-only fault injection. Fault tests: PENDING.
+- ✔ §4 migration: schema v3 additive migration (dev/ino, gen columns,
+  entities id_kind/display/origin, stage policy_hash/stale) idempotent;
+  legacy-DB security implications doc PENDING (SQLite page retention).
+- ✔ git continuity defect fixed: `eddie/reports/` package was never
+  tracked (gitignore `reports/` matched it at any depth) — now tracked.
+- PENDING: new security test modules, scalability benchmarks,
+  docs (SECURITY/ARCH/CHANGELOG/DECISIONS/AGENT_GUIDE/spec/README),
+  `reports/EDDiE_v0.1.2_ACCEPTANCE.md`, OS-boundary script review (§3).
+
+## Previous: v0.1.1 corrective release (EDD-001 … EDD-012) — ALL COMPLETE
+Independent human verification procedure:
 `reports/EDDiE_v0.1.1_ACCEPTANCE.md`.
-
-## v0.1.1 corrective assignment (EDD-001 … EDD-012) — ALL COMPLETE
 - **EDD-001** ✔ status/inventory/report reconciliation: scans table now
   separates cumulative inventory (`files_seen/bytes_seen`) from
   latest-run deltas (`run_*`); `status` and reports compute live totals

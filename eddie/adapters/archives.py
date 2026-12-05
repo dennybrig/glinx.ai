@@ -35,7 +35,7 @@ class ZipAdapter(Adapter):
         import zipfile
         issues: list[str] = []
         try:
-            zf = zipfile.ZipFile(ctx.path)
+            zf = zipfile.ZipFile(ctx.open_ro())  # EDD-016 validated fd
         except zipfile.BadZipFile:
             raise AdapterError("corrupt zip container")
         with zf:
@@ -79,7 +79,7 @@ class TarAdapter(Adapter):
         total_size = 0
         names: list[str] = []
         try:
-            with tarfile.open(ctx.path, mode="r:*") as tf:
+            with tarfile.open(fileobj=ctx.open_ro(), mode="r:*") as tf:
                 for i, m in enumerate(tf):
                     if i >= ctx.opt.zip_entry_cap:
                         issues.append(f"entries_truncated_at_{ctx.opt.zip_entry_cap}")
@@ -116,7 +116,7 @@ class GzipAdapter(Adapter):
         decompressed = 0
         cap = min(ctx.opt.zip_decompress_cap, 32 * 1024 * 1024)
         try:
-            with gzip.open(ctx.path, "rb") as f:
+            with gzip.open(ctx.open_ro(), mode="rb") as f:
                 read = 0
                 while read < cap:
                     chunk = f.read(min(262_144, cap - read))

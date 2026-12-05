@@ -88,7 +88,7 @@ class XlsxAdapter(Adapter):
     def inspect(self, ctx: FileContext) -> dict:
         issues: list[str] = []
         try:
-            zf = zipfile.ZipFile(ctx.path)
+            zf = zipfile.ZipFile(ctx.open_ro())  # EDD-016 validated fd
         except zipfile.BadZipFile:
             raise AdapterError("not a valid zip container (corrupt xlsx?)")
         with zf:

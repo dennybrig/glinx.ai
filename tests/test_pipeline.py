@@ -83,7 +83,16 @@ class TestSensitive(unittest.TestCase):
         blob = str(hits)
         self.assertNotIn("ana.sintetica@example.invalid", blob)
         self.assertNotIn("supersecreta123", blob)
-        self.assertIn("*", blob)
+        # EDD-013/014: the legacy '*' mask format was replaced by keyed
+        # pseudonyms and full redaction; assert protection per hit instead
+        # (stronger and format-independent: every example is transformed
+        # by an explicit protection mode, credentials are fully redacted)
+        for tname, h in hits.items():
+            self.assertIn(h["protection"], ("redact", "pseudonym"), tname)
+            for ex in h["examples_protected"]:
+                self.assertNotIn("sintetica", ex)
+                self.assertNotIn("supersecreta", ex)
+        self.assertEqual(hits["secret_assignment"]["protection"], "redact")
 
     def test_synthetic_rfc_curp_detected(self):
         r = scan_text("RFC SYN: XEXX010101AB9 y CURP GOML850101HVERRR01")

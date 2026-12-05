@@ -153,6 +153,7 @@ def cmd_inventory(args) -> int:
 
 def cmd_analyze(args) -> int:
     from .analyze import analyze_scan
+    from .config import stage_policy_hash
     from .db import DataStore
     store = DataStore(args.db)
     scan = _resolve_scan(store, args)
@@ -167,25 +168,28 @@ def cmd_analyze(args) -> int:
         stats = analyze_scan(store, sid, opts, progress=prog)
     except Exception as e:  # noqa: BLE001
         store.stage_finish(sid, "inspect", "failed",
-                           detail={"error": f"{type(e).__name__}: {e}"})
+                           detail={"error": f"{type(e).__name__}: {e}"},
+                           policy_hash=stage_policy_hash("inspect", opts))
         raise
     store.stage_finish(sid, "inspect",
                        "completed_partial" if stats.get("errors")
                        else "completed",
-                       records=stats.get("inspected"), detail=stats)
+                       records=stats.get("inspected"), detail=stats,
+                       policy_hash=stage_policy_hash("inspect", opts))
     if args.full or args.entities:
         from . import entities
-        store.stage_start(sid, "entities")
         try:
             store.rebuild_contents(sid)
-            estats = entities.discover(store, sid, progress=prog)
-            store.stage_finish(sid, "entities", "completed",
-                               records=estats.get("relationships"),
-                               detail=estats)
+            estats = entities.discover(store, sid, progress=prog,
+                                       limits=opts.rel_limits,
+                                       policy_hash=stage_policy_hash(
+                                           "entities", opts))
             stats["entities"] = estats
         except Exception as e:  # noqa: BLE001
             store.stage_finish(sid, "entities", "failed",
-                               detail={"error": f"{type(e).__name__}: {e}"})
+                               detail={"error": f"{type(e).__name__}: {e}"},
+                               policy_hash=stage_policy_hash(
+                                   "entities", opts))
             raise
     _out({"ok": True, "command": "analyze", "scan_id": sid, "stats": stats},
          args.json,
@@ -193,24 +197,33 @@ def cmd_analyze(args) -> int:
     return EXIT_OK
 
 
-def _stage_run(store, sid, name, fn, records_key=None, prog=None):
+def _stage_run(store, sid, name, fn, records_key=None, prog=None,
+               self_managed=False, policy_hash=None):
     """Run one analytical stage with explicit state recording (EDD-004):
-    a failure is recorded as FAILED, never as an empty success."""
-    store.stage_start(sid, name)
+    a failure is recorded as FAILED, never as an empty success. For
+    self-managed stages (generation commit) the stage state is written
+    atomically INSIDE fn (EDD-022); the wrapper only records failures
+    that happen before the commit."""
+    if not self_managed:
+        store.stage_start(sid, name)
     try:
         res = fn()
     except Exception as e:  # noqa: BLE001
         store.stage_finish(sid, name, "failed",
-                           detail={"error": f"{type(e).__name__}: {e}"})
+                           detail={"error": f"{type(e).__name__}: {e}"},
+                           policy_hash=policy_hash)
         raise
+    if self_managed:
+        return res
     store.stage_finish(sid, name, "completed",
                        records=res.get(records_key) if records_key else None,
-                       detail=res)
+                       detail=res, policy_hash=policy_hash)
     return res
 
 
 def cmd_classify(args) -> int:
     from .classify import classify_scan
+    from .config import stage_policy_hash
     from .db import DataStore
     store = DataStore(args.db)
     scan = _resolve_scan(store, args)
@@ -219,32 +232,48 @@ def cmd_classify(args) -> int:
         return EXIT_ERROR
     sid = int(scan["scan_id"])
     prog = (lambda m: None) if args.quiet else (lambda m: print(m, file=sys.stderr))
-    result = _stage_run(store, sid, "classify",
-                        lambda: classify_scan(store, sid, progress=prog),
-                        records_key="files")
-    extras = {}
     opts = _opts(args)
+    result = _stage_run(
+        store, sid, "classify",
+        lambda: classify_scan(store, sid, progress=prog,
+                              policy_hash=stage_policy_hash("classify",
+                                                            opts)),
+        records_key="files", self_managed=True,
+        policy_hash=stage_policy_hash("classify", opts))
+    extras = {}
     if args.quality:
         from .quality import assess_scan
         extras["quality"] = _stage_run(
             store, sid, "quality",
-            lambda: assess_scan(store, sid, progress=prog),
-            records_key="files_assessed")
+            lambda: assess_scan(store, sid, progress=prog,
+                                policy_hash=stage_policy_hash("quality",
+                                                              opts)),
+            records_key="files_assessed", self_managed=True,
+            policy_hash=stage_policy_hash("quality", opts))
     if args.sensitive:
         from .sensitive import sensitive_scan
         extras["sensitive"] = _stage_run(
             store, sid, "sensitive",
-            lambda: sensitive_scan(store, sid, opts, progress=prog),
-            records_key="files_scanned")
+            lambda: sensitive_scan(store, sid, opts, progress=prog,
+                                   policy_hash=stage_policy_hash(
+                                       "sensitive", opts)),
+            records_key="files_scanned", self_managed=True,
+            policy_hash=stage_policy_hash("sensitive", opts))
     if args.entities:
         from . import entities
 
         def _ent():
             store.rebuild_contents(sid)
-            r = entities.discover(store, sid, progress=prog)
+            r = entities.discover(store, sid, progress=prog,
+                                  limits=opts.rel_limits,
+                                  policy_hash=stage_policy_hash("entities",
+                                                                opts))
             return r
         extras["entities"] = _stage_run(store, sid, "entities", _ent,
-                                        records_key="relationships")
+                                        records_key="relationships",
+                                        self_managed=True,
+                                        policy_hash=stage_policy_hash(
+                                            "entities", opts))
     _out({"ok": True, "command": "classify", "scan_id": sid,
           "result": result, **extras}, args.json,
          lambda d: print(f"Classified: {d['result']}"))
@@ -290,8 +319,15 @@ def cmd_status(args) -> int:
         # EDD-001: current inventory truth (files table), never the
         # possibly-stale scans counter alone
         d["inventory"] = store.scan_totals(int(r["scan_id"]))
-        d["stages"] = {k: v["status"]
-                       for k, v in store.get_stages(int(r["scan_id"])).items()}
+        stages = store.get_stages(int(r["scan_id"]))
+        d["stages"] = {}
+        d["generations"] = {}
+        for k, v in stages.items():
+            stale = int(v.get("stale") or 0)
+            d["stages"][k] = v["status"] + (" (stale)" if stale else "")
+            g = store.current_gen(int(r["scan_id"]), k)
+            if g is not None:
+                d["generations"][k] = g
         scans.append(d)
     pending = conn.execute(
         "SELECT COUNT(*) n FROM files WHERE inspected=0 AND kind='file' "
@@ -372,6 +408,35 @@ def cmd_validate(args) -> int:
          lambda d: [print(f"  [{c['status'].upper()}] {c['check']}: {c['detail']}"
                           ) for c in d["checks"]])
     return EXIT_OK if ok else EXIT_ERROR
+
+
+def cmd_keys(args) -> int:
+    """Pseudonymization key management (EDD-014). The key value is NEVER
+    printed - only its version/source, which is not secret."""
+    from .identity import generate_key_file, get_provider, reset_provider
+    if args.keys_action == "generate":
+        target = args.file or str(project_root() / "secrets" / "pseudo.key")
+        p = generate_key_file(target, version=args.version)
+        reset_provider()
+        _out({"ok": True, "command": "keys.generate",
+              "key_file": str(p), "version": args.version,
+              "note": "key material written to file (mode 0600) and never "
+                      "printed; store outside all discovery sources; "
+                      "rotation = new versioned key + reprocess"},
+             args.json,
+             lambda d: print(f"Pseudonym key written: {d['key_file']} "
+                             f"(version {d['version']}, mode 0600)"))
+        return EXIT_OK
+    # status: current provider resolution, without key material
+    prov = get_provider()
+    blk = prov.identity_block()
+    _out({"ok": True, "command": "keys.status", "identity": blk}, args.json,
+         lambda d: (print(f"scheme: {blk['scheme']}"),
+                    print(f"scope: {blk['scope']}"),
+                    print(f"key version: {blk['key_version'] or '(none)'}"),
+                    print(f"key source: {blk['key_source']}"),
+                    *[print(f"  warning: {w}") for w in blk['warnings']]))
+    return EXIT_OK
 
 
 def cmd_capabilities(args) -> int:
@@ -530,6 +595,17 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--source", help="also verify a source path is readable")
     sp.set_defaults(fn=cmd_validate)
 
+    sp = addsp("keys", help="pseudonymization key management (never "
+                            "prints key material)")
+    sp.add_argument("keys_action", choices=["generate", "status"],
+                    nargs="?", default="status")
+    sp.add_argument("--file", help="with generate: key file path "
+                    "(default: <project>/secrets/pseudo.key, mode 0600)")
+    sp.add_argument("--version", default="v1",
+                    help="key version label (rotation = bump and "
+                         "reprocess identities)")
+    sp.set_defaults(fn=cmd_keys)
+
     sp = addsp("capabilities", help="format capability matrix")
     sp.set_defaults(fn=cmd_capabilities)
 
@@ -553,11 +629,13 @@ def main(argv=None) -> int:
               "resume", file=sys.stderr)
         return 130
     except Exception as e:  # noqa: BLE001
-        msg = {"ok": False, "error": type(e).__name__, "message": str(e)}
+        from .sensitive import scrub_text
+        msg_text = scrub_text(f"{type(e).__name__}: {e}")[:400]
+        msg = {"ok": False, "error": type(e).__name__, "message": msg_text}
         if getattr(args, "json", False):
             print(json.dumps(msg))
         else:
-            print(f"eddie error: {type(e).__name__}: {e}", file=sys.stderr)
+            print(f"eddie error: {msg_text}", file=sys.stderr)
         return EXIT_ERROR
 
 

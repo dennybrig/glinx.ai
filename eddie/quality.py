@@ -25,6 +25,7 @@ penalty). Duplicate identical issue observations are deduplicated.
 """
 from __future__ import annotations
 
+import json
 import sys
 
 from .db import DataStore
@@ -213,14 +214,23 @@ def assess_file(frow, payload: dict) -> tuple[float | None, list, dict]:
     return score, list(issues.values())[:30], dims
 
 
-def assess_scan(store: DataStore, scan_id: int, progress=None) -> dict:
+def assess_scan(store: DataStore, scan_id: int, progress=None,
+                policy_hash: str | None = None) -> dict:
+    """Quality stage: compute all assessments first, then publish them
+    atomically via generation commit (EDD-022): a crash mid-loop leaves
+    the previous generation current, never a half-replaced table."""
     progress = progress or (lambda m: print(m, file=sys.stderr))
     n = n_assessed = n_not = 0
     total_score = 0.0
     by_issue: dict[str, int] = {}
+    rows: list[tuple] = []
     for frow, payload in store.inspections_for(scan_id):
         score, issues, dims = assess_file(frow, payload)
-        store.add_quality(int(frow["id"]), score, issues, dims)
+        rows.append((int(frow["id"]),
+                     None if score is None else round(score, 4),
+                     json.dumps(issues, default=str),
+                     json.dumps(dims, default=str) if dims is not None
+                     else None))
         n += 1
         if score is None:
             n_not += 1
@@ -230,7 +240,18 @@ def assess_scan(store: DataStore, scan_id: int, progress=None) -> dict:
         for i in issues:
             key = _norm_issue(i)[:60]
             by_issue[key] = by_issue.get(key, 0) + 1
-    store.conn.commit()
+    gen = store.gen_begin(scan_id, "quality")
+    rows = [r + (gen,) for r in rows]
+    store.commit_generation(
+        scan_id, "quality", gen,
+        replace=[("DELETE FROM quality WHERE file_id IN "
+                  "(SELECT id FROM files WHERE scan_id=?)", (scan_id,))],
+        insert=[("INSERT INTO quality(file_id,score,issues_json,dims_json,"
+                 "gen) VALUES(?,?,?,?,?)", rows)],
+        status="completed", records=n,
+        detail={"files_assessed": n, "files_scored": n_assessed,
+                "files_not_assessed": n_not},
+        policy_hash=policy_hash)
     avg = total_score / n_assessed if n_assessed else None
     progress(f"[eddie] quality: {n} files ({n_assessed} scored, "
              f"{n_not} NOT_ASSESSED), avg score "
@@ -239,4 +260,5 @@ def assess_scan(store: DataStore, scan_id: int, progress=None) -> dict:
     return {"files_assessed": n, "files_scored": n_assessed,
             "files_not_assessed": n_not,
             "avg_score": round(avg, 3) if avg is not None else None,
+            "generation": gen,
             "by_issue": dict(sorted(by_issue.items(), key=lambda kv: -kv[1]))}

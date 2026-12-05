@@ -2,9 +2,17 @@
 
 Reads pending files from SQLite in bounded batches, dispatches to the
 adapter registry, stores size-bounded payloads and collects entity hints.
+
+EDD-016: all source access flows through SafeRoot (descriptor-relative,
+no-follow, fd-validated); a file replaced between discovery and
+inspection is refused, recorded and NEVER inspected.
+EDD-018: entity hint values pass through the unified protection policy
+before persistence; `value` is a protected identity key (pseudonym /
+redaction / plain business identifier), `display` is a lossy label.
 """
 from __future__ import annotations
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -12,7 +20,9 @@ from pathlib import Path
 from .adapters import AdapterError, FileContext, get_adapter, load_builtin
 from .config import ScanOptions
 from .db import DataStore
-from .sensitive import scrub_payload
+from .safefile import SafeAccessError, SafeRoot
+from .sensitive import (PROTECTION_VERSION, protect_identity, scrub_payload,
+                        scrub_text)
 
 INSPECT_LEVELS = ("none", "metadata", "sample")
 
@@ -25,8 +35,9 @@ def analyze_scan(store: DataStore, scan_id: int, opt: ScanOptions,
     if scan is None:
         raise ValueError(f"unknown scan {scan_id}")
     root = Path(scan["source_root"])
+    safe = SafeRoot(root)
     stats = {"inspected": 0, "errors": 0, "no_adapter": 0, "skipped": 0,
-             "by_adapter": {}}
+             "security_refused": 0, "source_changed": 0, "by_adapter": {}}
     t0 = time.monotonic()
     ent_rows: list[tuple] = []
 
@@ -38,7 +49,9 @@ def analyze_scan(store: DataStore, scan_id: int, opt: ScanOptions,
                           rel_path=frow["rel_path"],
                           detected_type=frow["detected_type"] or "unknown",
                           size=frow["size"] or 0,
-                          opt=opt)
+                          opt=opt,
+                          safe_root=safe,
+                          expected=safe.validate_row(frow))
         adapter = get_adapter(ctx)
         if adapter is None:
             payload = {"adapter": "none", "capability": "meta",
@@ -66,10 +79,36 @@ def analyze_scan(store: DataStore, scan_id: int, opt: ScanOptions,
                 etype = hint.get("etype")
                 if not etype:
                     continue
+                column = str(hint.get("column", ""))[:128]
                 for val in (hint.get("values") or [None])[:50]:
-                    ent_rows.append((scan_id, etype, str(val)[:128],
-                                     int(frow["id"]),
-                                     f'{{"column": "{hint.get("column", "")}"}}'))
+                    raw = str(val)[:128]
+                    kind, stored, display = protect_identity(
+                        raw, column=column, etype=etype)
+                    ent_rows.append(
+                        (scan_id, etype, stored, int(frow["id"]),
+                         json.dumps({"column": column,
+                                     "display": display,
+                                     "protection": kind,
+                                     "protection_version":
+                                         PROTECTION_VERSION},
+                                    default=str),
+                         kind, display))
+        except SafeAccessError as e:
+            # EDD-016: replacement / symlink substitution / special file
+            # discovered at use time. Record as security evidence; do
+            # not read, do not derive anything.
+            payload = {"adapter": adapter.id, "capability": "error",
+                       "error": f"safe_access: {e.kind}",
+                       "entity_hints": [],
+                       "issues": [f"safe_access:{e.kind}"]}
+            store.set_inspection(int(frow["id"]), adapter.id, "error",
+                                 scrub_payload(payload))
+            store.log_event(scan_id, "warn", "safe_access_refused",
+                            f"{frow['rel_path']}: {e.kind}"[:500])
+            stats["errors"] += 1
+            stats["security_refused"] += 1
+            if e.kind == "source_changed":
+                stats["source_changed"] += 1
         except AdapterError as e:
             payload = {"adapter": adapter.id, "capability": "error",
                        "error": str(e)[:400], "entity_hints": [],
@@ -86,9 +125,12 @@ def analyze_scan(store: DataStore, scan_id: int, opt: ScanOptions,
                        "error": f"unexpected: {type(e).__name__}: {e}"[:400],
                        "entity_hints": [],
                        "issues": ["unexpected_adapter_error"]}
-            store.set_inspection(int(frow["id"]), adapter.id, "error", payload)
+            store.set_inspection(int(frow["id"]), adapter.id, "error",
+                                 scrub_payload(payload))
+            # exception messages can carry source content: scrub before log
             store.log_event(scan_id, "error", "adapter_crash",
-                            f"{frow['rel_path']}: {type(e).__name__}: {e}")
+                            scrub_text(f"{frow['rel_path']}: "
+                                       f"{type(e).__name__}: {e}")[:500])
             stats["errors"] += 1
         if (stats["inspected"] + stats["errors"]) % 200 == 0:
             progress(f"[eddie] inspected {stats['inspected']} files "

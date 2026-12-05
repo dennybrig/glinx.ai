@@ -298,24 +298,41 @@ def classify_file(rel_path: str, detected_type: str | None,
     return results
 
 
-def classify_scan(store: DataStore, scan_id: int, progress=None) -> dict:
+def classify_scan(store: DataStore, scan_id: int, progress=None,
+                  policy_hash: str | None = None) -> dict:
+    """Classification stage: compute all results first, then atomically
+    replace the scan's rule classifications via generation commit
+    (EDD-022) - a failed run can never leave the scan unclassified."""
     progress = progress or (lambda m: print(m, file=sys.stderr))
-    store.clear_classifications(scan_id)
     n = 0
     by_cat: dict[str, int] = {}
+    rows: list[tuple] = []
     for frow, payload in store.inspections_for(scan_id):
         results = classify_file(frow["rel_path"], frow["detected_type"],
                                 payload)
         for r in results:
-            store.add_classification(int(frow["id"]), r["category"],
-                                     r["confidence"], r["method"],
-                                     r["evidence"], r["limitations"] or "")
+            rows.append((int(frow["id"]), r["category"],
+                         round(r["confidence"], 4), r["method"],
+                         json.dumps(r["evidence"], default=str),
+                         r["limitations"] or ""))
             by_cat[r["category"]] = by_cat.get(r["category"], 0) + 1
         n += 1
-    store.conn.commit()
+    gen = store.gen_begin(scan_id, "classify")
+    rows = [r + (gen,) for r in rows]
+    store.commit_generation(
+        scan_id, "classify", gen,
+        replace=[("DELETE FROM classifications WHERE file_id IN "
+                  "(SELECT id FROM files WHERE scan_id=?)", (scan_id,))],
+        insert=[("INSERT INTO classifications(file_id,category,confidence,"
+                 "method,evidence_json,limitations,gen) "
+                 "VALUES(?,?,?,?,?,?,?)", rows)],
+        status="completed", records=n,
+        detail={"files": n, "by_category": dict(sorted(by_cat.items()))},
+        policy_hash=policy_hash)
     progress(f"[eddie] classified {n} inspected files")
-    return {"files": n, "by_category": dict(sorted(by_cat.items(),
-                                                   key=lambda kv: -kv[1]))}
+    return {"files": n, "generation": gen,
+            "by_category": dict(sorted(by_cat.items(),
+                                       key=lambda kv: -kv[1]))}
 
 
 class LLMClassifier:
