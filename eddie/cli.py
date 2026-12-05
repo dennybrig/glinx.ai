@@ -333,7 +333,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true",
                    help="machine-readable JSON output on stdout")
     p.add_argument("--quiet", action="store_true", help="suppress progress")
+    global_flags = argparse.ArgumentParser(add_help=False)
+    global_flags.add_argument("--db", default=argparse.SUPPRESS)
+    global_flags.add_argument("--json", action="store_true",
+                              default=argparse.SUPPRESS)
+    global_flags.add_argument("--quiet", action="store_true",
+                              default=argparse.SUPPRESS)
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    def addsp(name, **kw):
+        return sub.add_parser(name, parents=[global_flags], **kw)
 
     def add_scan_opts(sp):
         sp.add_argument("--hash", dest="hash_mode",
@@ -353,7 +362,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help="traverse symlinks ONLY if they resolve inside "
                              "the source root")
 
-    sp = sub.add_parser("discover", help="scan an authorized source directory")
+    sp = addsp("discover", help="scan an authorized source directory")
     sp.add_argument("--source", required=True,
                     help="AUTHORIZED source directory (never scans "
                          "automatically elsewhere)")
@@ -364,7 +373,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_scan_opts(sp)
     sp.set_defaults(fn=cmd_discover)
 
-    sp = sub.add_parser("inventory", help="show inventory for a scan")
+    sp = addsp("inventory", help="show inventory for a scan")
     sp.add_argument("--source")
     sp.add_argument("--scan-id", type=int)
     sp.add_argument("--list", metavar="PATTERN",
@@ -374,8 +383,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--csv-out", help="also write full inventory CSV here")
     sp.set_defaults(fn=cmd_inventory)
 
-    sp = sub.add_parser("analyze",
-                        help="run format adapters over scanned files")
+    sp = addsp("analyze",
+               help="run format adapters over scanned files")
     sp.add_argument("--source")
     sp.add_argument("--scan-id", type=int)
     sp.add_argument("--full", action="store_true",
@@ -384,8 +393,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_scan_opts(sp)
     sp.set_defaults(fn=cmd_analyze)
 
-    sp = sub.add_parser("classify",
-                        help="classify inspected files into business categories")
+    sp = addsp("classify",
+               help="classify inspected files into business categories")
     sp.add_argument("--source")
     sp.add_argument("--scan-id", type=int)
     sp.add_argument("--quality", action="store_true",
@@ -397,7 +406,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_scan_opts(sp)
     sp.set_defaults(fn=cmd_classify)
 
-    sp = sub.add_parser("report", help="generate discovery report")
+    sp = addsp("report", help="generate discovery report")
     sp.add_argument("--source")
     sp.add_argument("--scan-id", type=int)
     sp.add_argument("--format", default="html",
@@ -405,18 +414,18 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--out", help="output directory (default: reports/)")
     sp.set_defaults(fn=cmd_report)
 
-    sp = sub.add_parser("status", help="scan status and pending work")
+    sp = addsp("status", help="scan status and pending work")
     sp.set_defaults(fn=cmd_status)
 
-    sp = sub.add_parser("validate", help="self-check environment and database")
+    sp = addsp("validate", help="self-check environment and database")
     sp.add_argument("--source", help="also verify a source path is readable")
     sp.set_defaults(fn=cmd_validate)
 
-    sp = sub.add_parser("capabilities", help="format capability matrix")
+    sp = addsp("capabilities", help="format capability matrix")
     sp.set_defaults(fn=cmd_capabilities)
 
-    sp = sub.add_parser("gen-synth",
-                        help="generate the synthetic enterprise corpus (dev)")
+    sp = addsp("gen-synth",
+               help="generate the synthetic enterprise corpus (dev)")
     sp.add_argument("--out", help="target directory (default synthetic/MR-sample)")
     sp.add_argument("--seed", type=int, default=20261204)
     sp.set_defaults(fn=cmd_gen_synth)

@@ -51,7 +51,9 @@ class SqlDumpAdapter(Adapter):
                 if rx.search(t):
                     entity_hints.append({"etype": etype, "column": t})
                     break
-        if re.search(rb"\bGRANT\s+|\bPASSWORD\s*=|\bIDENTIFIED\s+BY\b", head, re.I):
+        if re.search(rb"\bGRANT\s+|\bPASSWORD\s*=|\bIDENTIFIED\s+BY\b|"
+                     rb"\bCONTRASE(?:NA|\xC3\x91A)\s*=|\bPASSWD\s*=",
+                     head, re.I):
             issues.append("dump_contains_grant_or_password_statements "
                           "(values not recorded)")
         truncated = ctx.size > len(head)

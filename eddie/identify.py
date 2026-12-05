@@ -153,11 +153,11 @@ def identify(path: Path, head: bytes) -> tuple[str, str, str]:
         if head[off:off + len(magic)] == magic:
             if t == "zip":
                 # OOXML subtype only when extension agrees (cheap, no zip-open cost)
-                sub = {"docx": ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
-                       "docm": ("docm", "application/vnd.ms-word.document.macroEnabled.12"),
-                       "xlsx": ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
-                       "xlsm": ("xlsm", "application/vnd.ms-excel.sheet.macroEnabled.12"),
-                       "pptx": ("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation")}.get(ext)
+                sub = {".docx": ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+                       ".docm": ("docm", "application/vnd.ms-word.document.macroEnabled.12"),
+                       ".xlsx": ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+                       ".xlsm": ("xlsm", "application/vnd.ms-excel.sheet.macroEnabled.12"),
+                       ".pptx": ("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation")}.get(ext)
                 if sub:
                     return sub[0], sub[1], "signature"
                 if ext in (".epub",):

@@ -83,6 +83,11 @@ class Scanner:
             raise AuthorizationError(f"source path not usable: {source}: {e}")
         if not root.is_dir():
             raise AuthorizationError(f"source is not a directory: {root}")
+        if root == Path("/") and os.environ.get("EDDIE_ALLOW_ROOT") != "1":
+            raise AuthorizationError(
+                "refusing to scan the filesystem root; point --source at the "
+                "specific authorized directory (set EDDIE_ALLOW_ROOT=1 to "
+                "override)")
         if not os.access(root, os.R_OK | os.X_OK):
             raise AuthorizationError(f"source directory not readable: {root}")
 
@@ -94,9 +99,14 @@ class Scanner:
                                      "scan_superseded",
                                      "new scan started while previous was running")
         existing = self.store.get_running_scan(str(root))
+        if existing is None and not new_scan:
+            # incremental pass: continue the most recent scan for this root
+            existing = self.store.latest_completed_scan(str(root))
         if existing and resume:
             scan_id = int(existing["scan_id"])
-            self.progress(f"[eddie] resuming scan {scan_id} of {root}")
+            self.store.reopen_scan(scan_id)
+            self.progress(f"[eddie] resuming scan {scan_id} of {root} "
+                          f"(incremental; unchanged files are skipped)")
         else:
             if existing:
                 self.store.finish_scan(int(existing["scan_id"]), "superseded")
@@ -256,22 +266,23 @@ class Scanner:
         done, rest = wait(pending, return_when=FIRST_COMPLETED)
         pending.clear()
         pending.update(rest)
-        row, tag = done.pop().result()
-        if row is None:
-            if tag == "unchanged":
-                stats.unchanged += 1
-            return
-        batch.append(row)
-        stats.files += 1
-        stats.bytes += row["size"] or 0
-        t = row["detected_type"] or "unknown"
-        stats.by_type[t] = stats.by_type.get(t, 0) + 1
-        if row["status"] == "error":
-            stats.errors += 1
-        if tag == "new":
-            stats.new += 1
-        elif tag == "changed":
-            stats.changed += 1
+        for fut in done:  # process ALL completed futures, not just one
+            row, tag = fut.result()
+            if row is None:
+                if tag == "unchanged":
+                    stats.unchanged += 1
+                continue
+            batch.append(row)
+            stats.files += 1
+            stats.bytes += row["size"] or 0
+            t = row["detected_type"] or "unknown"
+            stats.by_type[t] = stats.by_type.get(t, 0) + 1
+            if row["status"] == "error":
+                stats.errors += 1
+            if tag == "new":
+                stats.new += 1
+            elif tag == "changed":
+                stats.changed += 1
 
     def _record_dir_error(self, root, d, etype, msg, batch) -> None:
         try:
@@ -309,9 +320,11 @@ class Scanner:
         if not statmod.S_ISREG(st.st_mode):
             return None, "special"  # fifo/socket/device
         prev = self.store.file_state(scan_id, rel)
-        if (prev and prev["status"] == "ok" and prev["visit_seq"] == self.visit
-                and prev["size"] == st.st_size
-                and prev["mtime_ns"] == st.st_mtime_ns and prev["inspected"]):
+        if (prev and prev["status"] == "ok" and prev["size"] == st.st_size
+                and prev["mtime_ns"] == st.st_mtime_ns and prev["sha256"]):
+            if prev["visit_seq"] != self.visit:
+                # unchanged across runs: keep it alive for mark_gone
+                self.store.keep_file_visit(int(prev["id"]), self.visit)
             return None, "unchanged"
         ext = path.suffix.lower()
         try:

@@ -82,13 +82,10 @@ class DocxAdapter(Adapter):
                 try:
                     core = zf.read("docProps/core.xml")
                     root = ET.fromstring(core)
-                    for tag, key in ((f"{{{CP_NS}}}title", "title"),
+                    for tag, key in ((f"{{{DC_NS}}}title", "title"),
                                      (f"{{{CP_NS}}}lastModifiedBy", "last_modified_by"),
-                                     (f"{{{CP_NS}}}revision", "revision")):
-                        el = root.find(tag)
-                        if el is not None and el.text:
-                            props[key] = el.text[:200]
-                    for tag, key in ((f"{{{DC_NS}}}creator", "author"),
+                                     (f"{{{CP_NS}}}revision", "revision"),
+                                     (f"{{{DC_NS}}}creator", "author"),
                                      (f"{{{DC_NS}}}subject", "subject")):
                         el = root.find(tag)
                         if el is not None and el.text:

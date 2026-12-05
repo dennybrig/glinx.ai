@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -140,12 +141,39 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+class _LockedConn:
+    """Thread-safe facade: every statement executes under the store lock."""
+    __slots__ = ("_conn", "_lock")
+
+    def __init__(self, conn, lock):
+        object.__setattr__(self, "_conn", conn)
+        object.__setattr__(self, "_lock", lock)
+
+    def execute(self, *a, **k):
+        with self._lock:
+            return self._conn.execute(*a, **k)
+
+    def executemany(self, *a, **k):
+        with self._lock:
+            return self._conn.executemany(*a, **k)
+
+    def commit(self):
+        with self._lock:
+            return self._conn.commit()
+
+    def __getattr__(self, name):
+        return getattr(object.__getattribute__(self, "_conn"), name)
+
+
 class DataStore:
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(str(self.path))
-        self.conn.row_factory = sqlite3.Row
+        # scanner worker threads read per-file state; serialize all access.
+        self._lock = threading.RLock()
+        raw = sqlite3.connect(str(self.path), check_same_thread=False)
+        raw.row_factory = sqlite3.Row
+        self.conn = _LockedConn(raw, self._lock)
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA busy_timeout=5000")
         self.conn.execute("PRAGMA foreign_keys=ON")
@@ -192,7 +220,8 @@ class DataStore:
 
     def reopen_scan(self, scan_id: int) -> None:
         self.conn.execute(
-            "UPDATE scans SET status='running' WHERE scan_id=?", (scan_id,)
+            "UPDATE scans SET status='running', finished_at=NULL "
+            "WHERE scan_id=?", (scan_id,)
         )
         self.conn.commit()
 
@@ -230,11 +259,25 @@ class DataStore:
         ).fetchone()
 
     # ----------------------------------------------------------------- files
-    def file_state(self, scan_id: int, rel_path: str) -> sqlite3.Row | None:
-        return self.conn.execute(
+    def query(self, sql: str, params=()) -> list[dict]:
+        """Execute AND fetch atomically under the connection lock.
+
+        pysqlite caches prepared statements per connection by SQL string:
+        if execute() and fetch happen in separate critical sections, a
+        second thread executing the same SQL resets the shared sqlite3_stmt
+        and the first thread's fetchone() returns None. NEVER do
+        `conn.execute(...).fetchone()` from concurrent code; use this.
+        """
+        with self._lock:
+            cur = self.conn.execute(sql, params)
+            cols = [d[0] for d in cur.description] if cur.description else []
+            return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    def file_state(self, scan_id: int, rel_path: str) -> dict | None:
+        rows = self.query(
             "SELECT * FROM files WHERE scan_id=? AND rel_path=?",
-            (scan_id, rel_path),
-        ).fetchone()
+            (scan_id, rel_path))
+        return rows[0] if rows else None
 
     def upsert_files_many(self, scan_id: int, rows: list[dict]) -> None:
         """rows: dicts with rel_path,kind,size,mtime_ns,ctime_ns,ext,
@@ -298,6 +341,12 @@ class DataStore:
             if not rows:
                 break
             yield from rows
+
+    def keep_file_visit(self, file_id: int, visit_seq: int) -> None:
+        with self._lock:
+            self.conn.execute(
+                "UPDATE files SET visit_seq=? WHERE id=?", (visit_seq, file_id))
+            # committed with next batch flush
 
     def mark_gone(self, scan_id: int, visit_seq: int) -> int:
         cur = self.conn.execute(

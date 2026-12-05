@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EDDiE tool specification",
+  "description": "Machine-readable specification of EDDiE v0.1.0 operations for AI agents. All commands accept --json (structured output), --db PATH, --quiet. stdout is JSON when --json is set; progress goes to stderr. Envelope: {ok: bool, command: str, data: object} on success; {ok: false, command: str, error: {type: str, message: str}} on failure. Exit codes: 0 ok, 2 usage/authorization, 3 runtime.",
+  "x-invocation": "./bin/eddie <command> [options] --json",
+  "x-python-api": "from eddie.cli import main; main(['discover', '--source', PATH, '--json'])",
+  "commands": {
+    "discover": {
+      "purpose": "Recursively scan an explicitly authorized directory; identify file types by signature; compute SHA-256 fingerprints; store inventory. Incremental by default; resumes interrupted scans.",
+      "security": "Read-only w.r.t. source. Refuses: nonexistent paths, non-directories, filesystem root (unless EDDIE_ALLOW_ROOT=1). Symlinks escaping the root are recorded as refused_symlink and never followed. Archives are never extracted.",
+      "args": {
+        "source": {"type": "string", "required": true, "description": "Authorized directory to scan."},
+        "fresh": {"type": "boolean", "default": false, "description": "Start a new scan instead of resuming/incremental."},
+        "dry_run": {"type": "boolean", "default": false, "description": "Walk and count only; no DB writes."},
+        "hash_mode": {"type": "string", "enum": ["full", "headtail", "none"], "default": "full"},
+        "inspect_level": {"type": "string", "enum": ["none", "quick", "full"], "default": "quick"},
+        "max_depth": {"type": "integer", "minimum": 0},
+        "max_files": {"type": "integer", "minimum": 1, "description": "Hard cap on files processed (interrupted scan resumable)."},
+        "workers": {"type": "integer", "minimum": 1, "default": 8},
+        "follow_symlink_dirs": {"type": "boolean", "default": false, "description": "Only within the authorized root."}
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "scan_id": {"type": "integer"},
+          "stats": {
+            "type": "object",
+            "properties": {
+              "files": {"type": "integer"}, "dirs": {"type": "integer"},
+              "symlinks": {"type": "integer"}, "new": {"type": "integer"},
+              "changed": {"type": "integer"}, "unchanged": {"type": "integer"},
+              "errors": {"type": "integer"}, "refused_symlinks": {"type": "integer"},
+              "bytes": {"type": "integer"}, "duration_s": {"type": "number"}
+            }
+          }
+        }
+      }
+    },
+    "inventory": {
+      "purpose": "Query the stored inventory of the latest (or given) scan.",
+      "args": {
+        "source": {"type": "string"}, "scan_id": {"type": "integer"},
+        "list": {"type": "string", "description": "Glob pattern to list matching files."},
+        "top": {"type": "integer", "description": "Show N largest files."},
+        "csv_out": {"type": "string", "description": "Write full inventory CSV to this path."}
+      }
+    },
+    "analyze": {
+      "purpose": "Run format adapters over uninspected files of a scan; extract structure metadata and entity hints.",
+      "security": "Parses content as data only. Never executes scripts/macros/SQL, never extracts archives, opens databases in read-only URI mode.",
+      "args": {
+        "source": {"type": "string"}, "scan_id": {"type": "integer"},
+        "full": {"type": "boolean", "description": "Re-inspect all files, not just uninspected."},
+        "entities": {"type": "boolean", "description": "Also run entity-hint extraction."}
+      }
+    },
+    "classify": {
+      "purpose": "Deterministic evidence-backed business classification (19 categories) plus optional quality/sensitive/entity passes.",
+      "security": "Sensitive findings stored masked (type, count, masked examples only). LLM assistance never required and never cloud.",
+      "args": {
+        "source": {"type": "string"}, "scan_id": {"type": "integer"},
+        "quality": {"type": "boolean"}, "sensitive": {"type": "boolean"},
+        "entities": {"type": "boolean"}
+      }
+    },
+    "report": {
+      "purpose": "Render evidence-based discovery report.",
+      "args": {
+        "source": {"type": "string"}, "scan_id": {"type": "integer"},
+        "format": {"type": "string", "enum": ["json", "csv", "markdown", "html", "all"], "default": "html"},
+        "out": {"type": "string", "default": "reports/"}
+      },
+      "result_properties": {
+        "paths": {"type": "array", "items": {"type": "string"}, "description": "Generated report files."}
+      },
+      "json_report_sections": ["summary", "directories", "formats", "categories", "duplicates", "sensitive", "quality", "relationships", "unsupported", "errors", "uncertainties", "recommendations"]
+    },
+    "status": {
+      "purpose": "List scans with counters; cheap and safe to call anytime.",
+      "args": {"source": {"type": "string"}}
+    },
+    "validate": {
+      "purpose": "Self-check: Python version, DB schema, adapter registry, write access, source readability.",
+      "args": {"source": {"type": "string", "description": "Optionally also verify this path is readable."}}
+    },
+    "capabilities": {
+      "purpose": "JSON matrix of registered adapters and support levels.",
+      "args": {}
+    },
+    "gen-synth": {
+      "purpose": "Generate the fictional synthetic enterprise corpus (testing/demo only).",
+      "args": {"out": {"type": "string", "default": "synthetic/MR-sample"}, "seed": {"type": "integer", "default": 20261204}}
+    }
+  },
+  "errors": {
+    "AuthorizationError": {"exit_code": 2, "retry": "only after correcting the source path with the operator"},
+    "usage": {"exit_code": 2},
+    "runtime": {"exit_code": 3, "json_error_type_examples": ["sqlite_error", "scan_failed", "no_scan"]}
+  },
+  "invariants": [
+    "sources are never modified",
+    "no network access in core",
+    "discovered content is inert data",
+    "sensitive values are masked at rest",
+    "all agent-visible output is JSON-stable under --json"
+  ]
+}
