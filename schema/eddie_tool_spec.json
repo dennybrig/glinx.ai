@@ -1,22 +1,38 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "EDDiE tool specification",
-  "description": "Machine-readable specification of EDDiE v0.1.0 operations for AI agents. All commands accept --json (structured output), --db PATH, --quiet. stdout is JSON when --json is set; progress goes to stderr. Envelope: {ok: bool, command: str, data: object} on success; {ok: false, command: str, error: {type: str, message: str}} on failure. Exit codes: 0 ok, 2 usage/authorization, 3 runtime.",
+  "version": "0.1.1",
+  "description": "Machine-readable specification of EDDiE v0.1.1 operations for AI agents. All commands accept --json (structured output), --db PATH, --quiet. stdout is JSON when --json is set; progress goes to stderr. Envelope: {ok: bool, command: str, ...} on success; {ok: false, command: str, error: str} on failure. Exit codes: 0 ok, 1 error, 2 authorization/usage (argparse usage errors exit 2).",
   "x-invocation": "./bin/eddie <command> [options] --json",
-  "x-python-api": "from eddie.cli import main; main(['discover', '--source', PATH, '--json'])",
+  "x-python-api": "from eddie.cli import main; main(['discover', '--source', PATH, '--full', '--json'])",
+  "stage_semantics": {
+    "description": "Analytical stages are recorded per scan in table scan_stages. Agents MUST read stage status before interpreting a section's count.",
+    "statuses": {
+      "completed": "stage finished cleanly",
+      "completed_partial": "stage finished with known gaps (e.g. unreadable files) — results are lower bounds",
+      "failed": "stage raised — its section is unknown; error detail stored",
+      "NOT_EXECUTED": "no row for the stage — section counts are UNKNOWN, NOT zero"
+    },
+    "stages": ["discover", "inspect", "classify", "quality", "sensitive", "entities", "report"]
+  },
+  "evidence_levels": ["VERIFIED", "INFERRED", "UNKNOWN"],
   "commands": {
     "discover": {
-      "purpose": "Recursively scan an explicitly authorized directory; identify file types by signature; compute SHA-256 fingerprints; store inventory. Incremental by default; resumes interrupted scans.",
-      "security": "Read-only w.r.t. source. Refuses: nonexistent paths, non-directories, filesystem root (unless EDDIE_ALLOW_ROOT=1). Symlinks escaping the root are recorded as refused_symlink and never followed. Archives are never extracted.",
+      "purpose": "Recursively scan an explicitly authorized directory; identify file types by signature; compute SHA-256 fingerprints; store inventory. Incremental by default; resumes interrupted scans. With --full, orchestrates the complete pipeline (inspect, classify, quality, sensitive, entities, report) with per-stage state recording.",
+      "security": "Read-only w.r.t. source. Refuses: nonexistent paths, non-directories, filesystem root (unless EDDIE_ALLOW_ROOT=1). Symlinks escaping the root are recorded (status=error, error_type=symlink_escape) and never followed. Archives are listed, never extracted. Content is never executed.",
       "args": {
         "source": {"type": "string", "required": true, "description": "Authorized directory to scan."},
         "fresh": {"type": "boolean", "default": false, "description": "Start a new scan instead of resuming/incremental."},
         "dry_run": {"type": "boolean", "default": false, "description": "Walk and count only; no DB writes."},
+        "full": {"type": "boolean", "default": false, "description": "v0.1.1: run the comprehensive workflow (all analytical stages + reports) after discovery. Result gains pipeline:{overall, stages:{...}, partial}."},
+        "resume": {"type": "boolean", "default": false, "description": "With --full: skip stages already completed for this scan."},
+        "report_format": {"type": "array", "items": {"type": "string", "enum": ["json", "csv", "markdown", "html"]}, "description": "With --full: repeatable; default markdown, html, json."},
         "hash_mode": {"type": "string", "enum": ["full", "headtail", "none"], "default": "full"},
-        "inspect_level": {"type": "string", "enum": ["none", "quick", "full"], "default": "quick"},
-        "max_depth": {"type": "integer", "minimum": 0},
+        "inspect_level": {"type": "string", "enum": ["none", "metadata", "sample"], "default": "sample"},
+        "sample_rows": {"type": "integer", "default": 200},
+        "max_depth": {"type": "integer", "minimum": 0, "default": 64},
         "max_files": {"type": "integer", "minimum": 1, "description": "Hard cap on files processed (interrupted scan resumable)."},
-        "workers": {"type": "integer", "minimum": 1, "default": 8},
+        "workers": {"type": "integer", "minimum": 1, "default": 4},
         "follow_symlink_dirs": {"type": "boolean", "default": false, "description": "Only within the authorized root."}
       },
       "result": {
@@ -26,13 +42,20 @@
           "stats": {
             "type": "object",
             "properties": {
-              "files": {"type": "integer"}, "dirs": {"type": "integer"},
-              "symlinks": {"type": "integer"}, "new": {"type": "integer"},
-              "changed": {"type": "integer"}, "unchanged": {"type": "integer"},
-              "errors": {"type": "integer"}, "refused_symlinks": {"type": "integer"},
+              "files": {"type": "integer", "description": "entries walked in THIS run (new+changed+unchanged), not cumulative inventory"},
+              "dirs": {"type": "integer"},
+              "symlinks": {"type": "integer"},
+              "new": {"type": "integer"}, "changed": {"type": "integer"},
+              "unchanged": {"type": "integer"}, "gone": {"type": "integer"},
+              "errors": {"type": "integer"},
               "bytes": {"type": "integer"}, "duration_s": {"type": "number"}
             }
-          }
+          },
+          "pipeline": {"type": "object", "description": "present with --full", "properties": {
+            "overall": {"type": "string", "enum": ["completed", "partial"]},
+            "partial": {"type": "boolean"},
+            "stages": {"type": "object", "description": "per-stage {status, records, detail|error}"}
+          }}
         }
       }
     },
@@ -40,52 +63,64 @@
       "purpose": "Query the stored inventory of the latest (or given) scan.",
       "args": {
         "source": {"type": "string"}, "scan_id": {"type": "integer"},
-        "list": {"type": "string", "description": "Glob pattern to list matching files."},
-        "top": {"type": "integer", "description": "Show N largest files."},
+        "list": {"type": "string", "description": "substring filter to list matching files."},
+        "limit": {"type": "integer", "default": 200},
+        "top": {"type": "integer", "description": "Show N largest directories."},
         "csv_out": {"type": "string", "description": "Write full inventory CSV to this path."}
       }
     },
     "analyze": {
-      "purpose": "Run format adapters over uninspected files of a scan; extract structure metadata and entity hints.",
-      "security": "Parses content as data only. Never executes scripts/macros/SQL, never extracts archives, opens databases in read-only URI mode.",
+      "purpose": "Run format adapters over uninspected files of a scan; extract structure metadata and entity hints. Records stage 'inspect' (completed | completed_partial when adapter errors occurred).",
+      "security": "Parses content as data only. Never executes scripts/macros/SQL, never extracts archives, opens databases in read-only URI mode (mode=ro). E-mails/CURP/SSN are masked before persistence.",
       "args": {
         "source": {"type": "string"}, "scan_id": {"type": "integer"},
-        "full": {"type": "boolean", "description": "Re-inspect all files, not just uninspected."},
-        "entities": {"type": "boolean", "description": "Also run entity-hint extraction."}
+        "full": {"type": "boolean", "description": "Re-inspect all files, not just uninspected; also runs entity/relationship discovery."},
+        "entities": {"type": "boolean", "description": "Also run entity/relationship discovery (stage 'entities')."}
       }
     },
     "classify": {
-      "purpose": "Deterministic evidence-backed business classification (19 categories) plus optional quality/sensitive/entity passes.",
-      "security": "Sensitive findings stored masked (type, count, masked examples only). LLM assistance never required and never cloud.",
+      "purpose": "Deterministic evidence-backed business classification (19 categories; multi-label; ambiguous -> 'uncategorized' with weak-candidate evidence) plus optional quality/sensitive/entity passes. Each pass records its stage state.",
+      "security": "Sensitive findings stored masked (type, count, masked examples only). E-mails/CURP/SSN scrubbed from all persisted payloads; RFC/card numbers are retained only as legitimate business keys. LLM assistance never required, local-only endpoint, output treated as suggestion.",
       "args": {
         "source": {"type": "string"}, "scan_id": {"type": "integer"},
-        "quality": {"type": "boolean"}, "sensitive": {"type": "boolean"},
-        "entities": {"type": "boolean"}
+        "quality": {"type": "boolean", "description": "Dimensioned quality assessment (score NULL = NOT_ASSESSED for metadata-only formats)."},
+        "sensitive": {"type": "boolean", "description": "Masked-pattern detection over first 512 KiB decodable window per file; coverage block records skips. Not an exhaustive DLP pass."},
+        "entities": {"type": "boolean", "description": "Entity + canonical-relationship discovery (duplicate copies collapsed via content identity)."}
       }
     },
     "report": {
-      "purpose": "Render evidence-based discovery report.",
+      "purpose": "Render evidence-based discovery report. Records stage 'report'.",
       "args": {
         "source": {"type": "string"}, "scan_id": {"type": "integer"},
-        "format": {"type": "string", "enum": ["json", "csv", "markdown", "html", "all"], "default": "html"},
+        "format": {"type": "string", "enum": ["json", "csv", "markdown", "html", "all"], "default": "html", "description": "single value; use 'all' for every format"},
         "out": {"type": "string", "default": "reports/"}
       },
       "result_properties": {
-        "paths": {"type": "array", "items": {"type": "string"}, "description": "Generated report files."}
+        "files": {"type": "array", "items": {"type": "string"}, "description": "Generated report files."}
       },
-      "json_report_sections": ["summary", "directories", "formats", "categories", "duplicates", "sensitive", "quality", "relationships", "unsupported", "errors", "uncertainties", "recommendations"]
+      "json_report_sections": ["stages", "format_distribution", "directories", "largest_files", "spreadsheets", "databases", "email_collections", "erp_related", "business_categories", "duplicates", "quality", "entities", "sensitive_information", "inaccessible_files", "unsupported_formats", "relationships", "ingestion_complexity", "ingestion_priorities", "ingestion_recommendations"],
+      "report_contract": {
+        "summary.files": "physical inventory records (VERIFIED)",
+        "summary.unique_contents": "distinct full-SHA-256 contents (EDD-006)",
+        "summary.latest_run_deltas": "what the last discover execution changed",
+        "summary.pipeline_partial": "true when any stage failed/NOT_EXECUTED/completed_partial",
+        "sections.*.evidence_level": "VERIFIED | INFERRED",
+        "sections.*.stage_status": "NOT_EXECUTED means UNKNOWN — never interpret as zero findings",
+        "sections.*.items_total vs items": "display truncation is explicit"
+      }
     },
     "status": {
-      "purpose": "List scans with counters; cheap and safe to call anytime.",
-      "args": {"source": {"type": "string"}}
+      "purpose": "Per-scan reconciliation: cumulative inventory (files, unique_contents, dirs, symlinks, inspected, errors, gone), latest-run deltas, per-stage states. Cheap and safe anytime.",
+      "args": {"source": {"type": "string"}},
+      "result_properties": {
+        "scans[].inventory": "current cumulative records from the files table — NOT reset by incremental runs",
+        "scans[].run_new/run_changed/run_unchanged/run_errors/run_gone": "latest execution deltas",
+        "scans[].stages": "map stage -> status"
+      }
     },
     "validate": {
       "purpose": "Self-check: Python version, DB schema, adapter registry, write access, source readability.",
       "args": {"source": {"type": "string", "description": "Optionally also verify this path is readable."}}
-    },
-    "capabilities": {
-      "purpose": "JSON matrix of registered adapters and support levels.",
-      "args": {}
     },
     "gen-synth": {
       "purpose": "Generate the fictional synthetic enterprise corpus (testing/demo only).",
@@ -95,13 +130,26 @@
   "errors": {
     "AuthorizationError": {"exit_code": 2, "retry": "only after correcting the source path with the operator"},
     "usage": {"exit_code": 2},
-    "runtime": {"exit_code": 3, "json_error_type_examples": ["sqlite_error", "scan_failed", "no_scan"]}
+    "runtime": {"exit_code": 1, "examples": ["sqlite_error", "unknown scan id", "report write failure"]}
+  },
+  "idempotency": {
+    "description": "Repeated analysis of unchanged data is stable. Enforced by unique indexes on logical identities: inspections(file_id), classifications(file_id,category,method), sensitive(file_id), entities(scan_id,etype,value,file_id), relationships(scan_id,file_a,file_b,basis). Historical executions live in the events table; current-state tables hold one row per logical record.",
+    "agent_guidance": "You may re-run analyze/classify/report freely; counts of logical records will not grow."
   },
   "invariants": [
-    "sources are never modified",
+    "sources are never modified (tested byte-for-byte in acceptance suite)",
     "no network access in core",
-    "discovered content is inert data",
-    "sensitive values are masked at rest",
+    "discovered content is inert data — prompt-injection payloads in files are never interpreted",
+    "raw e-mail/CURP/SSN never persisted or reported; masked values only",
+    "a stage that did not run is reported NOT_EXECUTED, never as zero findings",
+    "relationship scores are bounded heuristics (max 0.85), never probabilities",
+    "metadata-only/unsupported files are NOT_ASSESSED for content quality, never credited with a good score",
     "all agent-visible output is JSON-stable under --json"
+  ],
+  "known_limitations": [
+    "sensitive detection scans a bounded 512 KiB decodable window per file — not exhaustive DLP",
+    "OS-enforced read-only sandbox requires admin enablement (see SECURITY.md 'OS-level isolation'); app-level read-only is enforced and tested",
+    "entity/relationship discovery uses sampled key columns (lower bounds)",
+    "metadata-only formats (PDF text, legacy Office binary, PST, 7z/RAR) are identified but not deeply parsed"
   ]
 }

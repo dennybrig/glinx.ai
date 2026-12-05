@@ -79,3 +79,67 @@
   passes through html.escape().
 - Why: reports are opened on operator workstations/mail clients; discovered
   content is untrusted (test corpus contains deliberate XSS material).
+
+## ADR-009: Separate cumulative inventory from latest-run deltas (v0.1.1, EDD-001)
+- Status: accepted
+- Decision: `scans.files_seen/bytes_seen/errors` are CUMULATIVE current
+  inventory; new columns `run_new/run_changed/run_unchanged/run_errors/
+  run_gone` hold the latest execution only. `status` and reports compute
+  live totals from the `files` table (`DataStore.scan_totals`) rather
+  than trusting any cached counter.
+- Why: v0.1.0 overloaded one counter; an incremental run then appeared to
+  report "0 files". Counters that disagree with the table they summarize
+  are a class of bug; computing from the table removes the class.
+- Consequence: every consumer sees identical numbers in status,
+  inventory, and report (asserted by acceptance tests).
+
+## ADR-010: Uniqueness by logical identity, not delete-and-reload (v0.1.1, EDD-002)
+- Status: accepted
+- Decision: define a logical identity per analytical record and enforce
+  it with UNIQUE indexes (inspections(file_id), classifications
+  (file_id,category,method), sensitive(file_id), entities(scan_id,
+  etype,value,file_id), relationships(scan_id,file_a,file_b,basis)).
+  Writers upsert or ignore; migration dedups then creates indexes;
+  execution history stays in `events`.
+- Why: "delete all rows for scan then reinsert" loses provenance and is
+  unsafe mid-stage; identity indexes make duplication impossible at the
+  storage layer, independent of caller correctness.
+- Consequence: repeated analysis provably cannot grow logical counts
+  (acceptance test runs analysis 3×).
+
+## ADR-011: Quality score NULL means NOT_ASSESSED (v0.1.1, EDD-005)
+- Status: accepted
+- Decision: quality is a dimension vector (readability, structure,
+  completeness, consistency, coverage, readiness) plus a composite over
+  ASSESSABLE dimensions only. Files whose content EDDiE cannot read
+  deeply (metadata-only adapters, unsupported formats) get score NULL —
+  they are excluded from averages, listed separately, and never credited.
+- Why: v0.1.0 gave unsupported files a flattering 0.95 and corrupted
+  files 0.65 — an average of 0.964 across the corpus actively misled the
+  reader. Absence of evidence must render as absence, not as quality.
+- Consequence: reports must show `files_scored` and
+  `files_not_assessed` side by side; averages without coverage are
+  considered misreporting.
+
+## ADR-012: Canonical content identity gates analysis (v0.1.1, EDD-006/008)
+- Status: accepted
+- Decision: exact-duplicate detection (FULL SHA-256 only) assigns a
+  `content_id` with a canonical file. Relationship/entity analysis runs
+  on canonical ids; duplicate copies never relate to each other or
+  inflate counts. Head+tail hashes NEVER grant identity. All file rows,
+  locations and provenance are preserved; nothing is deleted; access
+  context per location is untouched.
+- Why: v0.1.0's 48 "relationships" included pairs that were literally
+  the same content in two folders. Deduping analysis by content identity
+  restores meaning without touching the source.
+
+## ADR-013: Stage state as a first-class contract (v0.1.1, EDD-004/010)
+- Status: accepted
+- Decision: every analytical stage records
+  running/completed/completed_partial/failed per scan in `scan_stages`;
+  an absent row means NOT_EXECUTED. Reports render stage status per
+  section and set `summary.pipeline_partial`. A failed stage must render
+  FAILED with its error — never as an empty section.
+- Why: "0 findings" and "never looked" are different truths; conflating
+  them is exactly how v0.1.0's reports implied clean data after failed
+  passes.

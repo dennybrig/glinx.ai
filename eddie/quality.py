@@ -198,11 +198,11 @@ def assess_file(frow, payload: dict) -> tuple[float | None, list, dict]:
         parts.append(("consistency", consistency))
     if coverage in _COVERAGE_S and structure != "not_assessed":
         parts.append(("coverage", _COVERAGE_S[coverage]))
-    # NOT_ASSESSED rule: metadata-only / no-adapter / unparseable files
-    # get NO content-quality score at all (never a flattering default).
-    if coverage in ("meta", "none", "error") or structure == "not_assessed":
-        score = None
-    elif not parts:
+    # NOT_ASSESSED rule: metadata-only coverage (no adapter / listing
+    # only / adapter errored) yields NO content-quality score at all —
+    # never a flattering default. A readable-but-empty supported file IS
+    # assessed: completeness 0.0, score 0.0.
+    if coverage in ("meta", "none", "error") or not parts:
         score = None
     else:
         wsum = sum(_WEIGHTS[k] for k, _ in parts)

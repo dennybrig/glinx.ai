@@ -67,8 +67,61 @@ layer:
 - **Media hygiene:** MR's drive should be virus-scanned before first
   mount and kept unmounted elsewhere during analysis.
 
+## OS-enforced read-only execution boundary (v0.1.1, EDD-012)
+
+Application-level read-only is necessary but **insufficient** for
+confidential corporate data. An OS-enforced boundary is specified and
+partially blocked on the current host by policy:
+
+### Verified blocker (2026-12-05, this DGX Spark, no sudo used)
+| Mechanism | Result | Evidence |
+|---|---|---|
+| user namespaces (`unshare -u`) | **denied** | `unshare: write failed /proc/self/uid_map: Operation not permitted` |
+| AppArmor policy | root cause | `kernel.apparmor_restrict_unprivileged_userns = 1` (Ubuntu 24.04 default) |
+| `bwrap` | **denied** | `bwrap: setting up uid map: Permission denied`; `/usr/bin/bwrap` is not setuid-root (`-rwxr-xr-x root`) |
+| Docker daemon | **denied** | `permission denied … /var/run/docker.sock` (glinx-admin not in `docker` group) |
+
+=> Without administrator action, no user-namespace/container boundary can
+be created by the EDDiE service user. This is the host behaving
+correctly; EDDiE does not attempt to weaken it.
+
+### Proposed deployment procedure (for human/admin review)
+Option A — Docker (recommended; `ops/run_readonly_docker.sh`):
+1. `sudo usermod -aG docker glinx-admin` (or run the job as a service
+   account in that group) — then re-login.
+2. Build image from the project (python:3.12-slim + `pip install` none —
+   stdlib only; copy `eddie/`, `scripts/`, venv optional).
+3. Run with `--read-only --cap-drop ALL --security-opt no-new-privileges
+   --network none --memory 2g --cpus 4 --pids-limit 256`, source bind
+   `:ro`, output bind `:rw`, project bind `:ro`.
+   The script encodes all of this.
+
+Option B — admin re-enables unprivileged user namespaces (narrows a
+distro security default; discuss first):
+`sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`, then
+`ops/run_sandboxed_local.sh`-style bwrap usage works (the commented
+bwrap command is in the ops script). When namespaces are available the
+currently-skipped test `tests/test_isolation.py::TestOSLevelReadOnlyBoundary`
+runs and proves writes to the read-only bind fail.
+
+Option C — plain read-only mount + ACL (no kernel features):
+mount the source `ro,nodev,nosuid` and run EDDiE as a user with write
+access only to the output directory. Simplest; no isolation from CPU/
+memory abuse (see ulimit wrapper, available today without admin:
+`ops/run_sandboxed_local.sh` applies `ulimit -t/-v/-f/-u`).
+
+### What is already tested without any of the above
+`tests/test_isolation.py`: symlink-escape refusal (incl. nested),
+path-traversal-shaped and hostile Unicode filenames, prompt-injection
+files remain inert data, active content (`.exe`, `.js`) never executed,
+zip member named `../../evil` never extracted, source tree byte-identical
+after the full pipeline, CPU/storage ulimit enforcement mechanism works.
+
 ## Test coverage of security claims
 See `tests/test_scanner.py` (symlink escape/loop, authorization refusal,
 dry-run, source immutability), `tests/test_pipeline.py` (injection text is
 inert data, XSS escaping, masked PII), `tests/test_db.py` (concurrency),
-`tests/test_reports.py` (escaping, self-containment).
+`tests/test_reports.py` (escaping, self-containment),
+`tests/test_isolation.py` (EDD-012 attack matrix + resource bounds),
+`tests/test_acceptance.py` (no raw PII persisted/reported, source
+integrity, idempotency).
