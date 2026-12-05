@@ -192,3 +192,11 @@ Machine-readable tool specification: `schema/eddie_tool_spec.json`.
   gateway with a `dataset_id`; requests containing paths, images,
   identities, mounts, limits or commands are rejected (`forbidden_field`)
   and audited.
+
+## GLINX capability acquisition (protocol hook)
+
+On completion of any substantial GLINX development assignment, execute the
+`glinx-capability-acquisition` skill (Hermes native skills) before the final
+report: extract transferable procedures into skills, register executable
+artifacts here, distinguish VERIFIED from PROPOSED, and report changes to
+the human supervisor. See reports/GLINX_CAPABILITY_ACQUISITION.md.

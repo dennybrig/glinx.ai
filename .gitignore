@@ -14,6 +14,7 @@ __pycache__/
 !/reports/bench_relationships_v012.json
 !/reports/bench_relationships_v013.json
 !/reports/EDDiE_v0.1.3_ACCEPTANCE.md
+!/reports/GLINX_CAPABILITY_ACQUISITION.md
 /logs/
 
 # Pseudonymization key material (EDD-014): NEVER commit, NEVER log
