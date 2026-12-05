@@ -1,6 +1,6 @@
 # EDDiE Architecture
 
-EDDiE v0.1.0 is a stdlib-only Python package. Data flows:
+EDDiE v0.1.1 is a stdlib-only Python package. Data flows:
 
 ```
 authorized source dir

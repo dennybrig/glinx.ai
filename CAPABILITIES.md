@@ -1,4 +1,4 @@
-# EDDiE Capability Matrix — v0.1.0
+# EDDiE Capability Matrix — v0.1.1
 
 Legend: **full** = structure + content metadata extracted ·
 **metadata** = type/size/header-level only · **partial** = subset of

@@ -1,6 +1,6 @@
 # EDDiE — Enterprise Data Discovery Engine
 
-**EDDiE** · powered by **GLINX** · v0.1.0
+**EDDiE** · powered by **GLINX** · v0.1.1
 
 *Discover what your enterprise knows.*
 
@@ -32,12 +32,15 @@ autonomous agent: humans and AI agents invoke it through a CLI or Python API.
 cd ~/Desktop/EDDiE
 .venv/bin/python -m venv .venv 2>/dev/null || true   # once, if .venv missing
 ./bin/eddie gen-synth                                 # build synthetic corpus
-./bin/eddie discover --source synthetic               # scan + fingerprint
-./bin/eddie analyze                                   # inspect formats
-./bin/eddie classify                                  # categorize with evidence
-./bin/eddie report --format all                       # JSON+CSV+MD+HTML
-./bin/eddie status
+./bin/eddie discover --source synthetic --full        # complete workflow:
+        #   discovery + inspection + classification + quality +
+        #   sensitive-info + entities/relationships + reports, with
+        #   per-stage completion states (v0.1.1)
+./bin/eddie status                                    # reconciled numbers
 ```
+
+Stepwise control remains available (`discover`, `analyze`, `classify`,
+`report` are individually callable and record the same stage states).
 
 Machine-readable output for agents: add `--json` to any command.
 
