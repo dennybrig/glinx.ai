@@ -59,6 +59,14 @@ def _resolve_scan(store, args):
 
 
 # ------------------------------------------------------------------ commands
+def _expand_formats(fmts):
+    """--report-format all -> every format (aligned with `report --format all`)."""
+    fmts = tuple(fmts or ())
+    if "all" in fmts:
+        return ("json", "csv", "markdown", "html")
+    return fmts or ("markdown", "html", "json")
+
+
 def cmd_discover(args) -> int:
     from .db import DataStore
     from .scanner import AuthorizationError, Scanner
@@ -80,7 +88,7 @@ def cmd_discover(args) -> int:
         from .pipeline import run_pipeline
         pipe = run_pipeline(
             store, scan_id, opts, progress=prog,
-            report_formats=tuple(getattr(args, "report_format", None)
+            report_formats=_expand_formats(getattr(args, "report_format", None)
                                  or ("markdown", "html", "json")),
             out=getattr(args, "out", None),
             skip_completed=getattr(args, "resume", False))
@@ -541,8 +549,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="with --full: skip stages already completed for "
                          "this scan instead of re-running them")
     sp.add_argument("--report-format", action="append",
-                    choices=("json", "csv", "markdown", "html"),
-                    help="with --full: report format(s); repeatable "
+                    choices=("json", "csv", "markdown", "html", "all"),
+                    help="with --full: report format(s); repeatable; "
+                         "'all' = json,csv,markdown,html "
                          "(default markdown, html, json)")
     add_scan_opts(sp)
     sp.set_defaults(fn=cmd_discover)
