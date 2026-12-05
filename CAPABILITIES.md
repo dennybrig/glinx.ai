@@ -60,10 +60,15 @@ content without extra libraries · **planned** = v0.2+ · **unsupported**.
 | Signature-based identification (30+ magics) | ✔ |
 | SHA-256 full / head-tail / none hash modes | ✔ |
 | Duplicate detection (exact by SHA-256; probable via partial-hash groups) | ✔ |
-| Incremental & resumable scans | ✔ (92-test suite, incl. 20-run soak) |
+| Incremental & resumable scans | ✔ (194-test suite, incl. 20-run soak) |
 | Symlink loop & escape refusal | ✔ |
 | 19-category evidence-backed classification | ✔ |
-| Sensitive detection (email, phone_mx, rfc_mx, curp_mx, card+Luhn, ssn_us, secret) | ✔ masked |
+| Sensitive detection (email, phone_mx, rfc_mx, curp_mx, card+Luhn, ssn_us, password, api_key, auth_token, secret) | ✔ protected |
+| Keyed HMAC-SHA256 pseudonymization (type/scope separated) | ✔ (v0.1.2) |
+| Credential/PAN full redaction, recursive payload scrub | ✔ (v0.1.2) |
+| Safe source access: no-follow, fd-validated, TOCTOU replacement detect | ✔ (v0.1.2) |
+| Transactional generations (atomic publish, fault-injection tested) | ✔ (v0.1.2) |
+| Bounded index-driven relationship discovery (10k-file benchmark) | ✔ (v0.1.2) |
 | Quality scoring | ✔ |
 | Entity/relationship hints | ✔ |
 | JSON/CSV/Markdown/self-contained HTML reports | ✔ |

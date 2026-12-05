@@ -29,9 +29,16 @@ information. The scan target itself may be partially untrusted.
 6. **HTML/XSS safety.** All source-derived strings are `html.escape()`d in
    HTML reports; reports contain no JavaScript and load no external assets.
    Verified with adversarial fixtures (`pagina_unsafe.html`).
-7. **Sensitive data minimization.** PII detectors persist only type, count,
-   and masked examples. Raw matches never reach the DB or reports. Logs use
-   paths only.
+7. **Sensitive data minimization (v0.1.2 policy).** One detection+protection
+   table drives every output path. Identity-bearing values (e-mail,
+   phone_mx, RFC, CURP, SSN) persist only as keyed HMAC pseudonyms;
+   payment cards, passwords, API keys, auth tokens and credential
+   assignments are fully REDACTED and never used as identifiers.
+   Protection is applied recursively (dict keys/values, nested lists,
+   validated numeric identifier forms) before storage, reporting,
+   logging, exception text and agent-facing output. Raw matches never
+   reach the DB or reports; logs use paths only. This is NOT an
+   exhaustive DLP: see "Detection limitations" below.
 8. **Resource limits.** Configurable depth, max file size, hash modes
    (full/headtail/none), bounded in-flight work queue, `busy_timeout`,
    bounded sampling. A hostile 100 GB sparse file cannot exhaust RAM
@@ -86,15 +93,22 @@ be created by the EDDiE service user. This is the host behaving
 correctly; EDDiE does not attempt to weaken it.
 
 ### Proposed deployment procedure (for human/admin review)
-Option A — Docker (recommended; `ops/run_readonly_docker.sh`):
-1. `sudo usermod -aG docker glinx-admin` (or run the job as a service
-   account in that group) — then re-login.
-2. Build image from the project (python:3.12-slim + `pip install` none —
-   stdlib only; copy `eddie/`, `scripts/`, venv optional).
-3. Run with `--read-only --cap-drop ALL --security-opt no-new-privileges
-   --network none --memory 2g --cpus 4 --pids-limit 256`, source bind
-   `:ro`, output bind `:rw`, project bind `:ro`.
-   The script encodes all of this.
+Option A — Docker with scoped service access (recommended;
+`ops/run_readonly_docker.sh` + `ops/ADMIN_BOUNDARY.md`):
+1. Admin creates a dedicated service account and gives ONLY that account
+   scoped Docker access (rootless socket preferred). The
+   `usermod -aG docker <interactive-user>` shortcut is explicitly NOT
+   the approved procedure, and the AI agent must never be granted
+   Docker group membership or sudo for this purpose.
+2. Admin builds the image from the reviewed tree (Dockerfile included;
+   python:3.12-slim, stdlib only — no pip installs at runtime).
+3. Runner enforces: `--read-only --cap-drop ALL --security-opt
+   no-new-privileges --network none --user <svc> --memory 2g
+   --memory-swap 2g --cpus 4 --pids-limit 256 --ulimit
+   nofile/fsize/core`, source bind `:ro`, output bind `:rw` (quota-
+   capped), project bind `:ro`, no Docker socket mounted (asserted),
+   and rejects `--privileged` arguments (preflight asserts).
+   `ops/run_readonly_docker.sh` encodes all of this and fails closed.
 
 Option B — admin re-enables unprivileged user namespaces (narrows a
 distro security default; discuss first):
@@ -125,3 +139,82 @@ inert data, XSS escaping, masked PII), `tests/test_db.py` (concurrency),
 `tests/test_isolation.py` (EDD-012 attack matrix + resource bounds),
 `tests/test_acceptance.py` (no raw PII persisted/reported, source
 integrity, idempotency).
+
+## v0.1.2 sensitive-information protection model (EDD-013/014/015)
+
+Protection classes (one policy table, `PROTECTION_VERSION` recorded):
+
+| class | examples | persisted form |
+|---|---|---|
+| identity (e-mail, phone_mx, rfc_mx, curp_mx, ssn_us) | contact data | keyed HMAC-SHA256 pseudonym `{type}@{keyver}~{TAG}` |
+| credential / payment (password, api_key, auth_token, secret_assignment, credit_card) | secrets, PANs | full redaction `[REDACTED:type]` — never stored, never an identifier |
+| business identifiers (part_no, invoice_no, orden, po_no) | operational keys | plain (not sensitive by policy) |
+
+Pseudonyms are deterministic **within a (key, scope, identifier-type)**
+triple — matching across files works, cross-type and cross-scope
+linkage does not. They are pseudonyms, **not anonymity**.
+
+### Key management (EDD-014)
+- `eddie keys generate --file PATH [--version vN]` writes a 0600 key
+  file and prints path + version only — key material is never printed.
+- Resolution order: `EDDIE_PSEUDO_KEY_FILE` → project `secrets/` default
+  → `EDDIE_PSEUDO_KEY` env (discouraged; warns). Keys < 16 bytes are
+  rejected; group/other-readable key files warn.
+- **Fail-safe:** no usable key ⇒ an ephemeral per-process key plus an
+  explicit warning in status/reports (`"key_source": "ephemeral"`).
+  Ephemeral pseudonyms cannot be matched across runs — stated, not
+  hidden.
+- Rotation: bump `--version`; old pseudonyms become unlinkable from new
+  ones by design. Re-identifying historical rows under a rotated key
+  requires reprocessing from the authorized source; key destruction
+  makes stored pseudonyms non-reversible.
+- Key material never enters Git (`.gitignore secrets/ *.key`), reports,
+  logs or stdout (test-enforced). Store keys outside discovery sources.
+
+### Detection limitations and possible false negatives (explicit)
+- Pattern-based detection, sampled content windows for very large files;
+  values outside the sampled window or in unsupported encodings
+  (UTF-16, image-embedded text, PDFs beyond text extraction) are NOT
+  detected.
+- Phone numbers are recognized in common MX formats; unusual separators
+  or bare 10-digit strings are not (they are indistinguishable from
+  business numbers).
+- Credential detection requires recognizable field context
+  (`password=`, `api_key:`, credential-named columns/keys); secrets in
+  free-form prose are missed.
+- PAN detection requires 15–16-digit Luhn-valid forms with common
+  separators; tokens, cryptogram material and card data inside binary
+  blobs are out of scope.
+- EDDiE is a discovery instrument, **not a DLP system**; treat "no
+  findings" as "none found under this policy", never as "clean".
+
+### Legacy databases (EDD §4, ADR-019)
+Deleted/updated SQLite rows do not erase bytes from pages, WAL or
+backups — proven by positive-control test inside
+`scripts/audit_raw_values.py`. A fresh v0.1.2 audit (all pages + WAL +
+reports) found zero raw corpus values; the preserved v0.1.1 acceptance
+DB also stored only masked examples (e-mail/CURP/SSN), but phone-number
+examples in pre-v0.1.2 databases were NOT covered by that masking and
+those DBs must be treated as containing raw personal data. Corporate
+pre-v0.1.2 databases: rebuild from source; never scrub-in-place with
+promises of erasure; destruction is an explicit human-approved action.
+The synthetic `data/acceptance_v011.db` is preserved untouched as
+evidence.
+
+### Safe source access (EDD-016)
+See ADR-015. Residual documented gap: `mailbox` and SQLite sources are
+validated through a safe descriptor first but re-opened by path by the
+stdlib — a local attacker racing on the source tree could still exploit
+that window; the OS boundary (ops/ADMIN_BOUNDARY.md) is the control,
+SafeRoot is defense-in-depth.
+
+### v0.1.2 security test coverage
+`tests/test_protection_v012.py` (policies, pseudonym stability/
+separation, key provisioning incl. 0600 + fail-safe, recursive scrub,
+`protect_identity`), `tests/test_safeaccess_v012.py` (traversal,
+symlink substitution file+parent, FIFO DoS, inode swap with hidden
+mtime, refusal leaves no content in DB), fault-injection rollback and
+staleness in `tests/test_generations_v012.py`, semantics/boundedness in
+`tests/test_relationships_v012.py`, plus the pre-existing 124-test
+regression suite (unweakened; two assertions replaced by strictly
+stronger format-independent checks — see CHANGELOG).

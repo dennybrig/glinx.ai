@@ -72,10 +72,32 @@ masked examples (ADR-007).
 Per-file score from completeness, structure soundness, naming,
 type-detectability; feeds report priorities.
 
-### Entity/relationship discovery — `eddie/entities.py`
-Shared identifier values and matching schema signatures across files become
-edges in `relationships` — preparation for the GLINX knowledge graph, not a
-knowledge graph itself.
+### Entity/relationship discovery — `eddie/entities.py` (v0.1.2 rewrite)
+Bounded, index-driven (EDD-019/021, ADR-017): inverted indexes map
+identifier values→canonical files and schema columns→files (no pairwise
+file loop). Generic values/columns (shared by >25 % of the corpus) are
+suppressed so they cannot fabricate relationships; posting lists and
+candidate-pair expansion are capped; budgets (candidate pairs,
+relationships, time) are explicit and exhaustion yields
+`completed_partial` with a coverage note, never silent truncation. Three
+explicit kinds are persisted in `relationships.basis`:
+`structural_similarity`, `shared_entity_reference`, `candidate_join`.
+Cardinality is UNKNOWN without row-level uniqueness evidence (ADR-018).
+
+### Keyed pseudonymization — `eddie/identity.py` (EDD-014, ADR-014)
+HMAC-SHA256 pseudonyms with type/scope/key-version domain separation.
+Provider resolves keys from `EDDIE_PSEUDO_KEY_FILE` or the project
+`secrets/` default (0600), fails safe to an ephemeral per-process key
+with an explicit warning, and never emits key material.
+
+### Safe source access — `eddie/safefile.py` (EDD-016, ADR-015)
+`SafeRoot` performs component-wise `openat`+`O_NOFOLLOW` from a held
+root descriptor, `fstat`-validates the opened fd (regular file only,
+non-blocking so FIFOs cannot hang), enforces bounded reads, and pins
+`(dev,ino,size,mtime_ns)` so a file replaced between discovery and
+inspection is refused with `source_changed`. Every adapter opens source
+content through it (or validate-then-path where the stdlib needs a path,
+with the residual race documented).
 
 ### Reports — `eddie/reports/`
 Common summary model rendered to JSON (full), CSV (multi-file dir),
@@ -83,15 +105,41 @@ Markdown, and a self-contained dark-theme HTML dashboard (no JS, no
 external assets, everything html.escape()'d — ADR-008). Reports separate
 verified facts, inferred classifications, and unknowns.
 
+### Generations & transactional publication — `eddie/db.py` (EDD-022, ADR-016)
+Analytical stages (classify, quality, sensitive, entities) publish via
+`commit_generation(scan_id, stage, gen, replace, insert, status, detail)`:
+delete-previous, insert-new, flip the `meta` current-generation pointer
+and record stage state in ONE transaction; any failure rolls back, marks
+the stage `failed`/stale in a separate transaction, and leaves the prior
+generation current (fault-injection tested via `EDDIE_FAULT_AT`).
+`stage_is_fresh(scan, stage, policy_hash)` gates `--resume` on
+completed AND non-stale AND identical policy fingerprint.
+`invalidate_files` deletes derived rows for changed/gone files (and their
+canonical twins) and marks stages stale; reports read only current
+generations and expose provenance (inventory scan id + analytical
+generations + stale stages).
+
 ### CLI — `eddie/cli.py`
 Subcommands: discover, inventory, analyze, classify, report, status,
-validate, capabilities, gen-synth. Global `--json/--quiet/--db` propagate
-via parent parser. Exit codes: 0 ok, 2 usage/authz error, 3 runtime error.
+validate, capabilities, gen-synth, keys (`keys generate|status`, never
+prints key material). Global `--json/--quiet/--db` propagate via parent
+parser. Exit codes: 0 ok, 2 usage/authz error, 3 runtime error.
 
 ## Design invariants
 
-1. Sources are read-only; all writes land in the project data dir.
+1. Sources are read-only **through `SafeRoot`**; all writes land in the
+   project data dir.
 2. Nothing discovered is ever executed or interpreted as instructions.
-3. Every scan operation is bounded: depth, file size, sample size, workers.
+3. Every scan operation is bounded: depth, file size, sample size,
+   workers, candidate pairs, relationships, time.
 4. A single bad file can never abort a scan.
-5. Reports distinguish fact / inference / unknown.
+5. Reports distinguish fact / inference / unknown; an unassessed item is
+   never reported as clean (EDD-017).
+6. Sensitive values are protected before they reach storage, reports,
+   logs, exception text or entity records; credentials/PANs are redacted
+   outright (EDD-013).
+7. Analytical results are published atomically by generation; readers
+   never observe a partial generation and a failed replacement never
+   destroys the current one (EDD-022).
+8. Identity is a keyed pseudonym or a business id — never a display mask
+   (EDD-014/018).

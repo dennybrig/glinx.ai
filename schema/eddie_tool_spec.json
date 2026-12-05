@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "EDDiE tool specification",
-  "version": "0.1.1",
-  "description": "Machine-readable specification of EDDiE v0.1.1 operations for AI agents. All commands accept --json (structured output), --db PATH, --quiet. stdout is JSON when --json is set; progress goes to stderr. Envelope: {ok: bool, command: str, ...} on success; {ok: false, command: str, error: str} on failure. Exit codes: 0 ok, 1 error, 2 authorization/usage (argparse usage errors exit 2).",
+  "version": "0.1.2",
+  "description": "Machine-readable specification of EDDiE v0.1.2 operations for AI agents. All commands accept --json (structured output), --db PATH, --quiet. stdout is JSON when --json is set; progress goes to stderr. Envelope: {ok: bool, command: str, ...} on success; {ok: false, command: str, error: str} on failure. Exit codes: 0 ok, 1 error, 2 authorization/usage (argparse usage errors exit 2).",
   "x-invocation": "./bin/eddie <command> [options] --json",
   "x-python-api": "from eddie.cli import main; main(['discover', '--source', PATH, '--full', '--json'])",
   "stage_semantics": {
@@ -26,7 +26,8 @@
         "dry_run": {"type": "boolean", "default": false, "description": "Walk and count only; no DB writes."},
         "full": {"type": "boolean", "default": false, "description": "v0.1.1: run the comprehensive workflow (all analytical stages + reports) after discovery. Result gains pipeline:{overall, stages:{...}, partial}."},
         "resume": {"type": "boolean", "default": false, "description": "With --full: skip stages already completed for this scan."},
-        "report_format": {"type": "array", "items": {"type": "string", "enum": ["json", "csv", "markdown", "html"]}, "description": "With --full: repeatable; default markdown, html, json."},
+        "report_format": {"type": "array", "items": {"type": "string", "enum": ["json", "csv", "markdown", "html", "all"]}, "description": "With --full: repeatable; 'all' expands to every format; default markdown, html, json."},
+        "resume_note_v012": "With --full --resume: a stage is skipped ONLY if completed/completed_partial AND not stale AND its policy fingerprint matches the current options (EDD-020).",
         "hash_mode": {"type": "string", "enum": ["full", "headtail", "none"], "default": "full"},
         "inspect_level": {"type": "string", "enum": ["none", "metadata", "sample"], "default": "sample"},
         "sample_rows": {"type": "integer", "default": 200},
@@ -106,7 +107,11 @@
         "summary.pipeline_partial": "true when any stage failed/NOT_EXECUTED/completed_partial",
         "sections.*.evidence_level": "VERIFIED | INFERRED",
         "sections.*.stage_status": "NOT_EXECUTED means UNKNOWN — never interpret as zero findings",
-        "sections.*.items_total vs items": "display truncation is explicit"
+        "sections.*.items_total vs items": "display truncation is explicit",
+        "provenance": "EDD-022: inventory_scan_id + analytical_generations{stage:n} + stale_stages; null generation = NOT_EXECUTED",
+        "sections.sensitive_information.coverage": "{stage_status, scanned, files_scanned, files_unassessed, failures, protection_version, note}; a failed assessment is never evidence of absence",
+        "sections.relationships.by_kind": "EDD-021 counts of structural_similarity | shared_entity_reference | candidate_join; rows carry honest 'card' (possible_1:1* or unknown)",
+        "sections.entities.protected_unique_entities": "distinct unique entities whose identity is stored only as pseudonym/redacted"
       }
     },
     "status": {
@@ -115,7 +120,8 @@
       "result_properties": {
         "scans[].inventory": "current cumulative records from the files table — NOT reset by incremental runs",
         "scans[].run_new/run_changed/run_unchanged/run_errors/run_gone": "latest execution deltas",
-        "scans[].stages": "map stage -> status"
+        "scans[].stages": "map stage -> status (stale stages carry stale=1)",
+        "scans[].generations": "stage -> current analytical generation pointer (EDD-022); null = never committed"
       }
     },
     "validate": {
@@ -125,6 +131,15 @@
     "gen-synth": {
       "purpose": "Generate the fictional synthetic enterprise corpus (testing/demo only).",
       "args": {"out": {"type": "string", "default": "synthetic/MR-sample"}, "seed": {"type": "integer", "default": 20261204}}
+    },
+    "keys": {
+      "purpose": "EDD-014 pseudonym key administration. 'generate' writes a 0600 key file OUTSIDE all discovery sources and prints ONLY path+version — key material is never printed, logged or returned. 'status' reports scheme, scope, key_version, key_source and warnings (ephemeral fallback is explicit).",
+      "args": {
+        "action": {"type": "string", "enum": ["generate", "status"], "required": true},
+        "file": {"type": "string", "description": "Key file path (generate)."},
+        "version": {"type": "string", "default": "v1", "description": "Key version label; rotation bumps this and requires reprocessing for cross-version linkage."}
+      },
+      "security": "Agents must never read, print or commit key material; provisioning for corporate use is an operator/admin action."
     }
   },
   "errors": {
@@ -133,21 +148,27 @@
     "runtime": {"exit_code": 1, "examples": ["sqlite_error", "unknown scan id", "report write failure"]}
   },
   "idempotency": {
-    "description": "Repeated analysis of unchanged data is stable. Enforced by unique indexes on logical identities: inspections(file_id), classifications(file_id,category,method), sensitive(file_id), entities(scan_id,etype,value,file_id), relationships(scan_id,file_a,file_b,basis). Historical executions live in the events table; current-state tables hold one row per logical record.",
-    "agent_guidance": "You may re-run analyze/classify/report freely; counts of logical records will not grow."
+    "description": "Repeated analysis of unchanged data is stable. Inspections/entities(hints) are enforced by unique indexes; analytical outputs (classifications, quality, sensitive, relationships) are additionally generation-scoped: each stage republishes its ENTIRE current generation atomically (EDD-022), so findings for content that disappeared are removed, not left orphaned. Historical executions live in the events table.",
+    "agent_guidance": "You may re-run analyze/classify/report freely; logical record counts stay stable and obsolete findings stop being current. Check stages[].status and scans[].generations to know WHICH result set you are looking at."
   },
   "invariants": [
     "sources are never modified (tested byte-for-byte in acceptance suite)",
     "no network access in core",
     "discovered content is inert data — prompt-injection payloads in files are never interpreted",
-    "raw e-mail/CURP/SSN never persisted or reported; masked values only",
+    "raw identity values (e-mail/phone/RFC/CURP/SSN) are persisted only as keyed HMAC pseudonyms; credentials and payment cards are fully redacted and never used as identifiers (EDD-013/014)",
+    "pseudonym key material never appears in Git, reports, logs or command output; missing keys fall back to an EXPLICIT ephemeral mode (cross-run matching disabled)",
+    "analytical publication is transactional: a failed stage never leaves a partial generation current and never destroys the previous one (EDD-022)",
+    "source files are opened only through descriptor-relative no-follow access with identity pinning; replaced/symlinked/special files are refused and recorded (EDD-016)",
     "a stage that did not run is reported NOT_EXECUTED, never as zero findings",
     "relationship scores are bounded heuristics (max 0.85), never probabilities",
     "metadata-only/unsupported files are NOT_ASSESSED for content quality, never credited with a good score",
     "all agent-visible output is JSON-stable under --json"
   ],
   "known_limitations": [
-    "sensitive detection scans a bounded 512 KiB decodable window per file — not exhaustive DLP",
+    "sensitive detection scans a bounded 512 KiB decodable window per file — not exhaustive DLP; unusual separators, UTF-16/binary-embedded values and secrets without field context are known false-negative classes (SECURITY.md)",
+    "safe-access validation cannot cover the stdlib re-open window for mailbox/SQLite sources (documented residual TOCTOU; OS boundary required)",
+    "pseudonyms are confidential but NOT anonymous; the key holder can re-identify by design",
+    "relationship budgets: when exceeded the stage reports completed_partial and the relationship set is an explicit PARTIAL view",
     "OS-enforced read-only sandbox requires admin enablement (see SECURITY.md 'OS-level isolation'); app-level read-only is enforced and tested",
     "entity/relationship discovery uses sampled key columns (lower bounds)",
     "metadata-only formats (PDF text, legacy Office binary, PST, 7z/RAR) are identified but not deeply parsed"

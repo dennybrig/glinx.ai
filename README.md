@@ -1,6 +1,6 @@
 # EDDiE — Enterprise Data Discovery Engine
 
-**EDDiE** · powered by **GLINX** · v0.1.1
+**EDDiE** · powered by **GLINX** · v0.1.2
 
 *Discover what your enterprise knows.*
 
@@ -19,7 +19,10 @@ autonomous agent: humans and AI agents invoke it through a CLI or Python API.
   DOCX, TXT, MD, HTML, RTF, OLE, EML, MBOX, PNG/JPEG/GIF/BMP/TIFF, ZIP/TAR/GZ.
 - Classifies into 19 enterprise categories **with evidence** per finding.
 - Detects sensitive information (MX RFC/CURP/phone, e-mail, card numbers,
-  SSN, secret assignments) — stores only masked examples.
+  SSN, passwords/API keys/auth tokens/credential assignments) and
+  protects it before storage: identity values become keyed HMAC
+  pseudonyms; credentials and payment cards are fully redacted
+  (v0.1.2 policy — see SECURITY.md).
 - Scores data quality; discovers entity/relationship hints for future GLINX
   knowledge-graph engines.
 - Supports incremental and resumable scans.

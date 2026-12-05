@@ -1,11 +1,14 @@
 # EDDiE — Implementation Status
 
-Last updated: 2026-01-31 (CST) · Version **0.1.2** · Branch `main`
+Last updated: 2026-12-05 (CST) · Version **0.1.2** · Branch `main`
 
-## Status: v0.1.2 security & scalability hardening — implementation
-complete, regression suite **124 tests, 0 failures, 1 documented skip**.
-New v0.1.2 security/scalability test modules, benchmarks, docs and
-acceptance report are in progress (see checklist below).
+## Status: v0.1.2 COMPLETE for synthetic use. Suite **194 tests, 0
+failures, 1 documented skip** (124 pre-existing + 70 new). Benchmarks,
+migration verification, binary raw-value audit, boundary hardening and
+all docs done. Acceptance report:
+`reports/EDDiE_v0.1.2_ACCEPTANCE.md`. Corporate pilot: **NO-GO** until
+the admin-enabled OS isolation boundary is verified (SECURITY.md,
+ops/ADMIN_BOUNDARY.md).
 
 ### v0.1.2 progress checklist (EDD-013 … EDD-022 + §3/§4)
 - ✔ EDD-013 unified detection+protection policy (single table drives
@@ -48,7 +51,11 @@ acceptance report are in progress (see checklist below).
   suppression (frequency fraction + posting-list cap), budgets
   (`rel_limits`: max_candidate_pairs, max_relationships,
   max_posting_list, …) with explicit `completed_partial` + coverage
-  statement on exhaustion; index_stats reported. Benchmarks: PENDING.
+  statement on exhaustion; index_stats reported. BENCHMARKS DONE:
+  `scripts/bench_relationships.py` → 100 f: 0.026 s / 1 000: 0.103 s /
+  10 000: 0.978 s @ 320 MB, hot-identifier stress suppressed;
+  legacy v0.1.1 loop measured 3.48 s @3 k (1.47 GB) — quadratic.
+  Results: `reports/bench_relationships_v012.json`.
 - ✔ EDD-020 invalidation: `invalidate_files()` (changed/gone +
   canonical twins) deletes derived rows + marks stages stale;
   `stage_policy_hash` (protection+schema versions + relevant options,
@@ -68,15 +75,30 @@ acceptance report are in progress (see checklist below).
   read only the current generation; reports carry provenance block
   (inventory scan id + per-stage analytical generations + stale list);
   `EDDIE_FAULT_AT=<stage>:after_replace|after_insert|before_commit`
-  test-only fault injection. Fault tests: PENDING.
-- ✔ §4 migration: schema v3 additive migration (dev/ino, gen columns,
-  entities id_kind/display/origin, stage policy_hash/stale) idempotent;
-  legacy-DB security implications doc PENDING (SQLite page retention).
+  test-only fault injection. FAULT TESTS DONE:
+  `tests/test_generations_v012.py` (13 tests incl. all three fault
+  points × previous-generation-intact, recovery rerun, resume gating).
+- ✔ §4 migration: schema v3 additive migration verified on a COPY of
+  `data/acceptance_v011.db` (all row counts preserved, origin→'hint'
+  backfill, legacy rows adopted as gen 1, reports render on migrated DB;
+  original untouched, user_version 2). Legacy-DB security: ADR-019 +
+  SECURITY.md §Legacy databases; page-retention PROVEN by positive
+  control in `scripts/audit_raw_values.py`.
 - ✔ git continuity defect fixed: `eddie/reports/` package was never
   tracked (gitignore `reports/` matched it at any depth) — now tracked.
-- PENDING: new security test modules, scalability benchmarks,
-  docs (SECURITY/ARCH/CHANGELOG/DECISIONS/AGENT_GUIDE/spec/README),
-  `reports/EDDiE_v0.1.2_ACCEPTANCE.md`, OS-boundary script review (§3).
+- ✔ Tests: `tests/test_protection_v012.py` (31),
+  `tests/test_safeaccess_v012.py` (14), `tests/test_generations_v012.py`
+  (13), `tests/test_relationships_v012.py` (12).
+- ✔ §3 boundary: runners hardened (network none, non-root, ulimits,
+  fail-closed preflight), `ops/ADMIN_BOUNDARY.md` + `Dockerfile` added;
+  blocker re-verified (docker.sock denied, apparmor userns restrict).
+- ✔ Docs: README/ARCHITECTURE/SECURITY/CHANGELOG/DECISIONS (ADR-014…
+  019)/AGENT_GUIDE/CAPABILITIES/ROADMAP/tool spec updated to v0.1.2.
+- ✔ Binary raw-value audit (`scripts/audit_raw_values.py`): fresh DB +
+  all report artefacts PASS with zero raw hits (positive controls
+  working); targeted phone check on legacy DB: no raw phone strings
+  (single digit-sequence 'hit' was an all-zeros synthetic phone
+  matching binary header bytes — false positive, documented).
 
 ## Previous: v0.1.1 corrective release (EDD-001 … EDD-012) — ALL COMPLETE
 Independent human verification procedure:
@@ -162,8 +184,11 @@ Milestones M1–M6, 93 original tests (kept with substantive assertions),
 
 ## Tests
 - `cd ~/Desktop/EDDiE && .venv/bin/python -m unittest discover -s tests`
-- **Ran 124 — OK (skipped=1)**, run twice consecutively, stable.
-  93 original + 19 acceptance + 12 isolation.
+  (run with `unset EDDIE_PSEUDO_KEY_FILE` to exercise the ephemeral
+  fail-safe path)
+- **Ran 194 — OK (skipped=1)** (v0.1.2: 124 original + 31 protection +
+  14 safe-access + 13 generations + 12 relationships). Run multiple
+  times, stable. The skip is the documented docker-boundary test.
 - E2E: `./bin/eddie discover --source synthetic/MR-sample --full --hash
   full` → 59 files / 57 unique contents, all 6 stage states recorded;
   second identical run: 0 new, logical counts unchanged; all four report
@@ -184,7 +209,10 @@ Milestones M1–M6, 93 original tests (kept with substantive assertions),
 ## Resume notes
 - Project root: `/home/glinx-admin/Desktop/EDDiE` (all state here).
 - venv: `.venv` (3.12.3). Launcher: `./bin/eddie`. DB: `data/eddie.db`
-  (**schema v2**, auto-migrates v1 in place). Reports: `reports/`.
+  (**schema v3**, auto-migrates v1/v2 in place). Reports: `reports/`.
+  v0.1.2 isolated acceptance workspace (fresh DBs, keys, mutable corpus
+  copy): `~/.hermes/cache/scratch/eddie_v012_acc/` (nothing destructive
+  used; `data/acceptance_v011.db` preserved untouched).
 - Regenerate corpus: `./bin/eddie gen-synth`; reports:
   `./bin/eddie report --format all`.
 - `data/`, `reports/`, `synthetic/` are gitignored by design (the

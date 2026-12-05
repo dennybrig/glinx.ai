@@ -1,6 +1,21 @@
 # EDDiE Roadmap
 
-## v0.1.0 (current) — Foundation discovery
+## v0.1.2 (current) — Security, scalability & analytical consistency
+Unified sensitive-information protection (keyed pseudonyms + credential
+redaction), descriptor-safe source access, transactional generation
+publication with change/staleness invalidation, bounded index-driven
+relationship discovery (10 000-file benchmark ~1 s), hardened OS-boundary
+runners + admin procedure. 194-test suite. Corporate-pilot remains
+BLOCKED on the admin-enabled OS isolation boundary (SECURITY.md).
+
+## v0.1.1 — Corrective release
+Twelve acceptance defects fixed (EDD-001…012): correct status counters,
+relationship idempotency, PII masking, comprehensive --full pipeline,
+dimensioned quality, canonical content identity, ERP-noise suppression,
+evidence-gated relationships, per-dataset recommendations, report/spec
+model, OS-boundary scripts.
+
+## v0.1.0 — Foundation discovery
 Core stdlib-only engine: scan/identify/hash/classify/report, 24 adapters,
 incremental & resumable scans, security hardening, 93-test suite, 4 report
 formats, agent JSON contract.

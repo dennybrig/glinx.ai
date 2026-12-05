@@ -143,3 +143,81 @@
 - Why: "0 findings" and "never looked" are different truths; conflating
   them is exactly how v0.1.0's reports implied clean data after failed
   passes.
+
+## ADR-014: Keyed HMAC pseudonyms replace lossy masking (v0.1.2, EDD-014/018)
+- Status: accepted
+- Decision: identity-bearing values (e-mail, phone_mx, rfc_mx, curp_mx,
+  ssn_us) are persisted as `{etype}@{key_version}~TAG` where
+  `TAG = base32(HMAC-SHA256(K, scope‖key_version‖etype‖norm(v)))[:16]`.
+  Matching stays deterministic within a (key, scope, type) triple;
+  display masks are never identity keys. Credentials and payment cards
+  are never pseudonymized — full redaction only.
+- Why: first-char+domain masks collapsed distinct addresses (false
+  merges → false relationships) while remaining human-recognizable
+  (protection failure). A keyed MAC gives injective-enough,
+  domain-separated, linkable-within-scope identity. Pseudonyms remain
+  confidential — never described as anonymous (re-identification is
+  possible for the key holder by design).
+
+## ADR-015: Syscall-level safe access, not path checks (v0.1.2, EDD-016)
+- Status: accepted
+- Decision: all source reads go through `eddie/safefile.py::SafeRoot`
+  — component-wise `openat`+`O_NOFOLLOW` from a held root descriptor,
+  `fstat` validation on the opened fd, regular-file-only (O_NONBLOCK on
+  the final open so FIFOs cannot block), bounded reads, and
+  (dev,ino,size,mtime_ns) pinning of the discovered file.
+- Why: a path-resolution check before `open()` is a TOCTOU check, not a
+  control — an attacker with write access to the source tree can
+  substitute a symlink or file in the window. Residual gap (documented):
+  stdlib APIs that re-open by path (mailbox, SQLite URI) validate via a
+  safe fd first but cannot be opened by fd; app-level guards are
+  defense-in-depth, never a substitute for the OS boundary.
+
+## ADR-016: Generations + atomic publication for analytical results (v0.1.2, EDD-022/020)
+- Status: accepted
+- Decision: each analytical stage owns a monotonically increasing
+  generation per scan. Publishing = one transaction: delete old
+  generation rows, insert new rows tagged gen, flip the `meta`
+  pointer, record stage state. Readers resolve current rows via the
+  pointer. Staleness is a separate flag set by change invalidation;
+  `--resume` requires completed AND fresh AND identical policy hash
+  (SHA-256 fingerprint of stage options).
+- Why: delete-then-insert (and upsert-only) lifecycles both failed the
+  supervisor's tests in different directions (inconsistent windows;
+  obsolete rows surviving as "current"). Fault injection at three
+  points proves rollback keeps the previous generation current.
+
+## ADR-017: Bounded index-driven relationship discovery (v0.1.2, EDD-019/021)
+- Status: accepted
+- Decision: inverted indexes (value→canonical-files, column→files) with
+  posting-list caps, generic suppression (floor max(2, 25 % of corpus)),
+  explicit budgets (candidate pairs, relationships, time), rare-first
+  deterministic expansion; exhaustion ⇒ completed_partial + coverage
+  note. Relationship kinds are explicit (structural_similarity /
+  shared_entity_reference / candidate_join) and persisted in `basis`.
+- Why: the v0.1.1 double loop is quadratic in file count and
+  unbounded in kept pairs (measured: 3.48 s and 1.47 GB at only 3 000
+  files). Suppression floor ≥ 2 because a value shared by exactly two
+  files is the strongest pairwise evidence; "generic" must mean common,
+  not merely shared.
+
+## ADR-018: Cardinality stays UNKNOWN without row-level evidence (v0.1.2, EDD-021)
+- Status: accepted
+- Decision: relationship records carry a cardinality field that is
+  `unknown (…)` unless sample rows provide uniqueness+multiplicity
+  evidence, in which case `possible_1:1 (…NOT verified)` — the phrase
+  "possible", never a claim. Candidate joins always say VERIFY.
+- Why: distinct-value overlap cannot prove 1:1 row correspondence;
+  v0.1.1 evidence strings implied more than the data supported.
+
+## ADR-019: Legacy databases are rebuilt, not scrubbed (v0.1.2, §4)
+- Status: accepted
+- Decision: no attempt is made to erase historical values from SQLite
+  pages/WAL/backups (proven impossible by positive-control test:
+  deleted-row bytes persist in pages). Corporate environments with
+  pre-v0.1.2 databases rebuild a fresh protected DB from the authorized
+  source; old DBs are retained as protected historical artefacts or
+  destroyed by documented admin action with explicit approval. The
+  synthetic acceptance DB is preserved untouched as evidence.
+- Why: "updating/deleting rows" provides no confidentiality guarantee
+  on SQLite; pretending otherwise would be a false control.
