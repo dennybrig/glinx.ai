@@ -478,7 +478,19 @@ def cmd_keys(args) -> int:
                              f"(version {d['version']}, mode 0600)"))
         return EXIT_OK
     # status: current provider resolution, without key material
-    prov = get_provider()
+    from .identity import CorporateKeyError
+    try:
+        prov = get_provider()
+    except CorporateKeyError as e:
+        _out({"ok": False, "command": "keys.status",
+              "status": "security_refusal",
+              "corporate_validation": "FAILED",
+              "reason": str(e)[:400],
+              "note": "key material never printed; fix provisioning and "
+                      "re-run"}, args.json,
+             lambda d: print(f"corporate key validation FAILED: "
+                             f"{d['reason']}"))
+        return EXIT_SECURITY_REFUSAL
     blk = prov.identity_block()
     _out({"ok": True, "command": "keys.status", "identity": blk}, args.json,
          lambda d: (print(f"scheme: {blk['scheme']}"),
@@ -676,6 +688,25 @@ def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        # EDD-032: corporate mode fails CLOSED before any work starts.
+        # 'keys' is exempt: it is the operator-facing diagnostic that
+        # must stay runnable precisely when provisioning is broken.
+        from .identity import CorporateKeyError as _CKE, get_provider
+        if getattr(args, "fn", None) is not cmd_keys:
+            try:
+                get_provider()
+            except _CKE as e:
+                from .sensitive import scrub_text
+                msg = {"ok": False, "status": "security_refusal",
+                       "exit_code": EXIT_SECURITY_REFUSAL,
+                       "error": "corporate_key_error",
+                       "message": scrub_text(str(e))[:400]}
+                if getattr(args, "json", False):
+                    print(json.dumps(msg))
+                else:
+                    print(f"eddie: security refusal: {msg['message']}",
+                          file=sys.stderr)
+                return EXIT_SECURITY_REFUSAL
         return args.fn(args)
     except SystemExit:
         raise

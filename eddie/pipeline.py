@@ -109,9 +109,22 @@ def run_pipeline(store, scan_id: int, opt, *, progress=None,
 
     results: dict[str, dict] = {}
 
+    from . import identity as _identity
+
+    def _ph(name):
+        """Stage policy hash. Pseudonym-producing stages additionally
+        bake in the identity fingerprint, so a key, key-version, scope
+        or scheme change invalidates exactly those stages (EDD-032)."""
+        if name in ("sensitive", "entities"):
+            return stage_policy_hash(
+                name, opt,
+                extra={"identity":
+                       _identity.get_provider().rotation_fingerprint()})
+        return stage_policy_hash(name, opt)
+
     def stage(name, fn, records_key=None, partial_when=None,
               self_managed=False, check_fresh=True):
-        ph = stage_policy_hash(name, opt)
+        ph = _ph(name)
         if (check_fresh and skip_completed
                 and store.stage_is_fresh(scan_id, name, ph)):
             prior = store.get_stages(scan_id).get(name, {})
@@ -178,15 +191,14 @@ def run_pipeline(store, scan_id: int, opt, *, progress=None,
         self_managed=True)
     stage("sensitive", lambda: sensitive_scan(
         store, scan_id, opt, progress=progress,
-        policy_hash=stage_policy_hash("sensitive", opt)),
+        policy_hash=_ph("sensitive")),
         self_managed=True)
 
     def _entities():
         contents = store.rebuild_contents(scan_id)
         out = entity_mod.discover(store, scan_id, progress=progress,
                                   limits=getattr(opt, "rel_limits", None),
-                                  policy_hash=stage_policy_hash(
-                                      "entities", opt))
+                                  policy_hash=_ph("entities"))
         out.update(contents)
         return out
     stage("entities", _entities, self_managed=True)

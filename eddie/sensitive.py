@@ -42,7 +42,7 @@ from .db import DataStore
 from .identity import get_provider, normalize as _normalize
 from .safefile import SafeAccessError, SafeRoot
 
-PROTECTION_VERSION = "0.1.2-p2"
+PROTECTION_VERSION = "0.1.3-p3"
 
 # --------------------------------------------------------------- detection
 PATTERNS: dict[str, re.Pattern] = {
