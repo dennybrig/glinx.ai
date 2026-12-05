@@ -508,13 +508,32 @@ def build_report(store: DataStore, scan_id: int) -> dict:
             # every number below.
             "provenance": {
                 "inventory_scan_id": scan_id,
+                "inventory_revision": store.get_invrev(scan_id),
                 "analytical_generations": gens,
+                "inspection": {
+                    "generation": store.current_gen(scan_id, "inspect"),
+                    "semantics": (
+                        "inspection keeps ONE current row per file; its "
+                        "generation counts completed inspection "
+                        "executions (provenance), while row-level "
+                        "freshness follows inventory_revision"),
+                },
+                "unresolved_errors":
+                    store.unresolved_inspection_errors(scan_id),
                 "stale_stages": stale_stages,
                 "definitions": {
                     "analytical_generations": (
                         "monotonically increasing generation committed "
                         "atomically per stage; null = never committed "
                         "(NOT_EXECUTED)"),
+                    "inventory_revision": (
+                        "increments whenever files are added, changed, "
+                        "removed, restored or re-canonicalised; drives "
+                        "analytical and report freshness"),
+                    "unresolved_errors": (
+                        "files whose CURRENT inspection ended in an "
+                        "adapter/safety error (cumulative, not per-run); "
+                        "non-zero keeps overall outcome 'partial'"),
                     "stale_stages": (
                         "source changes invalidated these stages' results; "
                         "they are historical until re-run")},
@@ -692,7 +711,25 @@ def write_report(store: DataStore, scan_id: int, fmt: str,
     out_dir = pathlib.Path(out_path) if out_path else reports_dir()
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    base = out_dir / f"eddie_report_scan{scan_id}_{stamp}"
+
+    def _base():
+        b = out_dir / f"eddie_report_scan{scan_id}_{stamp}"
+        # EDD-027: two report generations in the same second must not
+        # silently overwrite - historical artifacts stay preserved and
+        # distinguishable.
+        n = 1
+        while _exists_any(b, fmt):
+            n += 1
+            b = out_dir / f"eddie_report_scan{scan_id}_{stamp}-{n}"
+        return b
+
+    def _exists_any(b, f):
+        if f == "csv":
+            return (b.parent / (b.name + "_csv")).exists()
+        return b.with_suffix(EXT.get(f, "")).exists()
+
+    EXT = {"json": ".json", "markdown": ".md", "html": ".html"}
+    base = _base()
     if fmt == "json":
         from .json_report import render
         p = base.with_suffix(".json")

@@ -104,6 +104,8 @@ class ScanOptions:
         return cls(**known)
 
 
+REPORT_SCHEMA_VERSION = 1  # EDD-027: report freshness dependency
+
 def stage_policy_hash(stage: str, opt: ScanOptions | None = None,
                       extra: dict | None = None) -> str:
     """Fingerprint of the ANALYSIS POLICY that produced a stage's current

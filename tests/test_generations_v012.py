@@ -272,8 +272,13 @@ class TestPipelineResume(_Base):
                            report_formats=("json",),
                            out=Path(self.tmp.name) / "rep",
                            skip_completed=True)
-        self.assertEqual(res["stages"]["classify"]["status"],
-                         "skipped_already_completed")
+        # v0.1.3 (EDD-029): skip disposition renamed from
+        # 'skipped_already_completed' to 'skipped'; execution disposition
+        # and analytical outcome are now separate fields, so the carry
+        # assertion is STRENGTHENED, not weakened.
+        self.assertEqual(res["stages"]["classify"]["status"], "skipped")
+        self.assertEqual(res["stages"]["classify"]["analytical_outcome"],
+                         "completed")
         # invalidate -> resume must NOT skip
         fid = self.db.conn.execute(
             "SELECT id FROM files WHERE scan_id=? LIMIT 1",

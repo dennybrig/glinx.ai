@@ -15,6 +15,19 @@ from .config import (SCAN_OPTIONS_HELP, ScanOptions, default_db_path,
                      project_root)
 
 EXIT_OK, EXIT_ERROR, EXIT_AUTH, EXIT_USAGE = 0, 1, 2, 3
+# EDD-024 distinct machine-readable outcomes (exit code == JSON "status"
+# == pipeline status; documented in README and the tool spec):
+#   0 completed            success, no open analytical limitations
+#   1 failed               execution error (see JSON message, scrubbed)
+#   2 authorization_error  source path invalid/unreadable/refuses-root
+#   3 usage                invalid CLI arguments
+#   4 partial              ran, but analysis incomplete (stage failed,
+#                          completed_partial, or unresolved errors)
+#   5 security_refusal     explicit security policy refused execution
+#   6 interrupted          KeyboardInterrupt; progress saved, resumable
+EXIT_PARTIAL = 4
+EXIT_SECURITY_REFUSAL = 5
+EXIT_INTERRUPTED = 6
 
 
 def _out(data, as_json: bool, text_fn=None) -> None:
@@ -69,35 +82,64 @@ def _expand_formats(fmts):
 
 def cmd_discover(args) -> int:
     from .db import DataStore
-    from .scanner import AuthorizationError, Scanner
+    from .scanner import (AuthorizationError, Scanner,
+                          SecurityRefusalError)
     store = DataStore(args.db)
     opts = _opts(args)
     prog = (lambda m: None) if args.quiet else (lambda m: print(m, file=sys.stderr))
     try:
-        scanner = Scanner(store, opts, progress=prog, dry_run=args.dry_run)
-        scan_id, stats = scanner.scan(
-            args.source, resume=not args.fresh, new_scan=args.fresh)
-    except AuthorizationError as e:
-        _out({"ok": False, "error": "authorization_error", "message": str(e)},
-             args.json)
-        return EXIT_AUTH
-    result = {"ok": True, "command": "discover", "scan_id": scan_id,
-              "source": str(Path(args.source).resolve()),
-              "dry_run": args.dry_run, "stats": stats.as_dict()}
-    if getattr(args, "full", False) and not args.dry_run:
-        from .pipeline import run_pipeline
-        pipe = run_pipeline(
-            store, scan_id, opts, progress=prog,
-            report_formats=_expand_formats(getattr(args, "report_format", None)
-                                 or ("markdown", "html", "json")),
-            out=getattr(args, "out", None),
-            skip_completed=getattr(args, "resume", False))
-        result["pipeline"] = pipe
-        result["ok"] = pipe["overall"] in ("completed",)
-    _out(result, args.json,
-         lambda d: print(f"Scan {d['scan_id']} done: {d['stats']['files']} files, "
-                         f"{d['stats']['errors']} errors"))
-    return EXIT_OK
+        try:
+            scanner = Scanner(store, opts, progress=prog,
+                              dry_run=args.dry_run)
+            scan_id, stats = scanner.scan(
+                args.source, resume=not args.fresh, new_scan=args.fresh)
+        except SecurityRefusalError as e:
+            _out({"ok": False, "status": "security_refusal",
+                  "exit_code": EXIT_SECURITY_REFUSAL,
+                  "error": "security_refusal", "message": str(e)},
+                 args.json)
+            return EXIT_SECURITY_REFUSAL
+        except AuthorizationError as e:
+            _out({"ok": False, "status": "authorization_error",
+                  "exit_code": EXIT_AUTH,
+                  "error": "authorization_error", "message": str(e)},
+                 args.json)
+            return EXIT_AUTH
+        except KeyboardInterrupt:
+            _out({"ok": False, "status": "interrupted",
+                  "exit_code": EXIT_INTERRUPTED, "error": "interrupted",
+                  "message": ("inventory progress saved; re-run discover "
+                              "to resume")}, args.json)
+            return EXIT_INTERRUPTED
+        result = {"command": "discover", "scan_id": scan_id,
+                  "source": str(Path(args.source).resolve()),
+                  "dry_run": args.dry_run, "stats": stats.as_dict()}
+        if getattr(args, "full", False) and not args.dry_run:
+            from .pipeline import run_pipeline
+            pipe = run_pipeline(
+                store, scan_id, opts, progress=prog,
+                report_formats=_expand_formats(
+                    getattr(args, "report_format", None)
+                    or ("markdown", "html", "json")),
+                out=getattr(args, "out", None),
+                skip_completed=getattr(args, "resume", False))
+            result["pipeline"] = pipe
+            status = pipe["overall"]          # completed | partial
+        else:
+            status = "completed"
+        # EDD-024: exit code, JSON status and pipeline status agree.
+        code = EXIT_OK if status == "completed" else EXIT_PARTIAL
+        result["ok"] = code == EXIT_OK
+        result["status"] = status
+        result["exit_code"] = code
+        _out(result, args.json,
+             lambda d: print(
+                 f"Scan {d['scan_id']} {d['status']}: "
+                 f"{d['stats']['files']} files, "
+                 f"{d['stats']['errors']} errors"))
+        return code
+    finally:
+        store.close()
 
 
 def cmd_inventory(args) -> int:
@@ -553,6 +595,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="with --full: report format(s); repeatable; "
                          "'all' = json,csv,markdown,html "
                          "(default markdown, html, json)")
+    sp.add_argument("--out",
+                    help="with --full: destination directory for every "
+                         "requested report format (default: reports/). "
+                         "Standalone 'report --out' behaviour unchanged")
     add_scan_opts(sp)
     sp.set_defaults(fn=cmd_discover)
 
@@ -636,11 +682,12 @@ def main(argv=None) -> int:
     except KeyboardInterrupt:
         print("\neddie: interrupted; progress is saved, re-run discover to "
               "resume", file=sys.stderr)
-        return 130
+        return EXIT_INTERRUPTED
     except Exception as e:  # noqa: BLE001
         from .sensitive import scrub_text
         msg_text = scrub_text(f"{type(e).__name__}: {e}")[:400]
-        msg = {"ok": False, "error": type(e).__name__, "message": msg_text}
+        msg = {"ok": False, "status": "failed", "error": type(e).__name__,
+               "exit_code": EXIT_ERROR, "message": msg_text}
         if getattr(args, "json", False):
             print(json.dumps(msg))
         else:

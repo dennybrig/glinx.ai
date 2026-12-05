@@ -544,6 +544,44 @@ class DataStore:
     def get_visit(self, scan_id: int) -> int:
         return int(self.get_meta(f"visit_seq:{scan_id}") or "0")
 
+    # --------------------------- inventory revision / generation pointers
+    def bump_invrev(self, scan_id: int) -> int:
+        """Increment the inventory revision (EDD-026). A revision change
+        means derived analysis can no longer be assumed current: files
+        were added, changed, removed, restored or re-canonicalised."""
+        rev = int(self.get_meta(f"invrev:{scan_id}") or "0") + 1
+        self.set_meta(f"invrev:{scan_id}", str(rev))
+        return rev
+
+    def get_invrev(self, scan_id: int) -> int:
+        return int(self.get_meta(f"invrev:{scan_id}") or "0")
+
+    def bump_current_gen(self, scan_id: int, stage: str) -> int:
+        """Advance a stage's current-generation pointer (EDD-031).
+
+        Generation semantics differ per stage kind, and that is by
+        design: classify/quality/sensitive/entities store generations of
+        rows and flip the pointer only inside commit_generation (atomic
+        publication). 'inspect' maintains ONE current row per file
+        (INSERT OR REPLACE), so its generation counts completed
+        inspection executions for provenance - the row-level freshness
+        of an inspection is tracked by invrev + the inspected flag."""
+        gen = self.gen_begin(scan_id, stage)
+        self.set_meta(f"cgen:{scan_id}:{stage}", str(gen))
+        return gen
+
+    def unresolved_inspection_errors(self, scan_id: int) -> int:
+        """Files whose CURRENT inspection ended in an adapter/safety error
+        (cumulative coverage view, EDD-030). Distinct from any single
+        run's error count: a successful incremental run must not hide
+        unresolved analytical limitations from earlier runs."""
+        row = self.conn.execute(
+            "SELECT COUNT(*) AS c FROM inspections i "
+            "JOIN files f ON f.id = i.file_id "
+            "WHERE f.scan_id=? AND i.capability='error' "
+            "AND f.status <> 'gone'", (scan_id,)).fetchone()
+        return int(row["c"]) if row else 0
+
     # ----------------------------------------------------------- inspections
     def set_inspection(self, file_id: int, adapter: str, capability: str,
                        payload: dict) -> None:
@@ -691,41 +729,60 @@ class DataStore:
     # ----------------------------------- invalidation / staleness (EDD-020)
     def invalidate_files(self, scan_id: int, file_ids: Iterable[int],
                          reason: str = "") -> int:
-        """Delete current derived rows for changed/removed files and mark
-        analytical stages stale. Relationship/entity rows referencing the
-        file must never survive a source change as 'current'. Canonical
-        twins (identical content) are expanded in: relationships are
-        computed on canonical identities, so a changed duplicate also
-        invalidates rows attached to its representative."""
+        """Delete current derived rows for NEW/CHANGED/REMOVED files, bump
+        the inventory revision and mark analytical stages stale (EDD-026).
+
+        Every inventory event that can alter derived analysis flows
+        through here - new files included: analytical freshness is driven
+        by the inventory revision, so a new file must not leave previous
+        stage results looking current. Relationship/entity rows
+        referencing the file must never survive a source change as
+        'current'. Canonical twins (identical content) are expanded in:
+        relationships are computed on canonical identities, so a changed
+        duplicate also invalidates rows attached to its representative.
+
+        EDD-017: unassessed != clean; the stage is completed_partial.
+        ID lists are processed in chunks: SQLite binds <999 params per
+        statement and a full first scan passes every discovered file."""
         ids = sorted({int(i) for i in file_ids})
         if not ids:
             return 0
-        qs = ",".join("?" * len(ids))
-        twins = self.conn.execute(
-            "SELECT id FROM files WHERE content_id IS NOT NULL AND "
-            f"content_id IN (SELECT content_id FROM files WHERE id IN "
-            f"({qs}))", ids).fetchall()
-        ids = sorted(set(ids) | {int(t["id"]) for t in twins})
-        qs = ",".join("?" * len(ids))
+
+        def _chunks(seq, n=400):
+            for i in range(0, len(seq), n):
+                yield seq[i:i + n]
+
+        full: set[int] = set()
+        for chunk in _chunks(ids):
+            qs = ",".join("?" * len(chunk))
+            twins = self.conn.execute(
+                "SELECT id FROM files WHERE content_id IS NOT NULL AND "
+                f"content_id IN (SELECT content_id FROM files WHERE id IN "
+                f"({qs}))", chunk).fetchall()
+            full.update(chunk)
+            full.update(int(t["id"]) for t in twins)
         n = 0
         with self._lock:
-            n += self.conn.execute(
-                f"DELETE FROM sensitive WHERE file_id IN ({qs})",
-                ids).rowcount
-            n += self.conn.execute(
-                f"DELETE FROM quality WHERE file_id IN ({qs})",
-                ids).rowcount
-            n += self.conn.execute(
-                f"DELETE FROM classifications WHERE file_id IN ({qs})",
-                ids).rowcount
-            n += self.conn.execute(
-                f"DELETE FROM entities WHERE file_id IN ({qs})",
-                ids).rowcount
-            n += self.conn.execute(
-                "DELETE FROM relationships WHERE scan_id=? AND "
-                f"(file_a IN ({qs}) OR file_b IN ({qs}))",
-                [scan_id] + ids + ids).rowcount
+            for chunk in _chunks(sorted(full)):
+                qs = ",".join("?" * len(chunk))
+                n += self.conn.execute(
+                    f"DELETE FROM sensitive WHERE file_id IN ({qs})",
+                    chunk).rowcount
+                n += self.conn.execute(
+                    f"DELETE FROM quality WHERE file_id IN ({qs})",
+                    chunk).rowcount
+                n += self.conn.execute(
+                    f"DELETE FROM classifications WHERE file_id IN ({qs})",
+                    chunk).rowcount
+                n += self.conn.execute(
+                    f"DELETE FROM entities WHERE file_id IN ({qs})",
+                    chunk).rowcount
+                n += self.conn.execute(
+                    "DELETE FROM relationships WHERE scan_id=? AND "
+                    f"(file_a IN ({qs}) OR file_b IN ({qs}))",
+                    [scan_id] + list(chunk) + list(chunk)).rowcount
             self.conn.commit()
+        self.bump_invrev(scan_id)  # EDD-026: inventory revision drives freshness
         self.mark_stale(scan_id, reason=reason)
         return n
 
@@ -751,14 +808,20 @@ class DataStore:
     def stage_is_fresh(self, scan_id: int, stage: str,
                        policy_hash: str | None) -> bool:
         """--resume skip rule: completed AND not stale AND the stage was
-        produced under the identical analysis policy."""
+        produced under the identical analysis policy.
+
+        EDD-029: 'completed_partial' is NOT fresh. A partial result must
+        be re-attempted on resume; skipping it and later declaring the
+        pipeline 'completed' would transform incomplete analysis into
+        complete analysis. Execution disposition (ran vs skipped) is
+        kept separate from analytical outcome throughout the pipeline."""
         rows = self.query(
             "SELECT status, stale, policy_hash FROM scan_stages "
             "WHERE scan_id=? AND stage=?", (scan_id, stage))
         if not rows:
             return False
         r = rows[0]
-        return (r["status"] in ("completed", "completed_partial")
+        return (r["status"] == "completed"
                 and int(r["stale"] or 0) == 0
                 and r["policy_hash"] is not None
                 and r["policy_hash"] == policy_hash)

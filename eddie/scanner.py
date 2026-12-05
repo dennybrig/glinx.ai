@@ -31,6 +31,13 @@ class AuthorizationError(Exception):
     """Raised when a source path is not an authorized, usable directory."""
 
 
+class SecurityRefusalError(AuthorizationError):
+    """Raised when a scan is refused by an explicit security policy (not
+    by an unusable path). Distinct exit outcome for EDD-024: security
+    refusal (5) vs authorization failure (2)."""
+
+
+
 @dataclass
 class ScanStats:
     files: int = 0
@@ -84,7 +91,7 @@ class Scanner:
         if not root.is_dir():
             raise AuthorizationError(f"source is not a directory: {root}")
         if root == Path("/") and os.environ.get("EDDIE_ALLOW_ROOT") != "1":
-            raise AuthorizationError(
+            raise SecurityRefusalError(
                 "refusing to scan the filesystem root; point --source at the "
                 "specific authorized directory (set EDDIE_ALLOW_ROOT=1 to "
                 "override)")
@@ -116,7 +123,7 @@ class Scanner:
         self.visit = self.store.bump_visit(scan_id)
         stats = ScanStats()
         batch: list[dict] = []
-        self._changed_rels = []   # EDD-020: invalidate derived analysis
+        self._invalidated_rels = []  # EDD-026: new/changed -> invalidate derived
         last_progress = time.monotonic()
 
         def flush() -> None:
@@ -202,13 +209,17 @@ class Scanner:
 
         if not self.dry_run and not limit_hit:
             stats.gone_marked = self.store.mark_gone(scan_id, self.visit)
-        if not self.dry_run and not limit_hit and (stats.changed
+        if not self.dry_run and not limit_hit and (stats.new
+                                                   or stats.changed
                                                    or stats.gone_marked):
-            # EDD-020: derived analysis of changed/removed files must not
-            # remain 'current'; all analytical stages become stale and
-            # must be re-run (freshness != idempotency).
+            # EDD-026: every inventory event that can alter derived
+            # analysis - NEW, changed, gone, restored (returns as new),
+            # re-canonicalised duplicates, or eligibility changes -
+            # invalidates the analytical stages. Freshness is driven by
+            # the inventory revision; unchanged datasets stay fresh
+            # because none of their events reach this path.
             inv: list[int] = []
-            for rel in self._changed_rels:
+            for rel in self._invalidated_rels:
                 fid = self.store.file_id(scan_id, rel)
                 if fid:
                     inv.append(fid)
@@ -218,7 +229,8 @@ class Scanner:
             if inv:
                 self.store.invalidate_files(
                     scan_id, inv,
-                    reason=f"discover: {stats.changed} changed, "
+                    reason=f"discover: {stats.new} new, "
+                           f"{stats.changed} changed, "
                            f"{stats.gone_marked} gone")
         if not limit_hit:
             # EDD-001: per-run deltas stored separately from cumulative totals
@@ -305,9 +317,10 @@ class Scanner:
                 stats.errors += 1
             if tag == "new":
                 stats.new += 1
+                self._invalidated_rels.append(row["rel_path"])
             elif tag == "changed":
                 stats.changed += 1
-                self._changed_rels.append(row["rel_path"])
+                self._invalidated_rels.append(row["rel_path"])
 
     def _record_dir_error(self, root, d, etype, msg, batch) -> None:
         try:
