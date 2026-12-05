@@ -113,7 +113,12 @@ class TestQualityEntities(PipelineTestCase):
         kinds = {r[0] for r in self.db.conn.execute(
             "SELECT DISTINCT basis FROM relationships WHERE scan_id=?",
             (self.sid,))}
-        self.assertIn("shared_ids", kinds)
+        # EDD-021: basis carries the explicit relationship kind
+        self.assertTrue(kinds <= {"structural_similarity",
+                                  "shared_entity_reference",
+                                  "candidate_join"}, kinds)
+        self.assertTrue(kinds & {"shared_entity_reference",
+                                 "candidate_join"}, kinds)
 
     def test_orders_link_to_invoices(self):
         rows = self.db.conn.execute(

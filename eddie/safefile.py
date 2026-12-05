@@ -102,14 +102,34 @@ class SafeRoot:
                      os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC)
         try:
             for part in parts[:-1]:
-                nfd = os.open(part,
-                              os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW |
-                              _O_CLOEXEC, dir_fd=fd)
+                try:
+                    nfd = os.open(part,
+                                  os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW |
+                                  _O_CLOEXEC, dir_fd=fd)
+                except OSError as e:
+                    if e.errno == getattr(os, "ELOOP", 40):
+                        raise SymlinkError(
+                            f"refused symlinked directory in path: "
+                            f"{rel}") from None
+                    if e.errno == getattr(os, "ENOTDIR", 20):
+                        # kernel reports ENOTDIR (not ELOOP) for a
+                        # symlink component when O_DIRECTORY is set; a
+                        # regular file in the middle also means escape
+                        # is not allowed
+                        raise PathEscapeError(
+                            f"non-directory component in path: {rel}"
+                        ) from None
+                    raise
                 os.close(fd)
                 fd = nfd
             try:
+                # O_NONBLOCK: opening a FIFO O_RDONLY would otherwise
+                # BLOCK until a writer appears (denial of service). For
+                # regular files the flag is ignored; FIFOs/FDOs are
+                # rejected below via the S_ISREG check.
                 ffd = os.open(parts[-1],
-                              os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC,
+                              os.O_RDONLY | _O_NOFOLLOW | _O_CLOEXEC |
+                              getattr(os, "O_NONBLOCK", 0),
                               dir_fd=fd)
             except OSError as e:
                 # ELOOP: final component is a symlink -> refuse (never

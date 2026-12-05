@@ -119,7 +119,10 @@ def discover(store: DataStore, scan_id: int, progress=None,
         "WHERE scan_id=? GROUP BY etype", (scan_id,))}
 
     # ---- identifier inverted index with generic suppression
-    value_generic_floor = max(1, int(lim["generic_value_frac"] * eligible))
+    # a value/column shared by exactly 2 canonical files is the
+    # strongest possible pairwise evidence; "generic" must never mean
+    # more than 2 (otherwise 2-file corpora can never relate at all)
+    value_generic_floor = max(2, int(lim["generic_value_frac"] * eligible))
     generic_values = 0
     pair_shared: dict[tuple[int, int], dict] = {}
     pairs_expanded = 0
@@ -171,7 +174,7 @@ def discover(store: DataStore, scan_id: int, progress=None,
     for c, names in schemas.items():
         for col in names:
             col_files[col].add(c)
-    col_generic_floor = max(1, int(lim["generic_column_frac"] * eligible))
+    col_generic_floor = max(2, int(lim["generic_column_frac"] * eligible))
     generic_columns = sum(
         1 for files in col_files.values()
         if len(files) > col_generic_floor)
@@ -289,10 +292,7 @@ def discover(store: DataStore, scan_id: int, progress=None,
             lim["max_relationships"],
             stats_pairs,
             key=lambda t: (t[0], t[1], t[2])):
-        basis = ("shared_ids"
-                 if detail["kind"] in ("shared_entity_reference",
-                                       "candidate_join")
-                 else "shared_schema")
+        basis = detail["kind"]  # EDD-021: basis is the explicit kind
         rel_rows.append((scan_id, fa, fb, basis, score,
                          json.dumps(detail)))
 
@@ -335,6 +335,7 @@ def discover(store: DataStore, scan_id: int, progress=None,
         "seconds": round(time.monotonic() - t0, 2),
     }
     stats["candidate_joins"] = stats["kinds"]["candidate_join"]
+    stats["status"] = status
     store.commit_generation(
         scan_id, "entities", gen,
         replace=[("DELETE FROM relationships WHERE scan_id=?",
