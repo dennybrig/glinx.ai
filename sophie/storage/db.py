@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS coverage (
   status TEXT,                             -- complete | partial | failed | unsupported
   observed INTEGER DEFAULT 0, extracted INTEGER DEFAULT 0,
   rejected INTEGER DEFAULT 0, skipped INTEGER DEFAULT 0,
+  structural INTEGER DEFAULT 0,            -- header rows: read, not records
   reasons_json TEXT, duration_seconds REAL, method TEXT, method_version TEXT);
 
 CREATE TABLE IF NOT EXISTS error_log (

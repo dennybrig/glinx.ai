@@ -42,6 +42,7 @@ class ExtractResult:
     extracted: int = 0
     rejected: int = 0
     skipped: int = 0
+    structural: int = 0                 # header rows: read, but not records
     reasons: dict = field(default_factory=dict)
     status: str = "complete"          # complete | partial | failed | unsupported
     error_type: str | None = None
@@ -87,6 +88,8 @@ def extract_delimited(path: Path, delimiter: str, *, max_records: int = 2_000_00
             res.observed = n
             if header is None:
                 header = [h.strip() or f"col{i}" for i, h in enumerate(row)]
+                res.structural += 1
+                res.reason("structural_header_row")
                 continue
             if res.extracted >= max_records:
                 res.reason("budget:max_records")
@@ -284,6 +287,8 @@ def extract_xlsx(path: Path, *, max_records: int = 2_000_000,
                 if header is None:
                     header = [str(v).strip() or f"col{i}" if v not in (None, "")
                               else f"col{i}" for i, v in enumerate(rowvals)]
+                    res.structural += 1
+                    res.reason("structural_header_row")
                     continue
                 if res.extracted >= max_records:
                     res.reason("budget:max_records")

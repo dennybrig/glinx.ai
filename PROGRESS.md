@@ -40,9 +40,9 @@ verified knowledge without record-level validation.
 - [x] SOP-007 persistent knowledge model (SQLite; enterprises/sources/snapshots/datasets/records/entities/attributes/aliases/facts/relationships/evidence/ontology versions/ingestion runs/generations/errors/coverage/ACL; logical-vs-physical interface; transactional; indexed; versioned; no embedding-only storage)
 - [x] SOP-008 provenance + temporal (source, snapshot, dataset, record locator, content hash, extraction version, normalization rule (fact.transform), observed_at, business effective time preserved as UNKNOWN where absent, generation, evidence quality, authorization; bitemporal-ready; current vs superseded vs retracted; static export never presented as live)
 - [x] SOP-009 incremental consistency (unchanged → no duplicates (verified zero-delta rebuild); changed → supersede; added → eligible; removed in FULL snapshot → retracted, nothing falsely current; partial export absence ≠ deletion (counted, not retracted); atomic generation publication; injected failure → complete rollback, generation abandoned, pointer unmoved; skipped/partial never success). CLI exposure tracked under SOP-012.
-- [ ] SOP-010 query interface (`schema/sophie_tool_spec_v1.json`; entity list/get/resolve, attributes+facts, bounded traversal, evidence, freshness/coverage, predefined views; JSON; allowlisted parameterized, NO arbitrary SQL; verified/candidate/missing/conflicting/stale/unauthorized distinctions)
+- [x] SOP-010 query interface (`schema/sophie_tool_spec_v1.json`; entity list/get/resolve, attributes+facts, bounded traversal, evidence, freshness/coverage, predefined views; JSON; allowlisted parameterized, NO arbitrary SQL; verified/candidate/missing/conflicting/stale/unauthorized distinctions)
 - [ ] SOP-011 information protection (authorized sources, read-only, secure path resolution, bounded resources, input validation, sensitive policy, protected identity reps, sanitized errors, ACL propagation, enterprise isolation, disclosure policy on queries; no credentials/PAN/secrets persisted; no fake DLP claims; corporate mode fails closed; gateway integration docs, no privileged deployment)
-- [ ] SOP-012 CLI `sophie` (validate, capabilities, import-discovery, ingest, normalize, resolve, connect, build, status, entities, query, evidence, report; comprehensive build command; explicit input/output; human+JSON; exit codes; progress; safe interruption; limits; subprocess-tested)
+- [x] SOP-012 CLI `sophie` (validate, capabilities, import-discovery, ingest, normalize→refuses+explains, resolve, connect→refuses+explains, build, status, entities, query, evidence, report; comprehensive build command; explicit input/output; human+JSON; exit codes 0/1/3/4/5/6 live-verified; progress; safe interruption; limits; subprocess-tested)
 - [ ] SOP-013 first knowledge fabric from fresh copy of EDDiE MR corpus (never modify original) + reports + self-contained bounded HTML graph (candidates visually distinct from verified)
 - [ ] SOP-014 ≥3 predefined business queries with independently established ground truth, evidence, method, snapshot, limitations
 - [ ] SOP-015 regression suite (contract, extraction coverage, normalization/decimal, identity stability, cross-enterprise isolation, ER positive+negative fixtures, relationships, orphans/conflicts, ontology validation, provenance completeness, idempotency, incremental, snapshot semantics, rollback, security refusal, path traversal/symlink, leakage audits, CLI exit semantics, query authorization, business-query accuracy; P/R/F1 where applicable; no self-validating-only tests)
@@ -92,12 +92,22 @@ S0-scaffold, SOP-001→s1, storage→s2, SOP-002→s3, 003→s4, 004→s5,
 016→s13, docs/acceptance/capability→s14).
 
 ### Current status
-- s0–s8 DONE (scaffold, SOP-001 contract+fixture, storage v1, SOP-002
+- s0–s10 DONE (scaffold, SOP-001 contract+fixture, storage v1, SOP-002
   extractors, SOP-003 normalization, SOP-004 ontology+validator, SOP-005
-  identity, SOP-006 relationship rules, SOP-009 incremental semantics —
-  all with tests). Suite: **60 tests OK** (31 foundation/contract/extract/
-  security + 13 normalization + 16 ontology/identity/builder).
-  HEAD: previous commit. Mapping profile: synthetic/mappings/mr_mappings.json.
+  identity, SOP-006 relationship rules, SOP-009 incremental semantics,
+  SOP-010 query API + tool spec, SOP-012 CLI — all with tests).
+  Suite: **87 tests OK** (29 foundations + 13 normalization + 18 knowledge
+  + 17 query + 10 CLI subprocess).
+- CLI (bin/sophie): commands validate/capabilities/import-discovery/ingest/
+  build/status/entities/entity/resolve/query/evidence/report + folded
+  normalize/connect stubs; exit codes 0 completed, 1 error, 3 usage
+  (incl. argparse), 4 partial (build on partial discovery returns 4 —
+  honest), 5 security refusal (corporate mode), 6 interrupted
+  (SOPHIE_FAULT_AT=interrupt → rollback + 6). --json/--quiet accepted
+  anywhere; envelope status never diverges from exit code (tested).
+- Extraction accounting closes exactly: observed == extracted + rejected
+  + skipped + structural (header rows; coverage.structural column; two-
+  sheet XLSX has two headers). No silent row loss (verified per-dataset).
 - Corpus ground truth (independently computed, encoded in tests): 10
   customers, 8 suppliers, 12 products, 130 invoices, 260 SOs, 180 POs,
   invoice→SO 130/130 match, erp PO→supplier 20/20, CSV PO→supplier 0/180
@@ -105,9 +115,10 @@ S0-scaffold, SOP-001→s1, storage→s2, SOP-002→s3, 003→s4, 004→s5,
   MO→inspections 120/120. Build v1: 1804 entities, ~5925 facts, 2202
   verified relationships, 680 reference gaps, 40 conflicts (deterministic
   winner), 0-delta idempotent rebuild, atomic rollback verified.
-- NEXT: s9 SOP-010 query interface + sophie_tool_spec_v1.json; then CLI
-  (s10), security audit (s11), fabric demo + business queries (s12),
-  benchmarks (s13), docs + acceptance + capability acquisition (s14).
+- NEXT: s11 SOP-011 security acceptance (raw-value leakage audit over DB +
+  reports with positive controls, sanitized errors, enterprise isolation,
+  gateway integration doc); then s12 fabric demo + HTML graph + business
+  queries, s13 benchmarks, s14 docs + acceptance + capability acquisition.
 
 ### Known deviations / notes
 - erp_core mapping uses flat table_entities; builder normalizes spec shape
@@ -119,6 +130,10 @@ S0-scaffold, SOP-001→s1, storage→s2, SOP-002→s3, 003→s4, 004→s5,
   or conflicts with a value; deterministic across rebuilds (no churn).
 - SUPPLIER_PROVIDES src-unresolved 180 = same corrupt supplier ids
   (diagnostic stat, not double-counted as dst gaps).
+- SOP-012 deviation: `normalize`/`connect` are not separate stage commands
+  (atomic build invariant); they resolve on the surface, refuse with exit 3
+  and explain why. Query `no_data` exits 0 (absence is a complete answer);
+  partial truth (partial discovery, budgeted ingest) exits 4.
 
 ### Resume notes
 - Repo `/home/glinx-admin/Desktop/SOPHiE`; run tests:

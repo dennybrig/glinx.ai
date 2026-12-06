@@ -31,7 +31,8 @@ def extract_dataset(store, run_id: int, corpus_root: Path, dataset_id: int,
             " VALUES(?,?,?,?,?,datetime('now'))",
             (run_id, "extract", rel_path, "security_refused", str(e)))
         return {"status": "failed", "error_type": "security_refused",
-                "observed": 0, "extracted": 0, "rejected": 0, "skipped": 0}
+                "observed": 0, "extracted": 0, "rejected": 0, "skipped": 0,
+                "structural": 0}
     if dtype not in SUPPORTED:
         res = ExtractResult(status="unsupported")
         res.reason("unsupported_format")
@@ -48,18 +49,20 @@ def extract_dataset(store, run_id: int, corpus_root: Path, dataset_id: int,
                  json.dumps(rec, ensure_ascii=False, default=str)))
         store.con.execute(
             "INSERT INTO coverage(run_id,stage,dataset_id,status,observed,extracted,"
-            " rejected,skipped,reasons_json,duration_seconds,method,method_version)"
-            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            " rejected,skipped,structural,reasons_json,duration_seconds,method,"
+            "method_version)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (run_id, "extract", dataset_id, res.status, res.observed, res.extracted,
-             res.rejected, res.skipped, json.dumps(res.reasons), res.duration_seconds,
-             "extractor", EXTRACTION_VERSION))
+             res.rejected, res.skipped, res.structural, json.dumps(res.reasons),
+             res.duration_seconds, "extractor", EXTRACTION_VERSION))
         if res.error_type:
             store.con.execute(
                 "INSERT INTO error_log(run_id,stage,rel_path,error_type,message,created_at)"
                 " VALUES(?,?,?,?,?,datetime('now'))",
                 (run_id, "extract", rel_path, res.error_type, res.error_type))
     return {"status": res.status, "observed": res.observed, "extracted": res.extracted,
-            "rejected": res.rejected, "skipped": res.skipped, "reasons": res.reasons}
+            "rejected": res.rejected, "skipped": res.skipped,
+            "structural": res.structural, "reasons": res.reasons}
 
 
 def run_extraction(store, snapshot_id: int, run_id: int, corpus_root: Path, *,
@@ -70,6 +73,7 @@ def run_extraction(store, snapshot_id: int, run_id: int, corpus_root: Path, *,
     gen = store.begin_generation("extract")
     files = snapshot_files(store, snapshot_id)
     totals: dict = {"observed": 0, "extracted": 0, "rejected": 0, "skipped": 0,
+                    "structural": 0,
                     "datasets_ok": 0, "datasets_partial": 0, "datasets_failed": 0,
                     "datasets_unsupported": 0}
     overall = "completed"
@@ -81,7 +85,8 @@ def run_extraction(store, snapshot_id: int, run_id: int, corpus_root: Path, *,
             store.fault(f"extract:{rel}")
             stats = extract_dataset(store, run_id, corpus_root, ds_id, rel,
                                     _detect_type(store, ds_id), max_records=max_records)
-            for k in ("observed", "extracted", "rejected", "skipped"):
+            for k in ("observed", "extracted", "rejected", "skipped",
+                      "structural"):
                 totals[k] += stats[k]
             if stats["status"] in ("failed",):
                 totals["datasets_failed"] += 1
