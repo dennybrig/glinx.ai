@@ -39,3 +39,7 @@ reports/*
 !reports/EVA_EVALUATION_V010.json
 !reports/EVA_EVALUATION_V010.md
 data
+
+# always ignore caches (after un-ignores)
+__pycache__/
+*.pyc
