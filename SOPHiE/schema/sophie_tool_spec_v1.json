@@ -1,0 +1,64 @@
+{
+  "name": "sophie_tool_spec",
+  "version": "1.0.0",
+  "description": "SOPHiE deterministic query contract for future EvA integration (SOP-010). Every operation returns a JSON envelope {ok, operation, status, data, limitations, provenance}. NO arbitrary SQL is exposed; all queries are fixed and parameterized server-side. Provenance always names the knowledge generation and source snapshot; a static EDDiE export is never represented as live enterprise state.",
+  "transport": "python-api (sophie.query.api.QueryAPI) — CLI wrappers in sophie.cli; a future gateway adapter may expose the same operations read-only",
+  "envelope": {
+    "ok": "boolean — true unless a hard error",
+    "operation": "string",
+    "status": "ok | no_data | error (never silent)",
+    "data": "operation-specific; null with status=no_data means ABSENCE, never fabricated",
+    "limitations": "array of human-readable caveats (partial discovery, static export, traversal truncation, ...)",
+    "provenance": {"generation": "committed build generation or null",
+                   "snapshot": "source snapshot identity (kind, eddie_scan_id, inventory_revision, discovery_status, unresolved_errors, taken_at, corpus_digest) or null"}
+  },
+  "distinctions": {
+    "verified_fact": "fact rows with status=current backed by evidence",
+    "candidate_relationship": "relationship rows with status=candidate (never returned unless include_candidates=true)",
+    "missing_information": "status=no_data with explicit limitation; no invented entities",
+    "conflicting_information": "get_entity.conflicting_facts + view_unresolved_references.conflicted_attributes",
+    "stale_information": "superseded/retracted fact rows excluded from current reads; counted in get_entity.superseded_or_retracted_facts",
+    "unauthorized_information": "v0.1: all rows acl='internal'; enterprise isolation enforced by enterprise_id scoping. Multi-user authorization is ROADMAP (not implemented)"
+  },
+  "operations": [
+    {"name": "capabilities", "params": {}, "returns": "engine info, operation list, limits",
+     "notes": "arbitrary_sql is always false"},
+    {"name": "list_entities", "params": {"etype": "string|null", "limit": "int<=1000 (default 50)", "offset": "int>=0"},
+     "returns": "{total, entities[{id,etype,display_name,status}]}"},
+    {"name": "get_entity", "params": {"entity_id": "int"},
+     "returns": "entity + current facts (typed, with normalization transform and value_status incl. null/empty/zero preserved) + conflicting_facts + superseded history; merged entities resolve transparently (resolved_via_merge flag)"},
+    {"name": "resolve_source_identifier", "params": {"source_system": "string", "id_type": "string e.g. 'Customer:ERP'", "raw_value": "string"},
+     "returns": "canonical_entity_id or status=no_data (never invents)"}
+    ,
+    {"name": "traverse", "params": {"entity_id": "int", "direction": "in|out|both", "rel_types": "array|null", "depth": "int<=3", "limit": "int<=1000", "include_candidates": "bool (default false)"},
+     "returns": "{root, nodes, edges[{rel_type,src_entity,dst_entity,status,method,generation,evidence_id,dataset_ref,record_ref}], truncated}",
+     "notes": "edges carry their evidence and validation method; verified-only by default"},
+    {"name": "evidence", "params": {"evidence_id": "int"},
+     "returns": "evidence row: rel_path, record_no, locator, content_sha256, extraction_version, quality, snapshot linkage"},
+    {"name": "freshness", "params": {},
+     "returns": "provenance + limitations; ALWAYS states the data is a static export, never live state; discovery partial status propagated"},
+    {"name": "coverage", "params": {},
+     "returns": "per-stage/per-dataset coverage rows (complete|partial|failed|deferred|skipped + reasons)"},
+    {"name": "view_customer_orders", "params": {"customer_id": "string (source identifier, ERP namespace)"},
+     "returns": "orders with dates, totals, product lines, linked invoices"},
+    {"name": "view_product_inventory", "params": {"part_no": "string"},
+     "returns": "warehouse-level quantities + suppliers with record-level evidence"},
+    {"name": "view_supplier_orders", "params": {"supplier_id": "string"},
+     "returns": "purchase orders with totals"},
+    {"name": "view_order_invoice_trace", "params": {"sales_order_no": "string"},
+     "returns": "invoices linked by actual invoice→sales_order identifier evidence; no_data when no such evidence exists (absence reported, never inferred)"},
+    {"name": "view_order_total", "params": {"sales_order_no": "string"},
+     "returns": "Decimal recomputation from lines vs header total with calculation method string; matches_header true/false/null"},
+    {"name": "view_unresolved_references", "params": {"limit": "int<=1000"},
+     "returns": "reference gaps by target type + samples + conflicted attribute count"}
+  ],
+  "errors": "QueryError raised only for invalid parameters (bad direction, limit out of range, unknown entity id); everything else is an envelope with status",
+  "security": {
+    "arbitrary_sql": false,
+    "parameterization": "all values bound; identifiers never concatenated into SQL",
+    "sql_injection_probe": "operations accept hostile strings; they are treated as data",
+    "enterprise_isolation": "every query is scoped by enterprise_id; cross-enterprise rows unreachable",
+    "sensitive_data": "restricted attribute types (email/phone/rfc/curp) excluded from ingestion by mapping policy; see SECURITY.md"
+  },
+  "roadmap_not_implemented": ["multi-user authorization", "live connectors", "semantic/vector search", "temporal as-of queries"]
+}

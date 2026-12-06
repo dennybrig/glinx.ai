@@ -1,0 +1,8 @@
+ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION(('SYNTHETIC'),'2;1');
+ENDSEC;
+DATA;
+/* synthetic step geometry */
+ENDSEC;
+END-ISO-10303-21;

@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+.venv/
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+keys/
+*.key
+.env
+hermes_session_backup.json
+# reports: keep the ones under version control, ignore run output
+reports/*
+!reports/SOPHiE_v0.1.0_ACCEPTANCE.md
+!reports/bench_sophie_v010.json
+!reports/SOPHIE_BUSINESS_QUERIES.json
+!reports/SOPHIE_BUSINESS_QUERIES.md
+!reports/SOPHIE_FABRIC_REPORT.json
+!reports/fabric/
+!reports/fabric/*
+!reports/graph.html
+!reports/GLINX_CAPABILITY_ACQUISITION.md
+scratch/

@@ -1,0 +1,2806 @@
+{
+  "report": {
+    "product": "EDDiE",
+    "product_version": "0.1.3",
+    "platform": "GLINX",
+    "tagline": "Discover what your enterprise knows.",
+    "generated_at": "2026-12-05T23:35:29+00:00",
+    "scan": {
+      "scan_id": 1,
+      "source_root": "/home/glinx-admin/Desktop/SOPHiE/synthetic/corpus",
+      "status": "completed",
+      "started_at": "2026-12-05T23:35:29+00:00",
+      "finished_at": "2026-12-05T23:35:29+00:00",
+      "duration_seconds": 0.0,
+      "latest_run_deltas": {
+        "new": 59,
+        "changed": 0,
+        "unchanged": 0,
+        "errors": 0,
+        "gone": 0,
+        "definitions": "cumulative inventory = all current records; deltas = what the latest discover execution changed"
+      },
+      "evidence_level": "VERIFIED"
+    },
+    "provenance": {
+      "inventory_scan_id": 1,
+      "inventory_revision": 1,
+      "analytical_generations": {
+        "classify": 1,
+        "quality": 1,
+        "sensitive": 1,
+        "entities": 1
+      },
+      "inspection": {
+        "generation": 1,
+        "semantics": "inspection keeps ONE current row per file; its generation counts completed inspection executions (provenance), while row-level freshness follows inventory_revision"
+      },
+      "unresolved_errors": 3,
+      "stale_stages": [],
+      "definitions": {
+        "analytical_generations": "monotonically increasing generation committed atomically per stage; null = never committed (NOT_EXECUTED)",
+        "inventory_revision": "increments whenever files are added, changed, removed, restored or re-canonicalised; drives analytical and report freshness",
+        "unresolved_errors": "files whose CURRENT inspection ended in an adapter/safety error (cumulative, not per-run); non-zero keeps overall outcome 'partial'",
+        "stale_stages": "source changes invalidated these stages' results; they are historical until re-run"
+      },
+      "evidence_level": "VERIFIED"
+    },
+    "summary": {
+      "files": 59,
+      "unique_contents": 57,
+      "bytes": 52720567,
+      "directories": 25,
+      "symlinks": 1,
+      "error_files": 0,
+      "gone_files": 0,
+      "inspected": 59,
+      "pipeline_partial": true,
+      "note": "'files' = physical inventory records (VERIFIED); 'unique_contents' = distinct full-SHA-256 contents (EDD-006). These reconcile with `eddie status` and the files table.",
+      "evidence_level": "VERIFIED"
+    },
+    "sections": {
+      "stages": {
+        "items": [
+          {
+            "stage": "discover",
+            "stage_status": "completed",
+            "records": 59,
+            "finished_at": "2026-12-05T23:35:29+00:00"
+          },
+          {
+            "stage": "inspect",
+            "stage_status": "completed_partial",
+            "finished_at": "2026-12-05T23:35:29+00:00",
+            "records": 56
+          },
+          {
+            "stage": "classify",
+            "stage_status": "completed",
+            "finished_at": "2026-12-05T23:35:29+00:00",
+            "records": 59
+          },
+          {
+            "stage": "quality",
+            "stage_status": "completed",
+            "finished_at": "2026-12-05T23:35:29+00:00",
+            "records": 59
+          },
+          {
+            "stage": "sensitive",
+            "stage_status": "completed",
+            "finished_at": "2026-12-05T23:35:29+00:00",
+            "records": 13
+          },
+          {
+            "stage": "entities",
+            "stage_status": "completed",
+            "finished_at": "2026-12-05T23:35:29+00:00",
+            "records": 26
+          },
+          {
+            "stage": "report",
+            "stage_status": "completed",
+            "finished_at": "2026-12-05T23:35:29+00:00",
+            "records": null,
+            "note": "status reflects completion of this rendering"
+          }
+        ],
+        "evidence_level": "VERIFIED"
+      },
+      "format_distribution": {
+        "items": [
+          {
+            "detected_type": "csv",
+            "n": 16,
+            "bytes": 137086
+          },
+          {
+            "detected_type": "png",
+            "n": 6,
+            "bytes": 1152
+          },
+          {
+            "detected_type": "eml",
+            "n": 4,
+            "bytes": 1642
+          },
+          {
+            "detected_type": "pdf",
+            "n": 4,
+            "bytes": 3162
+          },
+          {
+            "detected_type": "xlsx",
+            "n": 4,
+            "bytes": 8956
+          },
+          {
+            "detected_type": "sqlite",
+            "n": 3,
+            "bytes": 69851
+          },
+          {
+            "detected_type": "zip",
+            "n": 3,
+            "bytes": 705
+          },
+          {
+            "detected_type": "binary",
+            "n": 2,
+            "bytes": 52429104
+          },
+          {
+            "detected_type": "docx",
+            "n": 2,
+            "bytes": 4887
+          },
+          {
+            "detected_type": "gzip",
+            "n": 2,
+            "bytes": 565
+          },
+          {
+            "detected_type": "text",
+            "n": 2,
+            "bytes": 577
+          },
+          {
+            "detected_type": "dwg",
+            "n": 1,
+            "bytes": 224
+          },
+          {
+            "detected_type": "html",
+            "n": 1,
+            "bytes": 213
+          },
+          {
+            "detected_type": "jpeg",
+            "n": 1,
+            "bytes": 41
+          },
+          {
+            "detected_type": "json",
+            "n": 1,
+            "bytes": 307
+          },
+          {
+            "detected_type": "jsonl",
+            "n": 1,
+            "bytes": 20826
+          },
+          {
+            "detected_type": "markdown",
+            "n": 1,
+            "bytes": 191
+          },
+          {
+            "detected_type": "mbox",
+            "n": 1,
+            "bytes": 40241
+          },
+          {
+            "detected_type": "sql_dump",
+            "n": 1,
+            "bytes": 512
+          },
+          {
+            "detected_type": "step",
+            "n": 1,
+            "bytes": 131
+          },
+          {
+            "detected_type": "tiff",
+            "n": 1,
+            "bytes": 62
+          },
+          {
+            "detected_type": "xml",
+            "n": 1,
+            "bytes": 132
+          }
+        ],
+        "evidence_level": "VERIFIED"
+      },
+      "directories": {
+        "items": [
+          {
+            "dir": "_testing_adversarial",
+            "n": 11,
+            "bytes": 52430566
+          },
+          {
+            "dir": "ERP",
+            "n": 3,
+            "bytes": 59656
+          },
+          {
+            "dir": "Ventas",
+            "n": 4,
+            "bytes": 52281
+          },
+          {
+            "dir": "Correos",
+            "n": 5,
+            "bytes": 41883
+          },
+          {
+            "dir": "Finanzas",
+            "n": 2,
+            "bytes": 30566
+          },
+          {
+            "dir": "Inventario",
+            "n": 2,
+            "bytes": 26086
+          },
+          {
+            "dir": "IT",
+            "n": 3,
+            "bytes": 21265
+          },
+          {
+            "dir": "Compras",
+            "n": 1,
+            "bytes": 13571
+          },
+          {
+            "dir": "BD",
+            "n": 2,
+            "bytes": 12800
+          },
+          {
+            "dir": "Calidad",
+            "n": 1,
+            "bytes": 8443
+          },
+          {
+            "dir": "Manufactura",
+            "n": 1,
+            "bytes": 7770
+          },
+          {
+            "dir": "Documentos",
+            "n": 4,
+            "bytes": 4824
+          },
+          {
+            "dir": "Catalogos",
+            "n": 2,
+            "bytes": 3624
+          },
+          {
+            "dir": "Contratos",
+            "n": 1,
+            "bytes": 2107
+          },
+          {
+            "dir": "Ingenieria",
+            "n": 3,
+            "bytes": 1255
+          },
+          {
+            "dir": "Imagenes",
+            "n": 8,
+            "bytes": 1255
+          },
+          {
+            "dir": "Respaldos",
+            "n": 4,
+            "bytes": 1180
+          },
+          {
+            "dir": "Recursos_Humanos",
+            "n": 1,
+            "bytes": 1163
+          },
+          {
+            "dir": "(root)",
+            "n": 1,
+            "bytes": 272
+          }
+        ],
+        "evidence_level": "VERIFIED"
+      },
+      "largest_files": {
+        "items": [
+          {
+            "rel_path": "_testing_adversarial/archivo_grande_sparse.bin",
+            "size": 52428800,
+            "detected_type": "binary"
+          },
+          {
+            "rel_path": "ERP/erp_core.sqlite",
+            "size": 57344,
+            "detected_type": "sqlite"
+          },
+          {
+            "rel_path": "Correos/buzon_ventas.mbox",
+            "size": 40241,
+            "detected_type": "mbox"
+          },
+          {
+            "rel_path": "Finanzas/transcontables_polizas_2025.csv",
+            "size": 28564,
+            "detected_type": "csv"
+          },
+          {
+            "rel_path": "Inventario/movimientos_entradas_salidas.csv",
+            "size": 24520,
+            "detected_type": "csv"
+          },
+          {
+            "rel_path": "IT/eventos_aplicacion.jsonl",
+            "size": 20826,
+            "detected_type": "jsonl"
+          },
+          {
+            "rel_path": "Ventas/ordenes_venta_2025.csv",
+            "size": 19261,
+            "detected_type": "csv"
+          },
+          {
+            "rel_path": "Ventas/obsoletos/ordenes_venta_2025_copia_final_FINAL.csv",
+            "size": 19261,
+            "detected_type": "csv"
+          },
+          {
+            "rel_path": "Compras/ordenes_compra_2025.csv",
+            "size": 13571,
+            "detected_type": "csv"
+          },
+          {
+            "rel_path": "BD/crm_ligero.sqlite",
+            "size": 12288,
+            "detected_type": "sqlite"
+          },
+          {
+            "rel_path": "Ventas/facturas_cliente_cfdi.csv",
+            "size": 10342,
+            "detected_type": "csv"
+          },
+          {
+            "rel_path": "Calidad/inspecciones_lote.csv",
+            "size": 8443,
+            "detected_type": "csv"
+          },
+          {
+            "rel_path": "Manufactura/ordens_produccion.csv",
+            "size": 7770,
+            "detected_type": "csv"
+          },
+          {
+            "rel_path": "Catalogos/catalogo_productos_2025.xlsx",
+            "size": 3417,
+            "detected_type": "xlsx"
+          },
+          {
+            "rel_path": "Ventas/catalogo_productos_2025_v2.xlsx",
+            "size": 3417,
+            "detected_type": "xlsx"
+          },
+          {
+            "rel_path": "Documentos/manual_proveedor_epp.docx",
+            "size": 2780,
+            "detected_type": "docx"
+          },
+          {
+            "rel_path": "Contratos/contrato_distribucion_sintetica.docx",
+            "size": 2107,
+            "detected_type": "docx"
+          },
+          {
+            "rel_path": "Finanzas/presupuesto_2026.xlsx",
+            "size": 2002,
+            "detected_type": "xlsx"
+          },
+          {
+            "rel_path": "ERP/Maestros/clientes_master.csv",
+            "size": 1662,
+            "detected_type": "csv"
+          },
+          {
+            "rel_path": "Inventario/inventario_actual.csv",
+            "size": 1566,
+            "detected_type": "csv"
+          }
+        ],
+        "evidence_level": "VERIFIED"
+      },
+      "spreadsheets": {
+        "items": [
+          {
+            "path": "Finanzas/transcontables_polizas_2025.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "poliza_no",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 200,
+                "probable_identifier": true,
+                "key_like": true
+              },
+              {
+                "name": "fecha",
+                "index": 1,
+                "type": "date",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 200,
+                "date_min": "2025-01-06",
+                "date_max": "2025-07-24",
+                "probable_identifier": true
+              },
+              {
+                "name": "cuenta_mayor",
+                "index": 2,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 5
+              },
+              {
+                "name": "concepto",
+                "index": 3,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 5
+              },
+              {
+                "name": "debe",
+                "index": 4,
+                "type": "float",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 200,
+                "probable_identifier": true
+              },
+              {
+                "name": "haber",
+                "index": 5,
+                "type": "float",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 200,
+                "probable_identifier": true
+              }
+            ],
+            "rows_estimate": 400,
+            "capabilities": "full"
+          },
+          {
+            "path": "Compras/ordenes_compra_2025.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "orden_compra_no",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 180,
+                "probable_identifier": true,
+                "key_like": true,
+                "relation_to": "purchase_order"
+              },
+              {
+                "name": "supplier_id",
+                "index": 1,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 61,
+                "key_like": true,
+                "relation_to": "supplier"
+              },
+              {
+                "name": "fecha_orden",
+                "index": 2,
+                "type": "date",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 180,
+                "date_min": "2025-01-06",
+                "date_max": "2025-07-04",
+                "probable_identifier": true
+              },
+              {
+                "name": "part_no",
+                "index": 3,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12,
+                "key_like": true,
+                "relation_to": "product"
+              },
+              {
+                "name": "cantidad",
+                "index": 4,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 157,
+                "key_like": true
+              },
+              {
+                "name": "importe_total",
+                "index": 5,
+                "type": "float",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 178
+              },
+              {
+                "name": "status",
+                "index": 6,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 2
+              }
+            ],
+            "rows_estimate": 180,
+            "capabilities": "full"
+          },
+          {
+            "path": "Finanzas/presupuesto_2026.xlsx",
+            "format": "xlsx",
+            "sheets": [
+              "Presupuesto"
+            ],
+            "columns": [
+              {
+                "name": "departamento",
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 4
+              },
+              {
+                "name": "partida",
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 4
+              },
+              {
+                "name": "presupuesto_anual",
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 4
+              }
+            ],
+            "rows_estimate": 5,
+            "capabilities": "full"
+          },
+          {
+            "path": "Manufactura/ordens_produccion.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "mo_no",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 120,
+                "probable_identifier": true,
+                "key_like": true
+              },
+              {
+                "name": "part_no",
+                "index": 1,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12,
+                "key_like": true,
+                "relation_to": "product"
+              },
+              {
+                "name": "cantidad_programada",
+                "index": 2,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 116,
+                "key_like": true
+              },
+              {
+                "name": "cantidad_buena",
+                "index": 3,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 118,
+                "key_like": true
+              },
+              {
+                "name": "cantidad_scrap",
+                "index": 4,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 51,
+                "key_like": true
+              },
+              {
+                "name": "fecha_inicio",
+                "index": 5,
+                "type": "date",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 120,
+                "date_min": "2025-01-06",
+                "date_max": "2025-05-05",
+                "probable_identifier": true
+              },
+              {
+                "name": "fecha_fin",
+                "index": 6,
+                "type": "date",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 120,
+                "date_min": "2025-01-09",
+                "date_max": "2025-05-08",
+                "probable_identifier": true
+              },
+              {
+                "name": "linea",
+                "index": 7,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 3
+              }
+            ],
+            "rows_estimate": 120,
+            "capabilities": "full"
+          },
+          {
+            "path": "_testing_adversarial/xlsx_truncado.xlsx",
+            "format": "xlsx",
+            "sheets": null,
+            "columns": [],
+            "rows_estimate": 0,
+            "capabilities": "error"
+          },
+          {
+            "path": "_testing_adversarial/csv_ragged_malformado.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "cliente",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 2,
+                "probable_identifier": true
+              },
+              {
+                "name": "total",
+                "index": 1,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 2,
+                "probable_identifier": true
+              },
+              {
+                "name": "extra",
+                "index": 2,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 1
+              }
+            ],
+            "rows_estimate": 2,
+            "capabilities": "full"
+          },
+          {
+            "path": "_testing_adversarial/csv_codificacion_rara.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "nombre",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 2,
+                "probable_identifier": true
+              },
+              {
+                "name": "ciudad",
+                "index": 1,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 2,
+                "probable_identifier": true
+              }
+            ],
+            "rows_estimate": 2,
+            "capabilities": "full"
+          },
+          {
+            "path": "_testing_adversarial/vacio.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [],
+            "rows_estimate": 0,
+            "capabilities": "full"
+          },
+          {
+            "path": "Calidad/inspecciones_lote.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "mo_no",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 120,
+                "probable_identifier": true,
+                "key_like": true
+              },
+              {
+                "name": "lote",
+                "index": 1,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 120,
+                "probable_identifier": true
+              },
+              {
+                "name": "inspector",
+                "index": 2,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 8
+              },
+              {
+                "name": "resultado",
+                "index": 3,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 2
+              },
+              {
+                "name": "nc_desc",
+                "index": 4,
+                "type": "text",
+                "missing_rate_sample": 0.6667,
+                "distinct_in_sample": 2
+              },
+              {
+                "name": "fecha",
+                "index": 5,
+                "type": "date",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 120,
+                "date_min": "2025-01-06",
+                "date_max": "2025-05-05",
+                "probable_identifier": true
+              }
+            ],
+            "rows_estimate": 120,
+            "capabilities": "full"
+          },
+          {
+            "path": "Inventario/inventario_actual.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "warehouse_id",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 3,
+                "key_like": true
+              },
+              {
+                "name": "part_no",
+                "index": 1,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12,
+                "key_like": true,
+                "relation_to": "product"
+              },
+              {
+                "name": "cantidad_disponible",
+                "index": 2,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 36,
+                "probable_identifier": true,
+                "key_like": true
+              },
+              {
+                "name": "punto_reorden",
+                "index": 3,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 35
+              },
+              {
+                "name": "ultimo_movimiento_fecha",
+                "index": 4,
+                "type": "date",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 34,
+                "date_min": "2025-01-12",
+                "date_max": "2025-10-27"
+              }
+            ],
+            "rows_estimate": 36,
+            "capabilities": "full"
+          },
+          {
+            "path": "Recursos_Humanos/nomina_empleados.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "empleado_id",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 8,
+                "probable_identifier": true,
+                "key_like": true
+              },
+              {
+                "name": "nombre",
+                "index": 1,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 8,
+                "probable_identifier": true
+              },
+              {
+                "name": "puesto",
+                "index": 2,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 5
+              },
+              {
+                "name": "rfc",
+                "index": 3,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 8,
+                "probable_identifier": true
+              },
+              {
+                "name": "curp",
+                "index": 4,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 8,
+                "probable_identifier": true
+              },
+              {
+                "name": "salario_mensual",
+                "index": 5,
+                "type": "float",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 8,
+                "probable_identifier": true
+              },
+              {
+                "name": "email",
+                "index": 6,
+                "type": "email",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 8,
+                "probable_identifier": true
+              },
+              {
+                "name": "telefono",
+                "index": 7,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 8,
+                "probable_identifier": true,
+                "key_like": true
+              },
+              {
+                "name": "fecha_ingreso",
+                "index": 8,
+                "type": "date",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 8,
+                "date_min": "2023-03-14",
+                "date_max": "2024-12-05",
+                "probable_identifier": true
+              }
+            ],
+            "rows_estimate": 8,
+            "capabilities": "full"
+          },
+          {
+            "path": "Inventario/movimientos_entradas_salidas.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "fecha",
+                "index": 0,
+                "type": "date",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 154,
+                "date_min": "2025-01-07",
+                "date_max": "2025-11-21"
+              },
+              {
+                "name": "tipo",
+                "index": 1,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 2
+              },
+              {
+                "name": "part_no",
+                "index": 2,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12,
+                "key_like": true,
+                "relation_to": "product"
+              },
+              {
+                "name": "cantidad",
+                "index": 3,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 122,
+                "key_like": true
+              },
+              {
+                "name": "referencia_orden",
+                "index": 4,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 199
+              }
+            ],
+            "rows_estimate": 500,
+            "capabilities": "full"
+          },
+          {
+            "path": "Catalogos/catalogo_productos_2025.xlsx",
+            "format": "xlsx",
+            "sheets": [
+              "Productos",
+              "Precios_Liga"
+            ],
+            "columns": [
+              {
+                "name": "part_no",
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12,
+                "relation_to": "product"
+              },
+              {
+                "name": "descripcion",
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12
+              },
+              {
+                "name": "costo_unitario",
+                "type": "float",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12
+              },
+              {
+                "name": "precio_venta",
+                "type": "float",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12
+              },
+              {
+                "name": "unidad",
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 1
+              },
+              {
+                "name": "activo",
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 1
+              }
+            ],
+            "rows_estimate": 50,
+            "capabilities": "full"
+          },
+          {
+            "path": "Ventas/ordenes_venta_2025.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "sales_order_no",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 200,
+                "probable_identifier": true,
+                "key_like": true,
+                "relation_to": "sales_order"
+              },
+              {
+                "name": "cliente_id",
+                "index": 1,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 10,
+                "key_like": true,
+                "relation_to": "customer"
+              },
+              {
+                "name": "fecha_orden",
+                "index": 2,
+                "type": "date",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 200,
+                "date_min": "2025-01-06",
+                "date_max": "2025-07-24",
+                "probable_identifier": true
+              },
+              {
+                "name": "part_no",
+                "index": 3,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12,
+                "key_like": true,
+                "relation_to": "product"
+              },
+              {
+                "name": "cantidad",
+                "index": 4,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 148,
+                "key_like": true
+              },
+              {
+                "name": "importe_total",
+                "index": 5,
+                "type": "float",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 195
+              },
+              {
+                "name": "status",
+                "index": 6,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 3
+              }
+            ],
+            "rows_estimate": 260,
+            "capabilities": "full"
+          },
+          {
+            "path": "Catalogos/especificaciones_tecnicas.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "part_no",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 3,
+                "key_like": true,
+                "relation_to": "product"
+              },
+              {
+                "name": "spec_key",
+                "index": 1,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 4,
+                "probable_identifier": true
+              },
+              {
+                "name": "spec_value",
+                "index": 2,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 4,
+                "probable_identifier": true
+              },
+              {
+                "name": "norma",
+                "index": 3,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 4,
+                "probable_identifier": true
+              }
+            ],
+            "rows_estimate": 4,
+            "capabilities": "full"
+          },
+          {
+            "path": "Ventas/catalogo_productos_2025_v2.xlsx",
+            "format": "xlsx",
+            "sheets": [
+              "Productos",
+              "Precios_Liga"
+            ],
+            "columns": [
+              {
+                "name": "part_no",
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12,
+                "relation_to": "product"
+              },
+              {
+                "name": "descripcion",
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12
+              },
+              {
+                "name": "costo_unitario",
+                "type": "float",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12
+              },
+              {
+                "name": "precio_venta",
+                "type": "float",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12
+              },
+              {
+                "name": "unidad",
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 1
+              },
+              {
+                "name": "activo",
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 1
+              }
+            ],
+            "rows_estimate": 50,
+            "capabilities": "full"
+          },
+          {
+            "path": "Ventas/facturas_cliente_cfdi.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "invoice_no",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 130,
+                "probable_identifier": true,
+                "key_like": true,
+                "relation_to": "invoice"
+              },
+              {
+                "name": "sales_order_no",
+                "index": 1,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 130,
+                "probable_identifier": true,
+                "key_like": true,
+                "relation_to": "sales_order"
+              },
+              {
+                "name": "cliente_id",
+                "index": 2,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 10,
+                "key_like": true,
+                "relation_to": "customer"
+              },
+              {
+                "name": "fecha",
+                "index": 3,
+                "type": "date",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 130,
+                "date_min": "2025-01-06",
+                "date_max": "2025-09-21",
+                "probable_identifier": true
+              },
+              {
+                "name": "subtotal",
+                "index": 4,
+                "type": "float",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 124
+              },
+              {
+                "name": "iva",
+                "index": 5,
+                "type": "float",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 124
+              },
+              {
+                "name": "total",
+                "index": 6,
+                "type": "float",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 124
+              }
+            ],
+            "rows_estimate": 130,
+            "capabilities": "full"
+          },
+          {
+            "path": "Ventas/obsoletos/ordenes_venta_2025_copia_final_FINAL.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "sales_order_no",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 200,
+                "probable_identifier": true,
+                "key_like": true,
+                "relation_to": "sales_order"
+              },
+              {
+                "name": "cliente_id",
+                "index": 1,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 10,
+                "key_like": true,
+                "relation_to": "customer"
+              },
+              {
+                "name": "fecha_orden",
+                "index": 2,
+                "type": "date",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 200,
+                "date_min": "2025-01-06",
+                "date_max": "2025-07-24",
+                "probable_identifier": true
+              },
+              {
+                "name": "part_no",
+                "index": 3,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 12,
+                "key_like": true,
+                "relation_to": "product"
+              },
+              {
+                "name": "cantidad",
+                "index": 4,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 148,
+                "key_like": true
+              },
+              {
+                "name": "importe_total",
+                "index": 5,
+                "type": "float",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 195
+              },
+              {
+                "name": "status",
+                "index": 6,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 3
+              }
+            ],
+            "rows_estimate": 260,
+            "capabilities": "full"
+          },
+          {
+            "path": "ERP/Maestros/clientes_master.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "cliente_id",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 10,
+                "probable_identifier": true,
+                "key_like": true,
+                "relation_to": "customer"
+              },
+              {
+                "name": "razon_social",
+                "index": 1,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 10,
+                "probable_identifier": true
+              },
+              {
+                "name": "alta_fecha",
+                "index": 2,
+                "type": "date",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 10,
+                "date_min": "2025-01-06",
+                "date_max": "2025-03-10",
+                "probable_identifier": true
+              },
+              {
+                "name": "calle",
+                "index": 3,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 10,
+                "probable_identifier": true
+              },
+              {
+                "name": "ciudad",
+                "index": 4,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 1
+              },
+              {
+                "name": "estado",
+                "index": 5,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 1
+              },
+              {
+                "name": "cp",
+                "index": 6,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 10,
+                "probable_identifier": true
+              },
+              {
+                "name": "email_contacto",
+                "index": 7,
+                "type": "email",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 10,
+                "probable_identifier": true
+              },
+              {
+                "name": "telefono",
+                "index": 8,
+                "type": "integer",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 10,
+                "probable_identifier": true,
+                "key_like": true
+              }
+            ],
+            "rows_estimate": 10,
+            "capabilities": "full"
+          },
+          {
+            "path": "ERP/Maestros/proveedores_master.csv",
+            "format": "csv",
+            "sheets": null,
+            "columns": [
+              {
+                "name": "supplier_id",
+                "index": 0,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 8,
+                "probable_identifier": true,
+                "key_like": true,
+                "relation_to": "supplier"
+              },
+              {
+                "name": "nombre_proveedor",
+                "index": 1,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 8,
+                "probable_identifier": true
+              },
+              {
+                "name": "rfc",
+                "index": 2,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 8,
+                "probable_identifier": true
+              },
+              {
+                "name": "pais",
+                "index": 3,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 3
+              },
+              {
+                "name": "condiciones_pago",
+                "index": 4,
+                "type": "text",
+                "missing_rate_sample": 0.0,
+                "distinct_in_sample": 3
+              }
+            ],
+            "rows_estimate": 8,
+            "capabilities": "full"
+          }
+        ],
+        "evidence_level": "VERIFIED"
+      },
+      "databases": {
+        "items": [
+          {
+            "path": "BD/backup_erp_sql_dump.sql",
+            "format": "sql_dump",
+            "tool": "mysqldump",
+            "tables": [
+              "clientes",
+              "ordenes_compra"
+            ],
+            "capabilities": "partial"
+          },
+          {
+            "path": "BD/crm_ligero.sqlite",
+            "format": "sqlite",
+            "table_count": 2,
+            "tables": [
+              {
+                "name": "leads",
+                "rows": 80,
+                "columns": 4
+              },
+              {
+                "name": "visits",
+                "rows": 50,
+                "columns": 4
+              }
+            ],
+            "views": 0,
+            "capabilities": "full"
+          },
+          {
+            "path": "_testing_adversarial/db_no_sqlite.db",
+            "format": "sqlite",
+            "table_count": null,
+            "tables": [],
+            "views": null,
+            "capabilities": "error"
+          },
+          {
+            "path": "ERP/erp_core.sqlite",
+            "format": "sqlite",
+            "table_count": 7,
+            "tables": [
+              {
+                "name": "customers",
+                "rows": 10,
+                "columns": 5
+              },
+              {
+                "name": "inventory",
+                "rows": 12,
+                "columns": 3
+              },
+              {
+                "name": "order_lines",
+                "rows": 30,
+                "columns": 4
+              },
+              {
+                "name": "products",
+                "rows": 12,
+                "columns": 4
+              },
+              {
+                "name": "purchase_orders",
+                "rows": 20,
+                "columns": 4
+              },
+              {
+                "name": "sales_orders",
+                "rows": 30,
+                "columns": 4
+              },
+              {
+                "name": "suppliers",
+                "rows": 8,
+                "columns": 3
+              }
+            ],
+            "views": 0,
+            "capabilities": "full"
+          }
+        ],
+        "evidence_level": "VERIFIED"
+      },
+      "email_collections": {
+        "items": [
+          {
+            "path": "Correos/EML/correo_001.eml",
+            "kind": "eml",
+            "messages": 1,
+            "subject": "Cotizacion guantes nitrilo SYN-PRT-9003",
+            "attachments": 1
+          },
+          {
+            "path": "Correos/EML/correo_000.eml",
+            "kind": "eml",
+            "messages": 1,
+            "subject": "RE: Pedido SYN-OC-20250012 pendiente de surtido",
+            "attachments": 0
+          },
+          {
+            "path": "Correos/EML/correo_002.eml",
+            "kind": "eml",
+            "messages": 1,
+            "subject": "No conformidad SYN-MO-90043 - arneses",
+            "attachments": 0
+          },
+          {
+            "path": "Correos/EML/correo_003.eml",
+            "kind": "eml",
+            "messages": 1,
+            "subject": "Estrategia comercial 2026 (confidencial)",
+            "attachments": 0
+          },
+          {
+            "path": "Correos/buzon_ventas.mbox",
+            "kind": "mbox",
+            "messages": 120,
+            "range": [
+              "Tue, 01 Mar 2025 09:14:00 +0000",
+              "Tue, 08 Mar 2025 09:14:05 +0000"
+            ]
+          }
+        ],
+        "items_total": 5,
+        "eml_count": 4,
+        "mbox_message_count": 120,
+        "evidence_level": "VERIFIED"
+      },
+      "erp_related": {
+        "items": [
+          {
+            "rel_path": "IT/integraciones_erp.json",
+            "confidence": 0.95
+          },
+          {
+            "rel_path": "ERP/erp_core.sqlite",
+            "confidence": 0.95
+          },
+          {
+            "rel_path": "BD/backup_erp_sql_dump.sql",
+            "confidence": 0.7
+          }
+        ],
+        "definition": "files classified information_technology (confidence >= 0.45) with an exact ERP-vendor path token; readable files only",
+        "evidence_level": "INFERRED"
+      },
+      "business_categories": {
+        "items": [
+          {
+            "category": "uncategorized",
+            "n": 24,
+            "avg_conf": 0.2
+          },
+          {
+            "category": "products",
+            "n": 10,
+            "avg_conf": 0.565
+          },
+          {
+            "category": "sales",
+            "n": 6,
+            "avg_conf": 0.617
+          },
+          {
+            "category": "customers",
+            "n": 5,
+            "avg_conf": 0.7
+          },
+          {
+            "category": "information_technology",
+            "n": 4,
+            "avg_conf": 0.75
+          },
+          {
+            "category": "corporate_communications",
+            "n": 4,
+            "avg_conf": 0.675
+          },
+          {
+            "category": "suppliers",
+            "n": 3,
+            "avg_conf": 0.7
+          },
+          {
+            "category": "inventory",
+            "n": 3,
+            "avg_conf": 0.683
+          },
+          {
+            "category": "purchasing",
+            "n": 2,
+            "avg_conf": 0.725
+          },
+          {
+            "category": "finance",
+            "n": 2,
+            "avg_conf": 0.525
+          },
+          {
+            "category": "accounting",
+            "n": 2,
+            "avg_conf": 0.575
+          },
+          {
+            "category": "manufacturing",
+            "n": 1,
+            "avg_conf": 0.65
+          },
+          {
+            "category": "human_resources",
+            "n": 1,
+            "avg_conf": 0.65
+          },
+          {
+            "category": "engineering",
+            "n": 1,
+            "avg_conf": 0.65
+          },
+          {
+            "category": "contracts",
+            "n": 1,
+            "avg_conf": 0.7
+          },
+          {
+            "category": "business_strategy",
+            "n": 1,
+            "avg_conf": 0.65
+          }
+        ],
+        "evidence_level": "INFERRED"
+      },
+      "duplicates": {
+        "groups": [
+          {
+            "sha256": "1be80778eb5649c9d6e56da6e8aed03a62a098e69d8140e459def3a09198b718",
+            "copies": 2,
+            "size": 19261,
+            "canonical_path": "Ventas/ordenes_venta_2025.csv",
+            "paths": [
+              "Ventas/obsoletos/ordenes_venta_2025_copia_final_FINAL.csv",
+              "Ventas/ordenes_venta_2025.csv"
+            ]
+          },
+          {
+            "sha256": "627e1cce5c4c1920fc2c5a5decf7463ed736759d509d7f04b4c9d4f683bd4d2e",
+            "copies": 2,
+            "size": 3417,
+            "canonical_path": "Catalogos/catalogo_productos_2025.xlsx",
+            "paths": [
+              "Catalogos/catalogo_productos_2025.xlsx",
+              "Ventas/catalogo_productos_2025_v2.xlsx"
+            ]
+          }
+        ],
+        "groups_total": 2,
+        "wasted_bytes": 22678,
+        "probable_groups_partial_hash": 0,
+        "note": "exact identity requires FULL SHA-256; partial-hash matches are probable only",
+        "evidence_level": "VERIFIED"
+      },
+      "quality": {
+        "avg_score": 0.941,
+        "files_assessed": 59,
+        "files_scored": 48,
+        "files_not_assessed": 11,
+        "readiness_distribution": {
+          "not_assessed": 7,
+          "ready_with_review": 3,
+          "ready": 44,
+          "blocked": 5
+        },
+        "methodology": "score = weighted composite over assessable dimensions only (structure 0.30, completeness 0.30, consistency 0.20, coverage 0.20); NOT_ASSESSED files (metadata-only / unsupported) are excluded and listed separately — never credited",
+        "worst_files": [
+          {
+            "rel_path": "_testing_adversarial/vacio.csv",
+            "score": 0.0,
+            "issues": [
+              "file is empty (0 bytes)"
+            ]
+          },
+          {
+            "rel_path": "_testing_adversarial/csv_ragged_malformado.csv",
+            "score": 0.49,
+            "issues": [
+              "ragged_rows_in_sample: 2",
+              "0% duplicates in small sample (2 rows) — not penalized, insufficient context"
+            ]
+          },
+          {
+            "rel_path": "BD/backup_erp_sql_dump.sql",
+            "score": 0.88,
+            "issues": [
+              "dump_contains_grant_or_password_statements (values not recorded)"
+            ]
+          },
+          {
+            "rel_path": "IT/eventos_aplicacion.jsonl",
+            "score": 0.88,
+            "issues": []
+          },
+          {
+            "rel_path": "IT/inventario_servidores.xml",
+            "score": 0.88,
+            "issues": []
+          },
+          {
+            "rel_path": "Imagenes/scans/escaneo_factura_2024.tiff",
+            "score": 0.88,
+            "issues": []
+          },
+          {
+            "rel_path": "Inventario/movimientos_entradas_salidas.csv",
+            "score": 0.88,
+            "issues": [
+              "60% duplicate records in sample (500 rows) — verify against business rules before treating as defects"
+            ]
+          },
+          {
+            "rel_path": "Respaldos/export_ventas.csv.gz",
+            "score": 0.88,
+            "issues": []
+          },
+          {
+            "rel_path": "Respaldos/finanzas_cifrado.zip",
+            "score": 0.88,
+            "issues": []
+          },
+          {
+            "rel_path": "Respaldos/informes_junta.tar.gz",
+            "score": 0.88,
+            "issues": []
+          },
+          {
+            "rel_path": "Respaldos/respaldo_documentos.zip",
+            "score": 0.88,
+            "issues": []
+          },
+          {
+            "rel_path": "Finanzas/transcontables_polizas_2025.csv",
+            "score": 0.9,
+            "issues": [
+              "50% duplicate records in sample (400 rows) — verify against business rules before treating as defects"
+            ]
+          },
+          {
+            "rel_path": "Ventas/obsoletos/ordenes_venta_2025_copia_final_FINAL.csv",
+            "score": 0.9538,
+            "issues": []
+          },
+          {
+            "rel_path": "Ventas/ordenes_venta_2025.csv",
+            "score": 0.9538,
+            "issues": []
+          },
+          {
+            "rel_path": "Calidad/inspecciones_lote.csv",
+            "score": 0.9667,
+            "issues": [
+              "column 'nc_desc' 67% missing in 120-row sample"
+            ]
+          },
+          {
+            "rel_path": "BD/crm_ligero.sqlite",
+            "score": 1.0,
+            "issues": []
+          },
+          {
+            "rel_path": "Catalogos/catalogo_productos_2025.xlsx",
+            "score": 1.0,
+            "issues": []
+          },
+          {
+            "rel_path": "Catalogos/especificaciones_tecnicas.csv",
+            "score": 1.0,
+            "issues": [
+              "0% duplicates in small sample (4 rows) — not penalized, insufficient context"
+            ]
+          },
+          {
+            "rel_path": "Compras/ordenes_compra_2025.csv",
+            "score": 1.0,
+            "issues": []
+          },
+          {
+            "rel_path": "Contratos/contrato_distribucion_sintetica.docx",
+            "score": 1.0,
+            "issues": []
+          }
+        ],
+        "evidence_level": "VERIFIED"
+      },
+      "entities": {
+        "mentions": 484,
+        "unique_entities": 272,
+        "protected_unique_entities": 0,
+        "protection": "identity-bearing values are stored as keyed pseudonyms (id_kind='pseudo') or fully redacted (id_kind='redacted'); pseudonyms are deterministic within a key+scope, NOT anonymous",
+        "by_type": [
+          {
+            "etype": "sales_order",
+            "unique_values": 76,
+            "mentions": 151
+          },
+          {
+            "etype": "product",
+            "unique_values": 13,
+            "mentions": 100
+          },
+          {
+            "etype": "customer",
+            "unique_values": 23,
+            "mentions": 73
+          },
+          {
+            "etype": "supplier",
+            "unique_values": 59,
+            "mentions": 59
+          },
+          {
+            "etype": "purchase_order",
+            "unique_values": 51,
+            "mentions": 51
+          },
+          {
+            "etype": "invoice",
+            "unique_values": 50,
+            "mentions": 50
+          }
+        ],
+        "explanation": "mentions = stored identifier observations across files; unique entities = distinct (type,value) pairs. Counts derive from sampled key columns, not full scans",
+        "evidence_level": "INFERRED"
+      },
+      "sensitive_information": {
+        "totals_by_type": {
+          "curp_mx": 8,
+          "email": 239,
+          "phone_mx": 42,
+          "credit_card": 2,
+          "password": 1,
+          "secret_assignment": 1
+        },
+        "files_flagged": 13,
+        "coverage": {
+          "stage_status": "completed",
+          "scanned": 59,
+          "files_scanned": 59,
+          "files_unassessed": 0,
+          "failures": [],
+          "protection_version": "0.1.3-p3",
+          "note": "a FAILED assessment is never evidence that sensitive data is absent; unassessed files remain unknown until a successful run"
+        },
+        "note": "counts of masked pattern hits only; raw values never stored. Detection is a bounded first-window pass (512 KiB/file, decodable text only) — NOT an exhaustive DLP scan; false positives expected (e.g. product codes resembling phone numbers)",
+        "evidence_level": "INFERRED"
+      },
+      "inaccessible_files": {
+        "items": [
+          {
+            "error_type": "symlink_escape",
+            "n": 1
+          }
+        ],
+        "evidence_level": "VERIFIED"
+      },
+      "unsupported_formats": {
+        "items": [
+          {
+            "detected_type": "pdf",
+            "n": 4
+          },
+          {
+            "detected_type": "binary",
+            "n": 2
+          },
+          {
+            "detected_type": "dwg",
+            "n": 1
+          },
+          {
+            "detected_type": "sqlite",
+            "n": 1
+          },
+          {
+            "detected_type": "step",
+            "n": 1
+          },
+          {
+            "detected_type": "xlsx",
+            "n": 1
+          },
+          {
+            "detected_type": "zip",
+            "n": 1
+          }
+        ],
+        "evidence_level": "VERIFIED"
+      },
+      "relationships": {
+        "items": [
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.85,
+            "path_a": "Compras/ordenes_compra_2025.csv",
+            "path_b": "Manufactura/ordens_produccion.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.85,
+            "path_a": "Compras/ordenes_compra_2025.csv",
+            "path_b": "Inventario/inventario_actual.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "candidate_join",
+            "score": 0.85,
+            "path_a": "Compras/ordenes_compra_2025.csv",
+            "path_b": "Inventario/movimientos_entradas_salidas.csv",
+            "kind": "candidate_join",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.85,
+            "path_a": "Manufactura/ordens_produccion.csv",
+            "path_b": "Inventario/inventario_actual.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.85,
+            "path_a": "Manufactura/ordens_produccion.csv",
+            "path_b": "Inventario/movimientos_entradas_salidas.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.85,
+            "path_a": "Manufactura/ordens_produccion.csv",
+            "path_b": "Catalogos/catalogo_productos_2025.xlsx",
+            "kind": "shared_entity_reference",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.85,
+            "path_a": "Manufactura/ordens_produccion.csv",
+            "path_b": "Ventas/ordenes_venta_2025.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.85,
+            "path_a": "Inventario/inventario_actual.csv",
+            "path_b": "Inventario/movimientos_entradas_salidas.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.85,
+            "path_a": "Inventario/inventario_actual.csv",
+            "path_b": "Catalogos/catalogo_productos_2025.xlsx",
+            "kind": "shared_entity_reference",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.85,
+            "path_a": "Inventario/inventario_actual.csv",
+            "path_b": "Ventas/ordenes_venta_2025.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.85,
+            "path_a": "Inventario/movimientos_entradas_salidas.csv",
+            "path_b": "Catalogos/catalogo_productos_2025.xlsx",
+            "kind": "shared_entity_reference",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "candidate_join",
+            "score": 0.85,
+            "path_a": "Inventario/movimientos_entradas_salidas.csv",
+            "path_b": "Ventas/ordenes_venta_2025.csv",
+            "kind": "candidate_join",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.85,
+            "path_a": "Ventas/ordenes_venta_2025.csv",
+            "path_b": "ERP/Maestros/clientes_master.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 10,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.85,
+            "path_a": "Ventas/facturas_cliente_cfdi.csv",
+            "path_b": "ERP/Maestros/clientes_master.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 10,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "candidate_join",
+            "score": 0.772,
+            "path_a": "Ventas/ordenes_venta_2025.csv",
+            "path_b": "Ventas/facturas_cliente_cfdi.csv",
+            "kind": "candidate_join",
+            "shared_values": 35,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.739,
+            "path_a": "Catalogos/catalogo_productos_2025.xlsx",
+            "path_b": "Ventas/ordenes_venta_2025.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 15,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.711,
+            "path_a": "Compras/ordenes_compra_2025.csv",
+            "path_b": "Catalogos/catalogo_productos_2025.xlsx",
+            "kind": "shared_entity_reference",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.7,
+            "path_a": "Compras/ordenes_compra_2025.csv",
+            "path_b": "Catalogos/especificaciones_tecnicas.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 3,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.7,
+            "path_a": "Manufactura/ordens_produccion.csv",
+            "path_b": "Catalogos/especificaciones_tecnicas.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 3,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.7,
+            "path_a": "Inventario/inventario_actual.csv",
+            "path_b": "Catalogos/especificaciones_tecnicas.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 3,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.7,
+            "path_a": "Inventario/movimientos_entradas_salidas.csv",
+            "path_b": "Catalogos/especificaciones_tecnicas.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 3,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.7,
+            "path_a": "Catalogos/catalogo_productos_2025.xlsx",
+            "path_b": "Catalogos/especificaciones_tecnicas.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 3,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.7,
+            "path_a": "Ventas/ordenes_venta_2025.csv",
+            "path_b": "Catalogos/especificaciones_tecnicas.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 3,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "candidate_join",
+            "score": 0.692,
+            "path_a": "Compras/ordenes_compra_2025.csv",
+            "path_b": "Ventas/ordenes_venta_2025.csv",
+            "kind": "candidate_join",
+            "shared_values": 12,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.525,
+            "path_a": "Catalogos/catalogo_productos_2025.xlsx",
+            "path_b": "ERP/Maestros/clientes_master.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 3,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          },
+          {
+            "basis": "shared_entity_reference",
+            "score": 0.478,
+            "path_a": "Catalogos/catalogo_productos_2025.xlsx",
+            "path_b": "Ventas/facturas_cliente_cfdi.csv",
+            "kind": "shared_entity_reference",
+            "shared_values": 3,
+            "cardinality": "unknown (no row-level uniqueness/multiplicity evidence; distinct-value overlap never proves 1:1 cardinality)",
+            "card": "unknown"
+          }
+        ],
+        "total": 26,
+        "displayed": 26,
+        "by_kind": {
+          "candidate_join": 4,
+          "shared_entity_reference": 22
+        },
+        "interpretation": "structural_similarity = overlapping NON-GENERIC column names only; it establishes neither shared identity nor joinability. shared_entity_reference = both datasets mention the same protected identifiers; it does NOT mean rows correspond 1:1 (cardinality is reported as 'unknown' unless the sample shows matching unique counts). candidate_join = shared entity reference PLUS compatible key columns; still requires human verification. Scores are bounded heuristics (max 0.85), not probabilities. Non-discriminative generic columns/values are suppressed before pair generation; duplicate file copies are collapsed to canonical content before computation",
+        "evidence_level": "INFERRED"
+      },
+      "ingestion_complexity": {
+        "items": [
+          {
+            "support": "error",
+            "files": 3,
+            "bytes": 429,
+            "ingestion_complexity": "high"
+          },
+          {
+            "support": "full",
+            "files": 40,
+            "bytes": 264805,
+            "ingestion_complexity": "low"
+          },
+          {
+            "support": "meta",
+            "files": 8,
+            "bytes": 52432621,
+            "ingestion_complexity": "high"
+          },
+          {
+            "support": "partial",
+            "files": 8,
+            "bytes": 22712,
+            "ingestion_complexity": "medium"
+          }
+        ],
+        "evidence_level": "INFERRED"
+      },
+      "ingestion_priorities": {
+        "items": [
+          {
+            "category": "suppliers",
+            "priority_score": 0.653,
+            "files": 3,
+            "bytes": 60774
+          },
+          {
+            "category": "customers",
+            "priority_score": 0.651,
+            "files": 5,
+            "bytes": 29976
+          },
+          {
+            "category": "purchasing",
+            "priority_score": 0.632,
+            "files": 2,
+            "bytes": 16351
+          },
+          {
+            "category": "inventory",
+            "priority_score": 0.621,
+            "files": 3,
+            "bytes": 1889
+          },
+          {
+            "category": "products",
+            "priority_score": 0.619,
+            "files": 10,
+            "bytes": 66272
+          },
+          {
+            "category": "sales",
+            "priority_score": 0.609,
+            "files": 6,
+            "bytes": 101741
+          },
+          {
+            "category": "manufacturing",
+            "priority_score": 0.588,
+            "files": 1,
+            "bytes": 7770
+          },
+          {
+            "category": "contracts",
+            "priority_score": 0.55,
+            "files": 1,
+            "bytes": 2107
+          },
+          {
+            "category": "accounting",
+            "priority_score": 0.544,
+            "files": 2,
+            "bytes": 11505
+          },
+          {
+            "category": "finance",
+            "priority_score": 0.531,
+            "files": 2,
+            "bytes": 2128
+          },
+          {
+            "category": "human_resources",
+            "priority_score": 0.463,
+            "files": 1,
+            "bytes": 1163
+          },
+          {
+            "category": "engineering",
+            "priority_score": 0.463,
+            "files": 1,
+            "bytes": 900
+          },
+          {
+            "category": "corporate_communications",
+            "priority_score": 0.419,
+            "files": 4,
+            "bytes": 1642
+          },
+          {
+            "category": "information_technology",
+            "priority_score": 0.415,
+            "files": 4,
+            "bytes": 58652
+          },
+          {
+            "category": "business_strategy",
+            "priority_score": 0.363,
+            "files": 1,
+            "bytes": 900
+          }
+        ],
+        "evidence_level": "INFERRED"
+      },
+      "ingestion_recommendations": {
+        "items": [
+          {
+            "path": "Catalogos/catalogo_productos_2025.xlsx",
+            "action": "ingest_first",
+            "score": 0.951,
+            "why": [
+              "business value 0.90",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 8"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "products",
+              "customers"
+            ]
+          },
+          {
+            "path": "Ventas/catalogo_productos_2025_v2.xlsx",
+            "action": "skip_duplicate",
+            "score": 0.951,
+            "why": [
+              "business value 0.90",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 8"
+            ],
+            "blockers": [],
+            "prerequisites": [
+              "duplicate of 'Catalogos/catalogo_productos_2025.xlsx' (exact SHA-256 match) — ingest canonical copy only"
+            ],
+            "categories": [
+              "products",
+              "customers"
+            ]
+          },
+          {
+            "path": "Ventas/obsoletos/ordenes_venta_2025_copia_final_FINAL.csv",
+            "action": "skip_duplicate",
+            "score": 0.927,
+            "why": [
+              "business value 0.85",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 8"
+            ],
+            "blockers": [],
+            "prerequisites": [
+              "duplicate of 'Ventas/ordenes_venta_2025.csv' (exact SHA-256 match) — ingest canonical copy only"
+            ],
+            "categories": [
+              "sales"
+            ]
+          },
+          {
+            "path": "Ventas/ordenes_venta_2025.csv",
+            "action": "ingest_first",
+            "score": 0.927,
+            "why": [
+              "business value 0.85",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 8"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "sales"
+            ]
+          },
+          {
+            "path": "Compras/ordenes_compra_2025.csv",
+            "action": "ingest_first",
+            "score": 0.837,
+            "why": [
+              "business value 0.68",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 6"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "purchasing"
+            ]
+          },
+          {
+            "path": "Inventario/inventario_actual.csv",
+            "action": "ingest_first",
+            "score": 0.792,
+            "why": [
+              "business value 0.59",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 6"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "inventory"
+            ]
+          },
+          {
+            "path": "Manufactura/ordens_produccion.csv",
+            "action": "ingest_first",
+            "score": 0.776,
+            "why": [
+              "business value 0.55",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 6"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "manufacturing"
+            ]
+          },
+          {
+            "path": "Ventas/facturas_cliente_cfdi.csv",
+            "action": "ingest_first",
+            "score": 0.776,
+            "why": [
+              "business value 0.71",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 3"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "accounting",
+              "customers",
+              "sales"
+            ]
+          },
+          {
+            "path": "ERP/erp_core.sqlite",
+            "action": "restricted_ingest",
+            "score": 0.751,
+            "why": [
+              "business value 0.90",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [
+              "sensitive-information review required; ingest only with access controls and masking policy"
+            ],
+            "categories": [
+              "suppliers",
+              "information_technology",
+              "products"
+            ]
+          },
+          {
+            "path": "ERP/Maestros/proveedores_master.csv",
+            "action": "ingest_first",
+            "score": 0.656,
+            "why": [
+              "business value 0.71",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "suppliers"
+            ]
+          },
+          {
+            "path": "BD/crm_ligero.sqlite",
+            "action": "ingest_first",
+            "score": 0.632,
+            "why": [
+              "business value 0.66",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "customers",
+              "sales"
+            ]
+          },
+          {
+            "path": "Documentos/manual_proveedor_epp.docx",
+            "action": "ingest_first",
+            "score": 0.615,
+            "why": [
+              "business value 0.63",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "purchasing",
+              "suppliers"
+            ]
+          },
+          {
+            "path": "Documentos/procedimiento_inventario.md",
+            "action": "ingest_first",
+            "score": 0.615,
+            "why": [
+              "business value 0.63",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "inventory"
+            ]
+          },
+          {
+            "path": "IT/inventario_servidores.xml",
+            "action": "ingest_first",
+            "score": 0.615,
+            "why": [
+              "business value 0.63",
+              "readiness ready",
+              "parser capability partial",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "inventory"
+            ]
+          },
+          {
+            "path": "BD/backup_erp_sql_dump.sql",
+            "action": "restricted_ingest",
+            "score": 0.609,
+            "why": [
+              "business value 0.62",
+              "readiness ready",
+              "parser capability partial",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [
+              "sensitive-information review required; ingest only with access controls and masking policy"
+            ],
+            "categories": [
+              "information_technology",
+              "customers"
+            ]
+          },
+          {
+            "path": "Contratos/contrato_distribucion_sintetica.docx",
+            "action": "ingest",
+            "score": 0.562,
+            "why": [
+              "business value 0.52",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "contracts"
+            ]
+          },
+          {
+            "path": "Finanzas/presupuesto_2026.xlsx",
+            "action": "ingest",
+            "score": 0.56,
+            "why": [
+              "business value 0.52",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "finance"
+            ]
+          },
+          {
+            "path": "Correos/EML/correo_000.eml",
+            "action": "restricted_ingest",
+            "score": 0.525,
+            "why": [
+              "business value 0.45",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [
+              "sensitive-information review required; ingest only with access controls and masking policy"
+            ],
+            "categories": [
+              "corporate_communications"
+            ]
+          },
+          {
+            "path": "IT/integraciones_erp.json",
+            "action": "ingest",
+            "score": 0.514,
+            "why": [
+              "business value 0.43",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "information_technology"
+            ]
+          },
+          {
+            "path": "Catalogos/especificaciones_tecnicas.csv",
+            "action": "ingest",
+            "score": 0.51,
+            "why": [
+              "business value 0.02",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 6"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "uncategorized"
+            ]
+          },
+          {
+            "path": "Recursos_Humanos/nomina_empleados.csv",
+            "action": "restricted_ingest",
+            "score": 0.495,
+            "why": [
+              "business value 0.39",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [
+              "sensitive-information review required; ingest only with access controls and masking policy"
+            ],
+            "categories": [
+              "human_resources",
+              "accounting"
+            ]
+          },
+          {
+            "path": "Imagenes/productos/producto_0.png",
+            "action": "ingest",
+            "score": 0.49,
+            "why": [
+              "business value 0.38",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "products"
+            ]
+          },
+          {
+            "path": "Imagenes/productos/producto_1.png",
+            "action": "ingest",
+            "score": 0.49,
+            "why": [
+              "business value 0.38",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "products"
+            ]
+          },
+          {
+            "path": "Imagenes/productos/producto_2.png",
+            "action": "ingest",
+            "score": 0.49,
+            "why": [
+              "business value 0.38",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "products"
+            ]
+          },
+          {
+            "path": "Imagenes/productos/producto_3.png",
+            "action": "ingest",
+            "score": 0.49,
+            "why": [
+              "business value 0.38",
+              "readiness ready",
+              "parser capability full",
+              "relationship degree 0"
+            ],
+            "blockers": [],
+            "prerequisites": [],
+            "categories": [
+              "products"
+            ]
+          }
+        ],
+        "items_total": 59,
+        "definitions": {
+          "ingest_first": "high value, readable, low risk",
+          "ingest": "good candidate with minor caveats",
+          "restricted_ingest": "contains sensitive patterns; requires access controls and masking policy — never unrestricted ingestion",
+          "repair_then_ingest": "structurally damaged",
+          "skip_duplicate": "exact duplicate of another file",
+          "defer_unsupported": "no parser available yet",
+          "defer": "low current value"
+        },
+        "evidence_level": "INFERRED"
+      }
+    },
+    "limitations": [
+      "Classifications and priorities are heuristic rules; confidence and evidence accompany each result.",
+      "Sampling is bounded: row counts and text statistics may be estimates for large files ('rows_estimate' flags exactness).",
+      "Metadata-only formats (PDF text, legacy Office, PST, 7z/RAR) were identified but not deeply parsed; their content quality is NOT_ASSESSED, not 'good'.",
+      "Archives were listed, never extracted.",
+      "No source file was modified; discovery ran read-only.",
+      "Sensitive-information detection is a first pass over bounded content windows; it is not an exhaustive DLP scan and includes false positives.",
+      "Relationship scores are bounded heuristics (max 0.85), never calibrated probabilities; shared identifiers prove reference, not row correspondence.",
+      "Sections whose analytical stage did not run are marked NOT_EXECUTED — they are unknown, not zero."
+    ]
+  }
+}

@@ -1,0 +1,242 @@
+"""SOPHiE persistent knowledge store (SQLite, schema version 1).
+
+Logical model kept separate from physical storage through this module's
+interface (assignment SOP-007): callers use helpers, never raw SQL strings,
+except through the allowlisted query layer. Transactional generation
+publication (SOP-009): stage runs write generation N+1 and flip the current
+pointer atomically; injected failures roll back completely.
+
+Tables (v1):
+  meta(key,value)                      -- incl. current_gen:<stage>, schema_version
+  enterprise / source / source_snapshot
+  dataset(rel_path, sha256, status)    -- file-level snapshot identity
+  ingestion_run / stage_run / coverage / error_log
+  extracted_record                     -- per-record extraction evidence
+  entity / entity_alias                -- canonical identity (reversible decisions)
+  fact                                 -- entity attributes, current|superseded, bitemporal-ready
+  relationship                         -- verified|candidate|conflicted|rejected
+  evidence                             -- record locators + content hashes
+"""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import time
+from pathlib import Path
+
+SCHEMA_VERSION = 1
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS enterprise (
+  id TEXT PRIMARY KEY, name TEXT, created_at TEXT);
+
+CREATE TABLE IF NOT EXISTS source (
+  id INTEGER PRIMARY KEY, enterprise_id TEXT NOT NULL REFERENCES enterprise(id),
+  system TEXT NOT NULL, description TEXT,
+  UNIQUE(enterprise_id, system));
+
+CREATE TABLE IF NOT EXISTS source_snapshot (
+  id INTEGER PRIMARY KEY, enterprise_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK(kind IN ('full','partial')),
+  eddie_scan_id INTEGER, inventory_revision INTEGER,
+  discovery_status TEXT NOT NULL,          -- completed | partial (never 'complete' beyond input truth)
+  unresolved_errors INTEGER NOT NULL DEFAULT 0,
+  report_path TEXT, corpus_digest TEXT, taken_at TEXT,
+  UNIQUE(enterprise_id, eddie_scan_id, corpus_digest));
+
+CREATE TABLE IF NOT EXISTS dataset (
+  id INTEGER PRIMARY KEY, snapshot_id INTEGER NOT NULL REFERENCES source_snapshot(id),
+  rel_path TEXT NOT NULL, detected_type TEXT, sha256 TEXT NOT NULL,
+  size INTEGER, status TEXT NOT NULL,      -- ok | error | unsupported | deferred
+  error_type TEXT, notes_json TEXT,
+  UNIQUE(snapshot_id, rel_path));
+
+CREATE TABLE IF NOT EXISTS ingestion_run (
+  id INTEGER PRIMARY KEY, snapshot_id INTEGER, started_at TEXT, finished_at TEXT,
+  status TEXT, stats_json TEXT, coverage TEXT);
+
+CREATE TABLE IF NOT EXISTS stage_run (
+  id INTEGER PRIMARY KEY, run_id INTEGER, stage TEXT NOT NULL, generation INTEGER,
+  status TEXT, disposition TEXT,           -- ran | skipped | failed
+  analytical_outcome TEXT,                 -- completed | completed_partial | failed
+  stats_json TEXT, started_at TEXT, finished_at TEXT);
+
+CREATE TABLE IF NOT EXISTS coverage (
+  id INTEGER PRIMARY KEY, run_id INTEGER, stage TEXT, dataset_id INTEGER,
+  status TEXT,                             -- complete | partial | failed | unsupported
+  observed INTEGER DEFAULT 0, extracted INTEGER DEFAULT 0,
+  rejected INTEGER DEFAULT 0, skipped INTEGER DEFAULT 0,
+  structural INTEGER DEFAULT 0,            -- header rows: read, not records
+  reasons_json TEXT, duration_seconds REAL, method TEXT, method_version TEXT);
+
+CREATE TABLE IF NOT EXISTS error_log (
+  enterprise_id TEXT,
+  id INTEGER PRIMARY KEY, run_id INTEGER, stage TEXT, rel_path TEXT, record_no INTEGER,
+  error_type TEXT, message TEXT, created_at TEXT);   -- messages must be sanitized
+
+CREATE TABLE IF NOT EXISTS extracted_record (
+  id INTEGER PRIMARY KEY, dataset_id INTEGER NOT NULL, run_id INTEGER,
+  record_no INTEGER NOT NULL, sheet TEXT, locator TEXT,
+  row_hash TEXT NOT NULL, payload_json TEXT NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('ok','rejected','skipped')),
+  reason TEXT,
+  UNIQUE(dataset_id, sheet, record_no));
+
+CREATE TABLE IF NOT EXISTS entity (
+  id INTEGER PRIMARY KEY, enterprise_id TEXT NOT NULL,
+  etype TEXT NOT NULL, canonical_key TEXT NOT NULL,
+  display_name TEXT, status TEXT NOT NULL DEFAULT 'active',  -- active|merged_into|revoked
+  merged_into INTEGER REFERENCES entity(id),
+  created_run INTEGER, first_seen TEXT, updated_at TEXT,
+  UNIQUE(enterprise_id, etype, canonical_key));
+
+CREATE TABLE IF NOT EXISTS entity_alias (
+  id INTEGER PRIMARY KEY, entity_id INTEGER NOT NULL REFERENCES entity(id),
+  enterprise_id TEXT NOT NULL,
+  source_system TEXT NOT NULL, id_type TEXT NOT NULL,
+  raw_value TEXT NOT NULL, normalized_value TEXT NOT NULL,
+  decision TEXT NOT NULL,                  -- confirmed|candidate|rejected|conflicted
+  method TEXT, evidence_id INTEGER, created_at TEXT, revoked_at TEXT,
+  revoked_by INTEGER);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_entity_key
+  ON entity(enterprise_id, etype, canonical_key);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_alias_active
+  ON entity_alias(enterprise_id, source_system, id_type, normalized_value)
+  WHERE revoked_at IS NULL AND decision='confirmed';
+
+CREATE TABLE IF NOT EXISTS entity_candidate (
+  id INTEGER PRIMARY KEY, enterprise_id TEXT NOT NULL,
+  entity_a INTEGER NOT NULL REFERENCES entity(id), entity_b INTEGER NOT NULL REFERENCES entity(id),
+  basis TEXT NOT NULL, score REAL, evidence_id INTEGER,
+  status TEXT NOT NULL DEFAULT 'candidate',   -- candidate|confirmed|rejected
+  created_at TEXT, decided_at TEXT, decided_by TEXT,
+  UNIQUE(entity_a, entity_b, basis));
+
+CREATE TABLE IF NOT EXISTS fact (
+  id INTEGER PRIMARY KEY, enterprise_id TEXT NOT NULL,
+  entity_id INTEGER NOT NULL REFERENCES entity(id),
+  attr TEXT NOT NULL, value_json TEXT, value_type TEXT, unit TEXT,
+  currency TEXT, transform TEXT,            -- provenance: rule applied
+  value_status TEXT,                       -- null|empty|zero|value|missing|invalid (preserved)
+  status TEXT NOT NULL DEFAULT 'current',  -- current|superseded|retracted
+  supersedes_id INTEGER REFERENCES fact(id),
+  generation INTEGER NOT NULL,
+  provenance_id INTEGER, effective_from TEXT, effective_to TEXT,  -- NULL = unknown
+  observed_at TEXT,
+  acl TEXT DEFAULT 'internal');
+CREATE UNIQUE INDEX IF NOT EXISTS ux_fact_current
+  ON fact(entity_id, attr) WHERE status='current';
+
+CREATE TABLE IF NOT EXISTS relationship (
+  id INTEGER PRIMARY KEY, enterprise_id TEXT NOT NULL,
+  rel_type TEXT NOT NULL, src_entity INTEGER NOT NULL REFERENCES entity(id),
+  dst_entity INTEGER NOT NULL REFERENCES entity(id),
+  status TEXT NOT NULL,                    -- verified|candidate|conflicted|rejected|superseded
+  method TEXT NOT NULL, score REAL,
+  generation INTEGER NOT NULL,
+  evidence_id INTEGER REFERENCES evidence(id),
+  dataset_ref TEXT, record_ref TEXT,
+  acl TEXT DEFAULT 'internal',
+  created_at TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_rel_active
+  ON relationship(enterprise_id, rel_type, src_entity, dst_entity)
+  WHERE status IN ('verified','candidate');
+CREATE INDEX IF NOT EXISTS ix_rel_generation ON relationship(generation);
+
+CREATE TABLE IF NOT EXISTS evidence (
+  id INTEGER PRIMARY KEY,
+  dataset_id INTEGER, rel_path TEXT, sheet TEXT, record_no INTEGER, locator TEXT,
+  content_sha256 TEXT, extraction_version TEXT,
+  normalization_rule TEXT, method TEXT,
+  observed_at TEXT, quality TEXT,          -- source_record | derived
+  authorization TEXT DEFAULT 'internal',
+  detail_json TEXT);
+
+CREATE TABLE IF NOT EXISTS ontology (
+  id INTEGER PRIMARY KEY, name TEXT, version TEXT, digest TEXT, loaded_at TEXT,
+  path TEXT, UNIQUE(name, version));
+
+CREATE TABLE IF NOT EXISTS knowledge_generation (
+  id INTEGER PRIMARY KEY, stage TEXT NOT NULL, generation INTEGER NOT NULL,
+  status TEXT NOT NULL,                     -- building | committed | abandoned
+  started_at TEXT, committed_at TEXT, stats_json TEXT,
+  UNIQUE(stage, generation));
+"""
+
+
+class Store:
+    def __init__(self, path: str | Path):
+        self.path = str(path)
+        self.con = sqlite3.connect(self.path)
+        self.con.row_factory = sqlite3.Row
+        self.con.execute("PRAGMA foreign_keys=ON")
+        self.con.execute("PRAGMA journal_mode=DELETE")   # plain journal; auditable
+        self._init()
+
+    def _init(self):
+        cur = self.con.execute("PRAGMA user_version")
+        v = cur.fetchone()[0]
+        if v == 0:
+            with self.con:
+                self.con.executescript(SCHEMA)
+                self.con.execute("PRAGMA user_version=1")
+                self.set_meta("schema_version", "1")
+        elif v > SCHEMA_VERSION:
+            raise RuntimeError(f"database schema v{v} newer than software v{SCHEMA_VERSION}")
+        # v1: no migrations yet; future: elif v == 1: ...; PRAGMA user_version=2
+
+    # ---- meta / generations -------------------------------------------------
+    def set_meta(self, key: str, value):
+        with self.con:
+            self.con.execute("INSERT INTO meta(key,value) VALUES(?,?)"
+                             " ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                             (key, str(value)))
+
+    def get_meta(self, key: str, default=None):
+        row = self.con.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        return row["value"] if row else default
+
+    def begin_generation(self, stage: str) -> int:
+        cur = self.con.execute(
+            "SELECT COALESCE(MAX(generation),0)+1 g FROM knowledge_generation WHERE stage=?",
+            (stage,))
+        g = cur.fetchone()["g"]
+        with self.con:
+            self.con.execute(
+                "INSERT INTO knowledge_generation(stage,generation,status,started_at)"
+                " VALUES(?,?, 'building', datetime('now'))", (stage, g))
+        return g
+
+    def commit_generation(self, stage: str, generation: int, stats: dict | None = None):
+        with self.con:
+            self.con.execute(
+                "UPDATE knowledge_generation SET status='committed', committed_at=datetime('now'),"
+                " stats_json=? WHERE stage=? AND generation=?",
+                (json.dumps(stats or {}), stage, generation))
+            self.set_meta(f"current_gen:{stage}", generation)
+
+    def abandon_generation(self, stage: str, generation: int):
+        with self.con:
+            self.con.execute(
+                "UPDATE knowledge_generation SET status='abandoned' WHERE stage=? AND generation=?",
+                (stage, generation))
+
+    def current_generation(self, stage: str) -> int | None:
+        v = self.get_meta(f"current_gen:{stage}")
+        return int(v) if v is not None else None
+
+    # ---- fault injection (SOP-009 recovery tests) ---------------------------
+    def fault(self, point: str):
+        env = os.environ.get("SOPHIE_FAULT_AT", "")
+        if env and env == point:
+            raise RuntimeError(f"injected fault at {point}")
+
+    def close(self):
+        self.con.close()
+
+    # ---- convenience --------------------------------------------------------
+    def now(self) -> str:
+        return time.strftime("%Y-%m-%dT%H:%M:%S%z")

@@ -1,0 +1,11 @@
+cliente_id,razon_social,alta_fecha,calle,ciudad,estado,cp,email_contacto,telefono
+SYN-CLI-1000,SYN-CLI-1000 Distribuidora Portuaria S.A. de C.V.,2025-01-06,Cerrada Inexistente 100,Veracruz,VER,910000,contacto0@sinteticos.example,2721131443
+SYN-CLI-1001,SYN-CLI-1001 Distribuidora Del Norte S.A. de C.V.,2025-01-13,Av. Ficticia 101,Veracruz,VER,910001,contacto1@sinteticos.example,2204424432
+SYN-CLI-1002,SYN-CLI-1002 Distribuidora Metalflux S.A. de C.V.,2025-01-20,Calle Sintetica 102,Veracruz,VER,910002,contacto2@sinteticos.example,2229857607
+SYN-CLI-1003,SYN-CLI-1003 Distribuidora Bahia S.A. de C.V.,2025-01-27,Cerrada Inexistente 103,Veracruz,VER,910003,contacto3@sinteticos.example,2367242202
+SYN-CLI-1004,SYN-CLI-1004 Distribuidora Centro-Occidente S.A. de C.V.,2025-02-03,Calle Sintetica 104,Veracruz,VER,910004,contacto4@sinteticos.example,2806626910
+SYN-CLI-1005,SYN-CLI-1005 Distribuidora Peninsular S.A. de C.V.,2025-02-10,Calle Sintetica 105,Veracruz,VER,910005,contacto5@sinteticos.example,2572275644
+SYN-CLI-1006,SYN-CLI-1006 Distribuidora Aceros Reunidos S.A. de C.V.,2025-02-17,Cerrada Inexistente 106,Veracruz,VER,910006,contacto6@sinteticos.example,2574039332
+SYN-CLI-1007,SYN-CLI-1007 Distribuidora Constructiva S.A. de C.V.,2025-02-24,Cerrada Inexistente 107,Veracruz,VER,910007,contacto7@sinteticos.example,2581138211
+SYN-CLI-1008,SYN-CLI-1008 Distribuidora Energiamax S.A. de C.V.,2025-03-03,Av. Ficticia 108,Veracruz,VER,910008,contacto8@sinteticos.example,2747694146
+SYN-CLI-1009,SYN-CLI-1009 Distribuidora Agroindustrias S.A. de C.V.,2025-03-10,Calle Sintetica 109,Veracruz,VER,910009,contacto9@sinteticos.example,2105979336

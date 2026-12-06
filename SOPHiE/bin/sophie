@@ -1,0 +1,5 @@
+#!/bin/sh
+# SOPHiE launcher — invoke directly, not through `python`.
+# SOPHiE: Connect everything your enterprise knows.  Powered by GLINX.
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+exec python3 -m sophie.cli "$@"
