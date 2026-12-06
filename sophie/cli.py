@@ -73,6 +73,21 @@ def cmd_validate(args):
              "contract": "eddie_sophie_contract_v1"}, EXIT_OK)
 
 
+def cmd_graph(args):
+    from .reports.graph_html import render_graph_html
+    store = _open_store(args)
+    try:
+        out = Path(args.out)
+        if out.is_dir():
+            out = out / "sophie_graph.html"
+        summary = render_graph_html(store, args.enterprise, out,
+                                    focus_entity=args.entity,
+                                    max_nodes=args.max_nodes)
+        return ({"ok": True, **summary}, EXIT_OK)
+    finally:
+        store.close()
+
+
 def cmd_folded(args):
     raise UsageError(
         f"'{args.command}' is not a separate stage in this release: "
@@ -310,11 +325,13 @@ def cmd_report(args):
     try:
         api = QueryAPI(store, args.enterprise)
         cur = store.con
+        ent = args.enterprise
         rel_types = dict(cur.execute(
-            "SELECT rel_type, COUNT(*) FROM relationship WHERE status='verified'"
-            " GROUP BY 1"))
+            "SELECT rel_type, COUNT(*) FROM relationship WHERE"
+            " enterprise_id=? AND status='verified' GROUP BY 1", (ent,)))
         etypes = dict(cur.execute(
-            "SELECT etype, COUNT(*) FROM entity GROUP BY 1"))
+            "SELECT etype, COUNT(*) FROM entity WHERE enterprise_id=?"
+            " GROUP BY 1", (ent,)))
         data = {
             "engine": "sophie", "version": __version__,
             "enterprise": args.enterprise,
@@ -323,19 +340,25 @@ def cmd_report(args):
             "entities_total": sum(etypes.values()),
             "relationships_verified_by_type": rel_types,
             "relationships_total_verified": sum(rel_types.values()),
+            "identity_candidates_open": cur.execute(
+                "SELECT COUNT(*) FROM entity_candidate WHERE enterprise_id=?"
+                " AND status='candidate'", (ent,)).fetchone()[0],
             "facts_current": cur.execute(
-                "SELECT COUNT(*) FROM fact WHERE status='current'").fetchone()[0],
+                "SELECT COUNT(*) FROM fact WHERE enterprise_id=?"
+                " AND status='current'", (ent,)).fetchone()[0],
             "facts_superseded": cur.execute(
-                "SELECT COUNT(*) FROM fact WHERE status='superseded'").fetchone()[0],
+                "SELECT COUNT(*) FROM fact WHERE enterprise_id=?"
+                " AND status='superseded'", (ent,)).fetchone()[0],
             "facts_retracted": cur.execute(
-                "SELECT COUNT(*) FROM fact WHERE status='retracted'").fetchone()[0],
+                "SELECT COUNT(*) FROM fact WHERE enterprise_id=?"
+                " AND status='retracted'", (ent,)).fetchone()[0],
             "reference_gaps": dict(cur.execute(
                 "SELECT substr(message,1,instr(message,' id ')-1),"
-                " COUNT(*) FROM error_log WHERE error_type='reference_gap'"
-                " GROUP BY 1")),
+                " COUNT(*) FROM error_log WHERE enterprise_id=?"
+                " AND error_type='reference_gap' GROUP BY 1", (ent,))),
             "conflicted_attributes": cur.execute(
-                "SELECT COUNT(*) FROM error_log WHERE error_type='fact_conflict'"
-            ).fetchone()[0],
+                "SELECT COUNT(*) FROM error_log WHERE enterprise_id=?"
+                " AND error_type='fact_conflict'", (ent,)).fetchone()[0],
             "coverage": api.coverage()["data"]["rows"],
         }
         out_dir = Path(args.out)
@@ -347,6 +370,8 @@ def cmd_report(args):
               f"- generation: {data['freshness']['provenance']['generation']}",
               f"- entities: {data['entities_total']}",
               f"- verified relationships: {data['relationships_total_verified']}",
+              f"- identity candidates open (NOT verified): "
+              f"{data['identity_candidates_open']}",
               f"- facts current: {data['facts_current']}",
               f"- reference gaps: {data['reference_gaps']}",
               f"- conflicted attributes: {data['conflicted_attributes']}",
@@ -451,6 +476,14 @@ def build_parser():
     sp.add_argument("--out", required=True)
     common(sp)
     sp.set_defaults(fn=cmd_report)
+
+    sp = sub.add_parser("graph", help="self-contained bounded HTML graph")
+    sp.add_argument("--out", required=True)
+    sp.add_argument("--entity", type=int, default=None,
+                    help="focus entity id (default: first Customer)")
+    sp.add_argument("--max-nodes", type=int, default=250)
+    common(sp)
+    sp.set_defaults(fn=cmd_graph)
 
     # Documented SOP-012 deviation: normalize/connect are NOT separate stages
     # (they run inside atomic 'build'); the commands exist so the documented

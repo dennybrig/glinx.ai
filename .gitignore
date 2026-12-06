@@ -14,4 +14,10 @@ hermes_session_backup.json
 reports/*
 !reports/SOPHiE_v0.1.0_ACCEPTANCE.md
 !reports/bench_sophie_v010.json
+!reports/SOPHIE_BUSINESS_QUERIES.json
+!reports/SOPHIE_BUSINESS_QUERIES.md
+!reports/SOPHIE_FABRIC_REPORT.json
+!reports/fabric/
+!reports/fabric/*
+!reports/graph.html
 scratch/
