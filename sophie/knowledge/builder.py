@@ -179,10 +179,11 @@ def _do_build(store, snap, mapping, rules, ids, gen, stats, seen_facts, seen_rel
                     if rid is None:
                         stats["rows_no_id"] += 1
                         store.con.execute(
-                            "INSERT INTO error_log(stage,rel_path,record_no,"
+                            "INSERT INTO error_log(enterprise_id,stage,rel_path,record_no,"
                             "error_type,message,created_at)"
-                            " VALUES('build',?,?, 'missing_id_column',?,datetime('now'))",
-                            (rel, row["record_no"],
+                            " VALUES(?,'build',?,?, 'missing_id_column',?,"
+                            "datetime('now'))",
+                            (mapping["enterprise_id"], rel, row["record_no"],
                              f"id source column {missing!r} empty/missing"))
                         continue
                     etype = espec["type"]
@@ -224,9 +225,10 @@ def _do_build(store, snap, mapping, rules, ids, gen, stats, seen_facts, seen_rel
         if len(distinct) > 1:
             stats["facts_conflicted"] += 1
             store.con.execute(
-                "INSERT INTO error_log(stage,rel_path,error_type,message,"
-                "created_at) VALUES('build',?,'fact_conflict',?,datetime('now'))",
-                (f"entity:{ent_id}:{attr}",
+                "INSERT INTO error_log(enterprise_id,stage,rel_path,error_type,"
+                "message,created_at)"
+                " VALUES(?,'build',?,'fact_conflict',?,datetime('now'))",
+                (mapping["enterprise_id"], f"entity:{ent_id}:{attr}",
                  f"{len(usable)} assertions with {len(distinct)} distinct usable "
                  f"values; first in source order retained: "
                  f"{json.dumps(winner.value, ensure_ascii=False, default=str)[:80]!r}"))
@@ -287,9 +289,11 @@ def _apply_rule(store, enterprise_id, rule, payload, row, row_ent, ev_id, gen,
         if dst is None:
             stats["reference_gaps"] += 1
             store.con.execute(
-                "INSERT INTO error_log(stage,rel_path,record_no,error_type,message,"
-                "created_at) VALUES('connect',?,?, 'reference_gap',?,datetime('now'))",
-                (rule["dataset"], row["record_no"],
+                "INSERT INTO error_log(enterprise_id,stage,rel_path,record_no,"
+                "error_type,message,created_at)"
+                " VALUES(?,'connect',?,?, 'reference_gap',?,"
+                "datetime('now'))",
+                (enterprise_id, rule["dataset"], row["record_no"],
                  f"{dst_type} id {str(dv)[:60]!r} referenced but unknown"))
             return
     if src == dst:
@@ -328,9 +332,10 @@ def _store_fact(store, enterprise_id, ent_id, attr, nv, gen, ev_id, stats,
         if cur["generation"] == gen and not (cur_absent and not absent):
             stats["facts_conflicted"] += 1
             store.con.execute(
-                "INSERT INTO error_log(stage,rel_path,error_type,message,created_at)"
-                " VALUES('build',?,'fact_conflict',?,datetime('now'))",
-                (f"entity:{ent_id}:{attr}",
+                "INSERT INTO error_log(enterprise_id,stage,rel_path,error_type,"
+                "message,created_at)"
+                " VALUES(?,'build',?,'fact_conflict',?,datetime('now'))",
+                (enterprise_id, f"entity:{ent_id}:{attr}",
                  f"sources disagree within one generation: "
                  f"{cur['value_json'][:80]!r} vs {value_json[:80]!r}"))
             return

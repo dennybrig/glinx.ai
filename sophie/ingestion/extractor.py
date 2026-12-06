@@ -21,27 +21,55 @@ def _row_hash(rec: dict) -> str:
 
 def extract_dataset(store, run_id: int, corpus_root: Path, dataset_id: int,
                     rel_path: str, dtype: str, *,
-                    max_records: int = 2_000_000, max_files: int | None = None) -> dict:
+                    max_records: int = 2_000_000, max_files: int | None = None,
+                    max_file_bytes: int | None = None,
+                    enterprise_id: str | None = None) -> dict:
     t0 = __import__("time").perf_counter()
     try:
         p = safe_resolve(corpus_root, rel_path)
     except SecurityError as e:
         store.con.execute(
-            "INSERT INTO error_log(run_id,stage,rel_path,error_type,message,created_at)"
-            " VALUES(?,?,?,?,?,datetime('now'))",
-            (run_id, "extract", rel_path, "security_refused", str(e)))
+            "INSERT INTO error_log(enterprise_id,run_id,stage,rel_path,"
+            "error_type,message,created_at) VALUES(?,?,?,?,?,?,datetime('now'))",
+            (enterprise_id, run_id, "extract", rel_path,
+             "security_refused", str(e)))
         return {"status": "failed", "error_type": "security_refused",
                 "observed": 0, "extracted": 0, "rejected": 0, "skipped": 0,
                 "structural": 0}
-    if dtype not in SUPPORTED:
+    if max_file_bytes is not None:
+        try:
+            size = p.stat().st_size
+        except OSError:
+            size = None
+        if size is not None and size > max_file_bytes:
+            res = ExtractResult(status="partial")
+            res.error_type = "budget:max_file_size"
+            res.reason("budget:max_file_size")
+        elif dtype not in SUPPORTED:
+            res = ExtractResult(status="unsupported")
+            res.reason("unsupported_format")
+        else:
+            res = extract(dtype, p, max_records=max_records)
+    elif dtype not in SUPPORTED:
         res = ExtractResult(status="unsupported")
         res.reason("unsupported_format")
     else:
         res = extract(dtype, p, max_records=max_records)
+    from ..security.policy import scrub_record
     with store.con:
         # replace this dataset's records for the current dataset (idempotent)
         store.con.execute("DELETE FROM extracted_record WHERE dataset_id=?", (dataset_id,))
         for i, rec in enumerate(res.records):
+            rec, events = scrub_record(rec)
+            res.records[i] = rec          # callers only ever see scrubbed data
+            for ev in events:
+                res.reason(f"sensitive_excluded:{ev['kind']}")
+                store.con.execute(
+                    "INSERT INTO error_log(enterprise_id,run_id,stage,"
+                    "rel_path,error_type,message,created_at)"
+                    " VALUES(?,?,?,?,?,?,datetime('now'))",
+                    (enterprise_id, run_id, "extract", rel_path, "sensitive_excluded",
+                     json.dumps({**ev, "row": i})))
             store.con.execute(
                 "INSERT OR REPLACE INTO extracted_record(dataset_id,run_id,record_no,"
                 " locator,row_hash,payload_json,status) VALUES(?,?,?,?,?,?,'ok')",
@@ -57,20 +85,28 @@ def extract_dataset(store, run_id: int, corpus_root: Path, dataset_id: int,
              res.duration_seconds, "extractor", EXTRACTION_VERSION))
         if res.error_type:
             store.con.execute(
-                "INSERT INTO error_log(run_id,stage,rel_path,error_type,message,created_at)"
-                " VALUES(?,?,?,?,?,datetime('now'))",
-                (run_id, "extract", rel_path, res.error_type, res.error_type))
+                "INSERT INTO error_log(enterprise_id,run_id,stage,rel_path,"
+                "error_type,message,created_at)"
+                " VALUES(?,?,?,?,?,?,datetime('now'))",
+                (enterprise_id, run_id, "extract", rel_path, res.error_type,
+                 res.error_type))
     return {"status": res.status, "observed": res.observed, "extracted": res.extracted,
             "rejected": res.rejected, "skipped": res.skipped,
             "structural": res.structural, "reasons": res.reasons}
 
 
 def run_extraction(store, snapshot_id: int, run_id: int, corpus_root: Path, *,
-                   max_records: int = 2_000_000, only_changed: bool = True) -> dict:
+                   max_records: int = 2_000_000, only_changed: bool = True,
+                   max_file_bytes: int | None = None) -> dict:
     """Extract all datasets of a snapshot. Returns stage stats with honest
     overall status (any partial/failed → partial)."""
     from .importer import snapshot_files
     gen = store.begin_generation("extract")
+    enterprise_of = store.con.execute(
+        "SELECT enterprise_id FROM source_snapshot WHERE id=?",
+        (snapshot_id,)).fetchone()
+    enterprise_of = (enterprise_of["enterprise_id"] if enterprise_of
+                     else None)
     files = snapshot_files(store, snapshot_id)
     totals: dict = {"observed": 0, "extracted": 0, "rejected": 0, "skipped": 0,
                     "structural": 0,
@@ -84,7 +120,10 @@ def run_extraction(store, snapshot_id: int, run_id: int, corpus_root: Path, *,
                 continue
             store.fault(f"extract:{rel}")
             stats = extract_dataset(store, run_id, corpus_root, ds_id, rel,
-                                    _detect_type(store, ds_id), max_records=max_records)
+                                    _detect_type(store, ds_id),
+                                    max_records=max_records,
+                                    max_file_bytes=max_file_bytes,
+                                    enterprise_id=enterprise_of)
             for k in ("observed", "extracted", "rejected", "skipped",
                       "structural"):
                 totals[k] += stats[k]

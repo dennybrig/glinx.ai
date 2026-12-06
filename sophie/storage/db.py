@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS coverage (
   reasons_json TEXT, duration_seconds REAL, method TEXT, method_version TEXT);
 
 CREATE TABLE IF NOT EXISTS error_log (
+  enterprise_id TEXT,
   id INTEGER PRIMARY KEY, run_id INTEGER, stage TEXT, rel_path TEXT, record_no INTEGER,
   error_type TEXT, message TEXT, created_at TEXT);   -- messages must be sanitized
 

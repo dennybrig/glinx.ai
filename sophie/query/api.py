@@ -84,17 +84,22 @@ class QueryAPI:
                        " evidence of deletion")
         return out
 
-    def _resolve_entity(self, entity_id: int) -> int:
+    def _resolve_entity(self, entity_id: int) -> int | None:
+        """Follow merged_into chains WITHIN this enterprise only. Returns
+        None when the entity is not visible to this enterprise — cross-
+        enterprise existence is never disclosed (no 'not found in other
+        tenant' oracle)."""
         seen, cur_id = set(), entity_id
         while True:
             if cur_id in seen:
                 raise QueryError("merge cycle")
             seen.add(cur_id)
             row = self.store.con.execute(
-                "SELECT status, merged_into FROM entity WHERE id=?",
-                (cur_id,)).fetchone()
+                "SELECT status, merged_into FROM entity"
+                " WHERE id=? AND enterprise_id=?",
+                (cur_id, self.ent)).fetchone()
             if row is None:
-                raise QueryError(f"entity {entity_id} not found")
+                return None
             if row["status"] == "merged_into" and row["merged_into"]:
                 cur_id = row["merged_into"]
                 continue
@@ -133,10 +138,14 @@ class QueryAPI:
 
     def get_entity(self, entity_id: int) -> dict:
         resolved = self._resolve_entity(entity_id)
+        if resolved is None:
+            return self._no_data("get_entity",
+                                 "no such entity in this enterprise")
         row = self.store.con.execute(
             "SELECT id, etype, canonical_key, display_name, status,"
-            " first_seen, updated_at FROM entity WHERE id=?",
-            (resolved,)).fetchone()
+            " first_seen, updated_at FROM entity"
+            " WHERE id=? AND enterprise_id=?",
+            (resolved, self.ent)).fetchone()
         facts = self.store.con.execute(
             "SELECT attr, value_json, value_type, unit, currency, transform,"
             " value_status, generation FROM fact"
@@ -144,7 +153,8 @@ class QueryAPI:
             (resolved,)).fetchall()
         conflicts = self.store.con.execute(
             "SELECT message FROM error_log WHERE error_type='fact_conflict'"
-            " AND rel_path LIKE ?", (f"entity:{resolved}:%",)).fetchall()
+            " AND enterprise_id=? AND rel_path LIKE ?",
+            (self.ent, f"entity:{resolved}:%")).fetchall()
         history = self.store.con.execute(
             "SELECT COUNT(*) FROM fact WHERE entity_id=?"
             " AND status IN ('superseded','retracted')",
@@ -177,6 +187,9 @@ class QueryAPI:
                              {"canonical_entity_id": None}, "no_data",
                              ["identifier not registered; no entity invented"])
         resolved = self._resolve_entity(row["entity_id"])
+        if resolved is None:
+            return self._no_data("resolve_source_identifier",
+                                 "alias points to an invisible entity")
         return self._env("resolve_source_identifier",
                          {"canonical_entity_id": resolved,
                           "source_decision": row["decision"],
@@ -190,6 +203,9 @@ class QueryAPI:
         depth = min(int(depth), MAX_DEPTH)
         limit = _bounded(limit)
         resolved = self._resolve_entity(entity_id)
+        if resolved is None:
+            return self._no_data("traverse",
+                                 "no such entity in this enterprise")
         statuses = ["verified"] + (["candidate"] if include_candidates else [])
         nodes: dict[int, dict] = {resolved: self._node(resolved)}
         edges: list[dict] = []
@@ -244,10 +260,15 @@ class QueryAPI:
         return [dict(r) for r in self.store.con.execute(sql, params)]
 
     def evidence(self, evidence_id: int) -> dict:
+        # enterprise scoping: evidence linked to a dataset must belong to
+        # this enterprise's snapshots; unlinked (derived) rows carry no
+        # tenant raw material and remain readable.
         row = self.store.con.execute(
-            "SELECT e.*, d.snapshot_id FROM evidence e"
-            " LEFT JOIN dataset d ON e.dataset_id=d.id WHERE e.id=?",
-            (evidence_id,)).fetchone()
+            "SELECT e.*, d.snapshot_id, s.enterprise_id FROM evidence e"
+            " LEFT JOIN dataset d ON e.dataset_id=d.id"
+            " LEFT JOIN source_snapshot s ON d.snapshot_id=s.id"
+            " WHERE e.id=? AND (s.enterprise_id IS NULL OR s.enterprise_id=?)",
+            (evidence_id, self.ent)).fetchone()
         if not row:
             return self._env("evidence", None, "no_data")
         return self._env("evidence", dict(row))
@@ -440,15 +461,17 @@ class QueryAPI:
         limit = _bounded(limit)
         gaps = self.store.con.execute(
             "SELECT substr(message,1,instr(message,' id ')-1) AS target_type,"
-            " COUNT(*) AS n FROM error_log WHERE error_type='reference_gap'"
-            " GROUP BY target_type").fetchall()
+            " COUNT(*) AS n FROM error_log"
+            " WHERE error_type='reference_gap' AND enterprise_id=?"
+            " GROUP BY target_type", (self.ent,)).fetchall()
         samples = self.store.con.execute(
             "SELECT rel_path, record_no, message FROM error_log"
-            " WHERE error_type='reference_gap' ORDER BY id LIMIT ?",
-            (limit,)).fetchall()
+            " WHERE error_type='reference_gap' AND enterprise_id=?"
+            " ORDER BY id LIMIT ?", (self.ent, limit)).fetchall()
         conflicts = self.store.con.execute(
-            "SELECT COUNT(*) n FROM error_log WHERE error_type='fact_conflict'"
-        ).fetchone()["n"]
+            "SELECT COUNT(*) n FROM error_log WHERE error_type"
+            "='fact_conflict' AND enterprise_id=?",
+            (self.ent,)).fetchone()["n"]
         return self._env("view_unresolved_references", {
             "gaps_by_target_type": {g["target_type"]: g["n"] for g in gaps},
             "conflicted_attributes": conflicts,

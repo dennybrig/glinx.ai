@@ -98,8 +98,9 @@ def import_snapshot(store, report_path: Path, corpus_root: Path,
                  (corpus / rel).stat().st_size, status))
         for p in problems:
             store.con.execute(
-                "INSERT INTO error_log(stage,error_type,message,created_at)"
-                " VALUES('import','contract_mismatch',?,?)", (p, run_t))
+                "INSERT INTO error_log(enterprise_id,stage,error_type,"
+                "message,created_at) VALUES(?,?,?,?,?)",
+                (enterprise_id, 'import', 'contract_mismatch', p, run_t))
     if problems:
         raise ContractError(problems)
     return snap_id

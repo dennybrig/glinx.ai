@@ -155,7 +155,8 @@ def cmd_ingest(args):
         _progress(args, f"extracting snapshot {snap} from {args.corpus}")
         _interrupt_hook("extract", args)
         stats = run_extraction(store, snap, run, Path(args.corpus),
-                               max_records=args.max_records)
+                               max_records=args.max_records,
+                               max_file_bytes=args.max_file_mb * 1_048_576)
         store.con.execute(
             "UPDATE ingestion_run SET status=?, finished_at=?, stats_json=?"
             " WHERE id=?", (stats["status"], store.now(),
@@ -185,7 +186,8 @@ def cmd_build(args):
         _progress(args, "stage ingest (extract)")
         _interrupt_hook("extract", args)
         ex = run_extraction(store, snap, run, Path(args.corpus),
-                            max_records=args.max_records)
+                            max_records=args.max_records,
+                            max_file_bytes=args.max_file_mb * 1_048_576)
         _progress(args, f"extracted {ex['extracted']}/{ex['observed']} records"
                   f" from {ex['datasets_ok']} complete datasets"
                   f" ({ex['datasets_partial']} partial,"
@@ -394,6 +396,8 @@ def build_parser():
     sp.add_argument("--corpus", required=True)
     sp.add_argument("--snapshot", type=int)
     sp.add_argument("--max-records", type=int, default=2_000_000)
+    sp.add_argument("--max-file-mb", type=int, default=512,
+                    help="extract files up to this size; larger → partial")
     common(sp)
     sp.set_defaults(fn=cmd_ingest)
 
@@ -404,6 +408,8 @@ def build_parser():
     sp.add_argument("--mapping", default=str(DEFAULT_MAPPING))
     sp.add_argument("--kind", choices=("full", "partial"), default="full")
     sp.add_argument("--max-records", type=int, default=2_000_000)
+    sp.add_argument("--max-file-mb", type=int, default=512,
+                    help="extract files up to this size; larger → partial")
     common(sp)
     sp.set_defaults(fn=cmd_build)
 
