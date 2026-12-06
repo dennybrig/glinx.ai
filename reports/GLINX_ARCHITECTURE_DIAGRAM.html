@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GLINX Three-Engine Architecture — EvA v0.1.0</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #020617; color: #e2e8f0;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    padding: 32px 20px; min-height: 100vh;
+  }
+  .header { max-width: 1180px; margin: 0 auto 20px; display: flex;
+            align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #34d399;
+         animation: pulse 2.2s infinite; align-self: center; }
+  @keyframes pulse { 0%,100% {opacity:1;} 50% {opacity:.35;} }
+  h1 { font-size: 20px; font-weight: 600; color: #f1f5f9; }
+  .subtitle { font-size: 12px; color: #64748b; }
+  .stage { max-width: 1180px; margin: 0 auto; border: 1px solid #1e293b;
+           border-radius: 12px; background: #0b1120; padding: 8px; }
+  svg { width: 100%; height: auto; display: block; }
+  .cards { max-width: 1180px; margin: 20px auto; display: grid;
+           grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .card { border: 1px solid #1e293b; border-radius: 10px; background: #0b1120;
+          padding: 16px 18px; }
+  .card h3 { font-size: 13px; font-weight: 600; display: flex; align-items: center;
+             gap: 8px; margin-bottom: 10px; color: #f1f5f9; }
+  .card ul { list-style: none; }
+  .card li { font-size: 11px; color: #94a3b8; line-height: 1.75; }
+  .bead { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .cyan { background: #22d3ee; } .emerald { background: #34d399; }
+  .violet { background: #a78bfa; } .rose { background: #fb7185; }
+  .amber { background: #fbbf24; } .slate { background: #94a3b8; }
+  .footer { max-width: 1180px; margin: 18px auto 0; font-size: 10px;
+            color: #475569; text-align: center; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>GLINX — Three-Engine Architecture</h1>
+  <div class="dot"></div>
+  <div class="subtitle">EDDiE discovers · SOPHiE connects · EvA understands —
+  the LLM is replaceable; the knowledge fabric is the durable asset</div>
+</div>
+
+<div class="stage">
+<svg viewBox="0 0 1160 860" xmlns="http://www.w3.org/2000/svg" font-family="JetBrains Mono, monospace">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0,0 L9,4.5 L0,9 Z" fill="#64748b"/>
+    </marker>
+    <marker id="arrR" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0,0 L9,4.5 L0,9 Z" fill="#fb7185"/>
+    </marker>
+  </defs>
+  <rect width="1160" height="860" fill="#020617"/>
+  <rect width="1160" height="860" fill="url(#grid)"/>
+
+  <!-- ARROWS (drawn early, behind boxes) -->
+  <line x1="580" y1="96" x2="580" y2="140" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="592" y="112" font-size="8" fill="#94a3b8">natural language ES/EN</text>
+
+  <!-- model arrow -->
+  <line x1="255" y1="230" x2="398" y2="230" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr)"/>
+  <text x="262" y="208" font-size="8" fill="#22d3ee">ModelResponse = DATA</text>
+  <text x="262" y="220" font-size="8" fill="#22d3ee">validated vs vocabulary</text>
+  <line x1="398" y1="252" x2="258" y2="252" stroke="#22d3ee" stroke-width="1" stroke-dasharray="2,4" opacity="0.6"/>
+  <text x="262" y="272" font-size="8" fill="#64748b">ModelRequest (fenced)</text>
+
+  <!-- EvA -> SOPHiE -->
+  <line x1="580" y1="400" x2="580" y2="452" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="592" y="420" font-size="8" fill="#94a3b8">public query interface ONLY — subprocess CLI,</text>
+  <text x="592" y="432" font-size="8" fill="#94a3b8">14 allowlisted ops, contract v1, no SQL, no imports</text>
+
+  <!-- SOPHiE -> EDDiE report -->
+  <line x1="580" y1="604" x2="580" y2="652" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="592" y="628" font-size="8" fill="#94a3b8">EDDiE discovery report (versioned data contract)</text>
+
+  <!-- EDDiE -> sources -->
+  <line x1="580" y1="764" x2="580" y2="804" stroke="#64748b" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="592" y="788" font-size="8" fill="#94a3b8">authorized sources (read-only)</text>
+
+  <!-- security dashed -->
+  <line x1="880" y1="230" x2="762" y2="230" stroke="#fb7185" stroke-width="1.5" stroke-dasharray="4,4" marker-end="url(#arrR)"/>
+  <text x="884" y="206" font-size="8" fill="#fb7185">trusted context: ENV only</text>
+  <text x="884" y="218" font-size="8" fill="#fb7185">enterprise NEVER from text</text>
+  <text x="884" y="246" font-size="8" fill="#fb7185">screen -&gt; refuse (exit 5)</text>
+
+  <!-- ===== BOXES ===== -->
+
+  <!-- Human -->
+  <rect x="430" y="44" width="300" height="52" rx="6" fill="#0f172a"/>
+  <rect x="430" y="44" width="300" height="52" rx="6" fill="rgba(8,51,68,0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+  <text x="580" y="66" font-size="13" fill="#e2e8f0" text-anchor="middle" font-weight="600">HUMAN</text>
+  <text x="580" y="82" font-size="8" fill="#94a3b8" text-anchor="middle">CLI eva ask / chat · future web UI on same JSON</text>
+
+  <!-- Replaceable models -->
+  <rect x="60" y="170" width="195" height="130" rx="6" fill="#0f172a"/>
+  <rect x="60" y="170" width="195" height="130" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="157" y="192" font-size="12" fill="#e2e8f0" text-anchor="middle" font-weight="600">REPLACEABLE MODELS</text>
+  <text x="157" y="212" font-size="8" fill="#94a3b8" text-anchor="middle">deterministic-mock (ACTIVE)</text>
+  <text x="157" y="226" font-size="8" fill="#94a3b8" text-anchor="middle">qwen-local adapter (stub-tested)</text>
+  <text x="157" y="240" font-size="8" fill="#fbbf24" text-anchor="middle">live LLM blocked: EVA-B1</text>
+  <text x="157" y="254" font-size="8" fill="#fb7185" text-anchor="middle">NO cloud endpoints</text>
+  <text x="157" y="272" font-size="8" fill="#64748b" text-anchor="middle">interface: model_interface_v1</text>
+
+  <!-- EvA boundary -->
+  <rect x="398" y="140" width="364" height="260" rx="12" fill="none" stroke="#34d399" stroke-width="1" stroke-dasharray="8,4" opacity="0.5"/>
+  <text x="410" y="132" font-size="9" fill="#34d399">EvA v0.1.0 — read-only intelligence engine</text>
+  <rect x="408" y="148" width="344" height="244" rx="6" fill="#0f172a"/>
+  <rect x="408" y="148" width="344" height="244" rx="6" fill="rgba(6,78,59,0.4)" stroke="#34d399" stroke-width="1.5"/>
+  <text x="580" y="172" font-size="13" fill="#e2e8f0" text-anchor="middle" font-weight="600">EvA — Enterprise virtual Analyst</text>
+  <text x="580" y="196" font-size="8" fill="#94a3b8" text-anchor="middle">interpret (ES/EN) → closed intent vocabulary</text>
+  <text x="580" y="212" font-size="8" fill="#94a3b8" text-anchor="middle">bounded plan (&#8804;8 steps, &#8804;10 calls) — validated 2x</text>
+  <text x="580" y="228" font-size="8" fill="#94a3b8" text-anchor="middle">execute sophie.* + calc.* (Decimal) only</text>
+  <text x="580" y="244" font-size="8" fill="#94a3b8" text-anchor="middle">evidence re-verified · conflicts both-sided</text>
+  <text x="580" y="260" font-size="8" fill="#94a3b8" text-anchor="middle">abstain / clarify / no_data are first-class</text>
+  <text x="580" y="284" font-size="8" fill="#64748b" text-anchor="middle">session store: (enterprise,user)-partitioned,</text>
+  <text x="580" y="298" font-size="8" fill="#64748b" text-anchor="middle">credential-scrubbed, retention 200</text>
+  <text x="580" y="322" font-size="8" fill="#34d399" text-anchor="middle">answer: facts + evidence + freshness +</text>
+  <text x="580" y="336" font-size="8" fill="#34d399" text-anchor="middle">limitations + provider disclosure + audit</text>
+  <text x="580" y="366" font-size="8" fill="#64748b" text-anchor="middle">exit codes 0/1/2/3/4/5/6 · static-export freshness always</text>
+
+  <!-- Security / trusted context -->
+  <rect x="880" y="170" width="220" height="110" rx="6" fill="#0f172a"/>
+  <rect x="880" y="170" width="220" height="110" rx="6" fill="rgba(136,19,55,0.4)" stroke="#fb7185" stroke-width="1.5"/>
+  <text x="990" y="192" font-size="12" fill="#e2e8f0" text-anchor="middle" font-weight="600">TRUSTED CONTEXT</text>
+  <text x="990" y="212" font-size="8" fill="#94a3b8" text-anchor="middle">env-only: enterprise/user/mode</text>
+  <text x="990" y="226" font-size="8" fill="#94a3b8" text-anchor="middle">screening before interpretation</text>
+  <text x="990" y="240" font-size="8" fill="#94a3b8" text-anchor="middle">corporate mode: FAIL-CLOSED (5)</text>
+  <text x="990" y="258" font-size="8" fill="#fbbf24" text-anchor="middle">OS isolation: UNVERIFIED</text>
+
+  <!-- SOPHiE -->
+  <rect x="408" y="452" width="344" height="152" rx="6" fill="#0f172a"/>
+  <rect x="408" y="452" width="344" height="152" rx="6" fill="rgba(76,29,149,0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="580" y="476" font-size="13" fill="#e2e8f0" text-anchor="middle" font-weight="600">SOPHiE — knowledge fabric</text>
+  <text x="580" y="498" font-size="8" fill="#94a3b8" text-anchor="middle">entities 1,804 · current facts 5,925 · relationships 2,202</text>
+  <text x="580" y="512" font-size="8" fill="#94a3b8" text-anchor="middle">conflicts 40 (never silently resolved) · gaps 680 (honest)</text>
+  <text x="580" y="526" font-size="8" fill="#94a3b8" text-anchor="middle">generations · provenance · evidence rows</text>
+  <text x="580" y="548" font-size="8" fill="#64748b" text-anchor="middle">v0.1.0 frozen (c6ed2fb) · allowlisted query ops</text>
+  <text x="580" y="562" font-size="8" fill="#fbbf24" text-anchor="middle">SOPHiE-BUG-001: traverse both -&gt; in+out workaround</text>
+  <text x="580" y="584" font-size="8" fill="#64748b" text-anchor="middle">THE DURABLE ASSET — survives any model change</text>
+
+  <!-- EDDiE -->
+  <rect x="408" y="652" width="344" height="112" rx="6" fill="#0f172a"/>
+  <rect x="408" y="652" width="344" height="112" rx="6" fill="rgba(120,53,15,0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="580" y="676" font-size="13" fill="#e2e8f0" text-anchor="middle" font-weight="600">EDDiE — discovery engine</text>
+  <text x="580" y="698" font-size="8" fill="#94a3b8" text-anchor="middle">discover → analyze → classify → report</text>
+  <text x="580" y="712" font-size="8" fill="#94a3b8" text-anchor="middle">sensitivity detection · pseudonymization</text>
+  <text x="580" y="726" font-size="8" fill="#94a3b8" text-anchor="middle">discovery status: PARTIAL (disclosed downstream)</text>
+  <text x="580" y="748" font-size="8" fill="#64748b" text-anchor="middle">v0.1.3 (97018d3)</text>
+
+  <!-- Sources -->
+  <rect x="408" y="804" width="344" height="44" rx="6" fill="#0f172a"/>
+  <rect x="408" y="804" width="344" height="44" rx="6" fill="rgba(30,41,59,0.5)" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="580" y="822" font-size="11" fill="#e2e8f0" text-anchor="middle" font-weight="600">ENTERPRISE INFORMATION</text>
+  <text x="580" y="838" font-size="8" fill="#fbbf24" text-anchor="middle">today: SYNTHETIC corpus only — corporate pilot NO-GO</text>
+
+  <!-- side annotations -->
+  <text x="60" y="360" font-size="8" fill="#475569">swap provider: interpret() only;</text>
+  <text x="60" y="374" font-size="8" fill="#475569">fabric + gates unchanged</text>
+  <text x="880" y="300" font-size="8" fill="#475569">future: GLINX gateway signs</text>
+  <text x="880" y="314" font-size="8" fill="#475569">contexts (multi-user authz)</text>
+</svg>
+</div>
+
+<div class="cards">
+  <div class="card">
+    <div><h3><span class="bead emerald"></span>EvA v0.1.0 — delivered</h3>
+    <ul>
+      <li>• ES/EN interpretation over a CLOSED intent vocabulary</li>
+      <li>• Bounded plans, validated twice; no code/SQL execution path</li>
+      <li>• Decimal calculations, currency guard, metric discipline</li>
+      <li>• Evidence re-fetch verification; unverifiable ⇒ partial</li>
+      <li>• Evaluation 53/53 · 9/9 abstentions · 0 disclosures</li>
+    </ul></div>
+  </div>
+  <div class="card">
+    <div><h3><span class="bead violet"></span>Fabric — durable asset</h3>
+    <ul>
+      <li>• 1,804 entities · 5,925 facts · 2,202 relationships</li>
+      <li>• 40 conflicts reported both-sided · 680 recorded gaps</li>
+      <li>• Static EDDiE export — never described as live</li>
+      <li>• Consumed via public CLI contract only (14 ops)</li>
+      <li>• Independent GT: SYN-CLI-1000 = 29 orders (raw corpus)</li>
+    </ul></div>
+  </div>
+  <div class="card">
+    <div><h3><span class="bead rose"></span>Honesty boundaries</h3>
+    <ul>
+      <li>• Deterministic provider — never claimed as LLM reasoning</li>
+      <li>• Live local LLM blocked (EVA-B1); adapter stub-tested</li>
+      <li>• Corporate pilot + production: NO-GO (isolation unverified)</li>
+      <li>• Refusals leak nothing value-shaped (tested)</li>
+      <li>• "Insufficient verified information" is a valid answer</li>
+    </ul></div>
+  </div>
+</div>
+<div class="footer">GLINX · EvA v0.1.0 · synthetic development · generated 2026-12-06 — EDDiE discovers, SOPHiE connects, EvA understands</div>
+</body>
+</html>

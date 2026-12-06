@@ -34,6 +34,9 @@
 reports/*
 !reports/EvA_v0.1.0_ACCEPTANCE.md
 !reports/GLINX_CAPABILITY_ACQUISITION.md
+!reports/GLINX_DEMO_V010.md
+!reports/GLINX_DEMO_V010.json
+!reports/GLINX_ARCHITECTURE_DIAGRAM.html
 !reports/EVA_DEMO_TRANSCRIPT.md
 !reports/EVA_DEMO_TRANSCRIPT.json
 !reports/EVA_EVALUATION_V010.json

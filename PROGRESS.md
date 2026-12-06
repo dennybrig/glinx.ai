@@ -68,7 +68,7 @@
 - [x] M13 EVA-014 evaluation: ≥50-question set w/ independent ground truth; metrics incl. abstention + unauthorized-disclosure; deterministic vs LLM reported separately
 - [x] M14 EVA-015 regression suite run 2× for stability; subprocess CLI tests (100 tests OK x2)
 - [x] M15 EVA-016 GLINX_ARCHITECTURE.md + diagram (reports/GLINX_ARCHITECTURE_DIAGRAM.html) + all §21 docs final
-- [ ] M16 §22 acceptance report reports/EvA_v0.1.0_ACCEPTANCE.md + verbatim repro in fresh workspace + 4 verdicts (synthetic GO/NO-GO; integrated demo; pilot NO-GO; production NO-GO)
+- [x] M16 §22 acceptance report reports/EvA_v0.1.0_ACCEPTANCE.md + verbatim repro in fresh workspace (clone 100 tests OK; fabric exact; anchor 29; refusal rc5; corporate rc5; eval 53/53) + 4 verdicts (synthetic GO; integrated demo GO-deterministic; pilot NO-GO; production NO-GO)
 - [ ] M17 §23 capability acquisition + final report (13 items of §25)
 
 ## Architecture decisions (see DECISIONS.md)
