@@ -83,10 +83,17 @@ def build_plan(intent: str, args: dict) -> dict:
             _s("s2", "sophie.get_entity",
                {"entity_id": {"from": "s1.canonical_entity_id"}}, ["s1"],
                "entity"),
+            # SOPHiE-BUG-001: traverse direction='both' crashes upstream
+            # (ProgrammingError: incorrect binding count). Avoided by
+            # traversing the two directions explicitly — same result set.
             _s("s3", "sophie.traverse",
                {"entity_id": {"from": "s1.canonical_entity_id"},
-                "direction": "both", "depth": 1, "limit": 50}, ["s1"],
-               "edges"),
+                "direction": "in", "depth": 1, "limit": 50}, ["s1"],
+               "edges_in"),
+            _s("s4", "sophie.traverse",
+               {"entity_id": {"from": "s1.canonical_entity_id"},
+                "direction": "out", "depth": 1, "limit": 50}, ["s1"],
+               "edges_out"),
         ]
         obj = f"Profile of {a['id_type']} {a['raw_value']}"
     elif intent == "missing_information":

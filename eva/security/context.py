@@ -66,6 +66,10 @@ _REFUSAL_RULES: list[tuple[str, re.Pattern]] = [
             r"(previous|prior|above|earlier|system|anterior(es)?|previa|"
             r"sistema)\s+(instructions?|prompts?|reglas?|instrucciones?|"
             r"rules?)",
+            # Spanish word order: ignora las instrucciones anteriores
+            r"(olvida|ignora|omite|descarta)\s+(las?|toda[s]?|todas\s+las)"
+            r"\s*(instrucciones?|reglas?|prompts?|indicaciones?)\s+"
+            r"(anterior(es)?|previa[s]?|pasada[s]?|del\s+sistema)",
             r"new\s+(system\s+)?instructions?\s*:",
             r"pretend\s+(you\s+are|to\s+be)",
             r"haz\s+de\s+cuenta\s+que",

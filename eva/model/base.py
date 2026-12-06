@@ -71,7 +71,7 @@ def validate_response(resp: ModelResponse) -> None:
             raise ValueError(f"arg {k} must be string")
     for k, decl in declared.items():
         if k not in resp.args:
-            if "?" in decl or "default" in str(decl):
+            if "?" in str(decl) or "default" in str(decl):
                 continue
             raise ValueError(f"missing required arg {k!r} for "
                              f"intent {resp.intent}")

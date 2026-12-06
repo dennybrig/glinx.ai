@@ -63,9 +63,12 @@ _FUTURE = [
                                   r"plano)\b")),
     ("causal", re.compile(r"\b(why|por qu[eé])\b.*(increase|aument|drop|"
                           r"ca(?:y|í)|decrease)\b")),
-    ("live_system", re.compile(r"\b(live|real-?time|en tiempo real|"
-                               r"current balance in (the|el) (erp|sistema))"
-                               r"\b")),
+    ("live_system", re.compile(
+        r"\b(real-?time|en tiempo real)\b|"
+        r"\b(live|conectar|connect)\b\s+\w*\s*"
+        r"(erp|sistema|system|server|servidor|producci[oó]n|"
+        r"base de datos|database)\b|"
+        r"\bcurrent balance in (the|el) (erp|sistema)\b")),
 ]
 
 # (intent, patterns, required_args, priority) — all patterns match on
@@ -124,8 +127,8 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
     ("entity_profile",
      [re.compile(r"(tell me about|profile|details? of|dime (sobre|acerca)|"
                  r"perfil|informaci[oó]n (sobre|de))\s+"
-                 r"(the\s+)?(customer|cliente|supplier|proveedor|"
-                 r"product|producto)")],
+                 r"(the\s+|del\s+|de\s+|la\s+|el\s+)?(customer|cliente|"
+                 r"supplier|proveedor|product|producto)")],
      ["profile_id"], 25),
     ("unresolved_references",
      [re.compile(r"(unresolved|orphaned|sin resolver|huerf[aá]n[oa]s?|"
@@ -288,12 +291,15 @@ def interpret(question: str,
         if pid.upper().startswith("SYN-CLI"):
             args = {"source_system": "ERP-CSV", "id_type": "Customer:ERP",
                     "raw_value": pid}
+            reqs = ["source_system", "id_type", "raw_value"]
         elif pid.upper().startswith("SYN-SUP"):
             args = {"source_system": "ERP-CSV", "id_type": "Supplier:ERP",
                     "raw_value": pid}
+            reqs = ["source_system", "id_type", "raw_value"]
         elif pid.upper().startswith("SYN-PRT"):
             args = {"source_system": "ERP-CSV", "id_type": "Product:ERP",
                     "raw_value": pid}
+            reqs = ["source_system", "id_type", "raw_value"]
         else:
             res.clarify = "Which entity (customer/supplier/product) do you mean?"
             return res
