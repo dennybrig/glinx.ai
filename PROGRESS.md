@@ -65,7 +65,7 @@
 - [x] M10 EVA-011 security: trusted execution context (enterprise NEVER from LLM/user), tool allowlist, param validation, prompt-injection refusal tests, cross-enterprise refusal, secrets-requests refusal, SQL/shell injection attempts refusal, traversal-leak tests, corporate fail-closed (exit 5)
 - [x] M11 EVA-012 CLI `eva`: validate, capabilities, ask, chat (interactive), sessions, evaluate, status, report; human+JSON; banner shows enterprise/provider/snapshot/freshness/status/evidence
 - [ ] M12 EVA-013 demo: full-pipeline synthetic demo ≥10 questions (EN+ES, multi-tool, follow-up, refusals) preserving real results
-- [ ] M13 EVA-014 evaluation: ≥50-question set w/ independent ground truth; metrics incl. abstention + unauthorized-disclosure; deterministic vs LLM reported separately
+- [x] M13 EVA-014 evaluation: ≥50-question set w/ independent ground truth; metrics incl. abstention + unauthorized-disclosure; deterministic vs LLM reported separately
 - [ ] M14 EVA-015 regression suite run 2× for stability; subprocess CLI tests
 - [ ] M15 EVA-016 GLINX_ARCHITECTURE.md + diagram + all §21 docs final
 - [ ] M16 §22 acceptance report reports/EvA_v0.1.0_ACCEPTANCE.md + verbatim repro in fresh workspace + 4 verdicts (synthetic GO/NO-GO; integrated demo; pilot NO-GO; production NO-GO)

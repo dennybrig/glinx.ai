@@ -413,6 +413,14 @@ def verify_answer_evidence(ans: dict, adapter) -> None:
             "answer downgraded")
         if ans["answer_status"] == "answered":
             ans["answer_status"] = "partial"
+    elif ans["evidence_refs"] and not any(
+            r.get("kind") == "evidence_id"
+            for r in ans["evidence_refs"]):
+        ans["limitations"].append(
+            "this SOPHiE view does not expose per-record evidence ids; "
+            "citations are operation-level source references (verified "
+            "via the operation envelope, not re-fetched rows) — "
+            "interface limitation documented in TOOL_INTERFACE.md")
 
 
 def _finalize(ans: dict, execres) -> dict:

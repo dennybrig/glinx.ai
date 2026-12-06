@@ -145,10 +145,14 @@ class SessionStore:
         n = self.con.execute(
             "SELECT COUNT(*) FROM turns WHERE session_id=?",
             (sid,)).fetchone()[0]
-        if n > RETENTION_TURNS:
+        excess = n - RETENTION_TURNS
+        if excess > 0:
+            # seq is never reused (gaps after prunes), so delete the
+            # OLDEST `excess` rows by seq, not by a seq threshold.
             self.con.execute(
-                "DELETE FROM turns WHERE session_id=? AND seq <= ?",
-                (sid, n - RETENTION_TURNS))
+                "DELETE FROM turns WHERE session_id=? AND seq IN "
+                "(SELECT seq FROM turns WHERE session_id=? "
+                "ORDER BY seq LIMIT ?)", (sid, sid, excess))
 
     def close(self):
         self.con.close()
