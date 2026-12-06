@@ -210,6 +210,41 @@ spec_ops = ["list_entities", "get_entity", "resolve_source_identifier",
 
 
 class BusinessViews(_BuiltDB):
+    def test_dirty_id_suffix_produces_candidate_relationships(self):
+        # CD-04: dirty supplier ids like SYN-SUP-500-0 (no entity) must
+        # yield CANDIDATE relationships to the base supplier (scored,
+        # provenance-carrying) — never verified, never silently dropped;
+        # the reference_gap stays logged.
+        n_cand = self.store.con.execute(
+            "SELECT COUNT(*) FROM relationship WHERE status='candidate'"
+            " AND method='dirty_id_suffix_near_match'").fetchone()[0]
+        self.assertGreater(n_cand, 0)
+        n_verified_dirty = self.store.con.execute(
+            "SELECT COUNT(*) FROM relationship WHERE status='verified'"
+            " AND method='dirty_id_suffix_near_match'").fetchone()[0]
+        self.assertEqual(n_verified_dirty, 0)  # never auto-verified
+        gaps = self.store.con.execute(
+            "SELECT COUNT(*) FROM error_log WHERE error_type='reference_gap'"
+            " AND message LIKE 'Supplier%'").fetchone()[0]
+        self.assertGreater(gaps, 0)  # raw value still unresolved
+        # verified baseline must be untouched by candidate creation
+        n_ver = self.store.con.execute(
+            "SELECT COUNT(*) FROM relationship WHERE status='verified'"
+        ).fetchone()[0]
+        self.assertEqual(n_ver, 2202)
+        # candidates visible ONLY with include_candidates
+        eid = self.api.resolve_source_identifier(
+            "ERP-CSV", "Supplier:ERP", "SYN-SUP-500")["data"]["canonical_entity_id"]
+        strict = self.api.traverse(eid, direction="in", depth=1)
+        loose = self.api.traverse(eid, direction="in", depth=1,
+                                  include_candidates=True)
+        ids_strict = {e["id"] for e in strict["data"]["edges"]}
+        ids_loose = {e["id"] for e in loose["data"]["edges"]}
+        self.assertTrue(ids_loose - ids_strict)
+        self.assertTrue(all(e["status"] == "candidate"
+                            for e in loose["data"]["edges"]
+                            if e["id"] in ids_loose - ids_strict))
+
     def test_get_entity_returns_structured_conflicts(self):
         # CD-03: losing assertions are retained at build time with their
         # own provenance and returned structured (attr/value/evidence_id),

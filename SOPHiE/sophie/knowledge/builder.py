@@ -15,6 +15,7 @@ carried into the result and never laundered into success (GLINX rule).
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 
@@ -307,6 +308,29 @@ def _apply_rule(store, enterprise_id, rule, payload, row, row_ent, ev_id, gen,
                 "datetime('now'))",
                 (enterprise_id, rule["dataset"], row["record_no"],
                  f"{dst_type} id {str(dv)[:60]!r} referenced but unknown"))
+            # CD-04 relationship-accuracy pass: a dirty identifier that
+            # matches a known entity after stripping a trailing '-N'
+            # suffix becomes a CANDIDATE relationship (scored, with
+            # provenance, never verified — confirmation stays an
+            # explicit human/identity decision). The reference_gap is
+            # still logged: the raw value remains unresolved.
+            raw = str(dv).strip()
+            base = re.sub(r"-\d+$", "", raw)
+            if base and base != raw:
+                cand = ids.find(dst_type, base, rule["dst_system"])
+                if cand is not None and cand != src:
+                    c = store.con.execute(
+                        "INSERT OR IGNORE INTO relationship(enterprise_id,"
+                        "rel_type,src_entity,dst_entity,status,method,score,"
+                        "generation,evidence_id,dataset_ref,record_ref,"
+                        "created_at) VALUES(?,?,?,?,?,"
+                        "'dirty_id_suffix_near_match',0.75,?,?,?,?,?)",
+                        (enterprise_id, rule["type"], src, cand, "candidate",
+                         gen, ev_id, rule["dataset"],
+                         f"row{row['record_no']}", store.now()))
+                    if c.rowcount:
+                        stats["rel_candidates_created"] = (
+                            stats.get("rel_candidates_created", 0) + 1)
             return
     if src == dst:
         return
@@ -319,6 +343,23 @@ def _apply_rule(store, enterprise_id, rule, payload, row, row_ent, ev_id, gen,
          rule["dataset"], f"row{row['record_no']}", store.now()))
     if c.rowcount:
         stats["relationships_verified"] += 1
+    else:
+        # CD-04: the unique (enterprise,type,src,dst) slot may be held by
+        # a near-match CANDIDATE created earlier in dataset order. A
+        # record-level identifier match UPGRADES the candidate to
+        # verified (strictly stronger evidence); never the reverse.
+        u = store.con.execute(
+            "UPDATE relationship SET status='verified',"
+            " method='record_level_identifier_match', score=NULL,"
+            " evidence_id=?, generation=?, dataset_ref=?, record_ref=?"
+            " WHERE enterprise_id=? AND rel_type=? AND src_entity=?"
+            " AND dst_entity=? AND status='candidate'",
+            (ev_id, gen, rule["dataset"], f"row{row['record_no']}",
+             enterprise_id, rule["type"], src, dst))
+        if u.rowcount:
+            stats["relationships_verified"] += 1
+            stats["rel_candidates_upgraded_to_verified"] = (
+                stats.get("rel_candidates_upgraded_to_verified", 0) + 1)
     seen_rels.add(key)
 
 

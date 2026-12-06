@@ -47,6 +47,13 @@ class SumTests(unittest.TestCase):
         self.assertEqual(Decimal(r["value"]), Decimal("5"))
         self.assertTrue(any("skipped" in l for l in r["limitations"]))
 
+    def test_anonymous_orders_dedup_impossible_is_disclosed(self):
+        # CD: orders without any identifier cannot be deduplicated; the
+        # inflation risk must be disclosed, not silently summed.
+        r = sum_order_totals([{"amount_total": "7"}, {"amount_total": "7"}])
+        self.assertEqual(Decimal(r["value"]), Decimal("14"))
+        self.assertTrue(any("deduplicated" in l for l in r["limitations"]))
+
 
 class LineTotalTests(unittest.TestCase):
     def test_lines_sum(self):

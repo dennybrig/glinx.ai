@@ -145,6 +145,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_rel_active
   ON relationship(enterprise_id, rel_type, src_entity, dst_entity)
   WHERE status IN ('verified','candidate');
 CREATE INDEX IF NOT EXISTS ix_rel_generation ON relationship(generation);
+-- CD-07 performance: inbound traversals (dst_entity=?) and the business
+-- views previously FULL-SCANNED relationship because ux_rel_active leads
+-- with src_entity. EXPLAIN QUERY PLAN showed 'SCAN r' before these two
+-- indexes (invisible at 2.2k rows, pathological at enterprise scale).
+CREATE INDEX IF NOT EXISTS ix_rel_dst ON relationship(enterprise_id,
+  dst_entity, status);
+CREATE INDEX IF NOT EXISTS ix_rel_src ON relationship(enterprise_id,
+  src_entity, status);
 
 CREATE TABLE IF NOT EXISTS evidence (
   id INTEGER PRIMARY KEY,

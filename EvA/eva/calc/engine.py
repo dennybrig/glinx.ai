@@ -50,9 +50,12 @@ def sum_order_totals(orders: list, currency: str | None = None, **_) -> dict:
     """
     seen: dict[str, Decimal] = {}
     skipped: list[str] = []
+    anon = 0
     currencies = set()
     total = Decimal("0")
     for o in orders or []:
+        if not (o.get("sales_order_no") or o.get("id")):
+            anon += 1
         key = str(o.get("sales_order_no") or o.get("id") or len(seen))
         raw = o.get("amount_total")
         cur = o.get("currency") or currency
@@ -80,6 +83,11 @@ def sum_order_totals(orders: list, currency: str | None = None, **_) -> dict:
         limitations.append(
             f"{len(skipped)} orders skipped: amount not usable decimal "
             f"({skipped[:5]})")
+    if anon:
+        limitations.append(
+            f"{anon} orders carry no sales_order_no/id and could not be "
+            "deduplicated; if the input repeats such orders the total is "
+            "inflated")
     return {"value": f"{total}", "order_count": len(seen),
             "currency": (sorted(currencies)[0] if currencies else None),
             "method": (f"sum of DISTINCT sales_order_no amount_total "

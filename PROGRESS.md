@@ -95,6 +95,40 @@ Post-fix verification (canonical tree):
   resolves), EvA 103 OK (profile-conflict regression). evaluate 53/53,
   9/9, 0 on cd03 fabric.
 
+## CD-04 relationship-accuracy pass (dirty identifiers → candidates)
+
+- Probe: 180 Supplier reference_gaps carry corrupt ids of the form
+  `SYN-SUP-5NN-K`; 61/61 distinct ids resolve to a real supplier alias
+  after stripping the trailing `-N`; PurchaseOrder gaps (`SYN-OC-…`,
+  `SYN-RV-…`) match nothing — left as gaps.
+- Connect now emits **candidate** relationships for suffix near-matches:
+  status='candidate', method='dirty_id_suffix_near_match', score 0.75,
+  real evidence_id/record provenance. 177 candidates created. Never
+  auto-verified; confirmation stays an explicit identity decision; the
+  reference_gap stays logged (raw value remains unresolved).
+- A later record-level identifier match UPGRADES a candidate to
+  verified (3 upgrades observed), never the reverse; unique
+  (enterprise,type,src,dst) slot semantics preserved.
+- Fabric invariants hold: 2202 verified / 680 gaps / 5925 current facts
+  / 1804 entities unchanged; candidates only surface via
+  traverse(include_candidates=True) / graph, never in strict views.
+- Test: `test_dirty_id_suffix_produces_candidate_relationships`
+  (SOPHiE 110 OK); EvA 103 OK; EDDiE 312 OK (skipped=18, documented);
+  evaluate 53/53 | 9/9 | 0 on the candidate fabric.
+
+## CD-07 performance (measured, not guessed)
+
+- Baseline: view_customer_orders ~6 ms/call (29 orders) — views are not
+  the bottleneck; SOPHiE subprocess transport (~100 ms/call) dominates.
+- Real defect found via EXPLAIN QUERY PLAN: inbound traversals
+  (`dst_entity=?`) and the business views **full-scanned** `relationship`
+  (only ux_rel_active leading with src_entity existed).
+- Added `ix_rel_dst(enterprise_id,dst_entity,status)` and
+  `ix_rel_src(enterprise_id,src_entity,status)` to schema DDL
+  (IF NOT EXISTS → applies to existing fabrics on reopen).
+- Measured at 152k relationship rows: 200 inbound lookups 2169 ms →
+  **2 ms** (~1000×; plan SCAN r → SEARCH COVERING INDEX ix_rel_dst).
+
 ## Resume notes
 
 - Fabric for manual probing: `~/.hermes/cache/scratch/cd01_*/fabric.db`
