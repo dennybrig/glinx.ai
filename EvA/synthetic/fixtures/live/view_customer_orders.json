@@ -1,0 +1,417 @@
+{
+ "op": "view_customer_orders",
+ "params": {
+  "customer_id": "SYN-CLI-1000"
+ },
+ "rc": 0,
+ "envelope": {
+  "ok": true,
+  "operation": "view_customer_orders",
+  "status": "ok",
+  "data": {
+   "customer_id": "SYN-CLI-1000",
+   "orders": [
+    {
+     "sales_order_no": "SYN-SO-30250011",
+     "order_date": "2025-01-16",
+     "amount_total": "4992.0",
+     "lines": [
+      {
+       "product": "Lentes antiimpacto clear",
+       "quantity": "104"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80010"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250019",
+     "order_date": "2025-01-24",
+     "amount_total": "96330.0",
+     "lines": [
+      {
+       "product": "Respirador de media máscara P100",
+       "quantity": "247"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80018"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250023",
+     "order_date": "2025-01-28",
+     "amount_total": "71050.0",
+     "lines": [
+      {
+       "product": "Arnulfo para trabajos en poste",
+       "quantity": "49"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80022"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250043",
+     "order_date": "2025-02-17",
+     "amount_total": "15264.0",
+     "lines": [
+      {
+       "product": "Chaleco reflejante clase II",
+       "quantity": "159"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80042"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250049",
+     "order_date": "2025-02-23",
+     "amount_total": "42502.0",
+     "lines": [
+      {
+       "product": "Filtro P100 rosca (par)",
+       "quantity": "269"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80048"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250008",
+     "order_date": "2025-01-13",
+     "amount_total": "306800.0",
+     "lines": [
+      {
+       "product": "Arnés cuerpo completo 5 pts",
+       "quantity": "260"
+      }
+     ],
+     "invoices": []
+    },
+    {
+     "sales_order_no": "SYN-SO-30250022",
+     "order_date": "2025-01-27",
+     "amount_total": "14208.0",
+     "lines": [
+      {
+       "product": "Lentes antiimpacto clear",
+       "quantity": "296"
+      }
+     ],
+     "invoices": []
+    },
+    {
+     "sales_order_no": "SYN-SO-30250042",
+     "order_date": "2025-02-16",
+     "amount_total": "73710.0",
+     "lines": [
+      {
+       "product": "Respirador de media máscara P100",
+       "quantity": "189"
+      }
+     ],
+     "invoices": []
+    },
+    {
+     "sales_order_no": "SYN-SO-30250050",
+     "order_date": "2025-02-24",
+     "amount_total": "7110.0",
+     "lines": [
+      {
+       "product": "Filtro P100 rosca (par)",
+       "quantity": "45"
+      }
+     ],
+     "invoices": []
+    },
+    {
+     "sales_order_no": "SYN-SO-30250072",
+     "order_date": "2025-03-18",
+     "amount_total": "14592.0",
+     "lines": [
+      {
+       "product": "Chaleco reflejante clase II",
+       "quantity": "152"
+      }
+     ],
+     "invoices": []
+    },
+    {
+     "sales_order_no": "SYN-SO-30250077",
+     "order_date": "2025-03-23",
+     "amount_total": "7344.0",
+     "lines": [
+      {
+       "product": "Orejaleras SNR 30",
+       "quantity": "108"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80076"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250079",
+     "order_date": "2025-03-25",
+     "amount_total": "9312.0",
+     "lines": [
+      {
+       "product": "Guantes de nitrilo gauge 18",
+       "quantity": "291"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80078"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250089",
+     "order_date": "2025-04-04",
+     "amount_total": "18270.0",
+     "lines": [
+      {
+       "product": "Traje tyvek tipo 5/6",
+       "quantity": "87"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80088"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250098",
+     "order_date": "2025-04-13",
+     "amount_total": "96530.0",
+     "lines": [
+      {
+       "product": "Botas dieléctricas c/punta composite",
+       "quantity": "98"
+      }
+     ],
+     "invoices": []
+    },
+    {
+     "sales_order_no": "SYN-SO-30250105",
+     "order_date": "2025-04-20",
+     "amount_total": "24016.0",
+     "lines": [
+      {
+       "product": "Filtro P100 rosca (par)",
+       "quantity": "152"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80104"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250111",
+     "order_date": "2025-04-26",
+     "amount_total": "8352.0",
+     "lines": [
+      {
+       "product": "Chaleco reflejante clase II",
+       "quantity": "87"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80110"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250117",
+     "order_date": "2025-05-02",
+     "amount_total": "45240.0",
+     "lines": [
+      {
+       "product": "Respirador de media máscara P100",
+       "quantity": "116"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80116"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250136",
+     "order_date": "2025-05-21",
+     "amount_total": "74740.0",
+     "lines": [
+      {
+       "product": "Extintor PQS 9 kg",
+       "quantity": "101"
+      }
+     ],
+     "invoices": []
+    },
+    {
+     "sales_order_no": "SYN-SO-30250139",
+     "order_date": "2025-05-24",
+     "amount_total": "19968.0",
+     "lines": [
+      {
+       "product": "Chaleco reflejante clase II",
+       "quantity": "208"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80138"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250153",
+     "order_date": "2025-06-07",
+     "amount_total": "13200.0",
+     "lines": [
+      {
+       "product": "Lentes antiimpacto clear",
+       "quantity": "275"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80152"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250169",
+     "order_date": "2025-06-23",
+     "amount_total": "7536.0",
+     "lines": [
+      {
+       "product": "Lentes antiimpacto clear",
+       "quantity": "157"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80168"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250180",
+     "order_date": "2025-07-04",
+     "amount_total": "66300.0",
+     "lines": [
+      {
+       "product": "Respirador de media máscara P100",
+       "quantity": "170"
+      }
+     ],
+     "invoices": []
+    },
+    {
+     "sales_order_no": "SYN-SO-30250188",
+     "order_date": "2025-07-12",
+     "amount_total": "185180.0",
+     "lines": [
+      {
+       "product": "Botas dieléctricas c/punta composite",
+       "quantity": "188"
+      }
+     ],
+     "invoices": []
+    },
+    {
+     "sales_order_no": "SYN-SO-30250203",
+     "order_date": "2025-07-27",
+     "amount_total": "10560.0",
+     "lines": [
+      {
+       "product": "Chaleco reflejante clase II",
+       "quantity": "110"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80202"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250210",
+     "order_date": "2025-08-03",
+     "amount_total": "19380.0",
+     "lines": [
+      {
+       "product": "Orejaleras SNR 30",
+       "quantity": "285"
+      }
+     ],
+     "invoices": []
+    },
+    {
+     "sales_order_no": "SYN-SO-30250215",
+     "order_date": "2025-08-08",
+     "amount_total": "102090.0",
+     "lines": [
+      {
+       "product": "Casco de seguridad clase E",
+       "quantity": "246"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80214"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250225",
+     "order_date": "2025-08-18",
+     "amount_total": "15436.0",
+     "lines": [
+      {
+       "product": "Orejaleras SNR 30",
+       "quantity": "227"
+      }
+     ],
+     "invoices": [
+      "SYN-INV-80224"
+     ]
+    },
+    {
+     "sales_order_no": "SYN-SO-30250248",
+     "order_date": "2025-09-10",
+     "amount_total": "2112.0",
+     "lines": [
+      {
+       "product": "Chaleco reflejante clase II",
+       "quantity": "22"
+      }
+     ],
+     "invoices": []
+    },
+    {
+     "sales_order_no": "SYN-SO-30250254",
+     "order_date": "2025-09-16",
+     "amount_total": "86140.0",
+     "lines": [
+      {
+       "product": "Arnés cuerpo completo 5 pts",
+       "quantity": "73"
+      }
+     ],
+     "invoices": []
+    }
+   ]
+  },
+  "limitations": [
+   "data source is a static EDDiE export (scan 1, taken 2026-12-05T22:35:33-0600); it is NOT live enterprise state",
+   "discovery was partial (3 unresolved errors); coverage is bounded accordingly"
+  ],
+  "provenance": {
+   "generation": 1,
+   "snapshot": {
+    "id": 1,
+    "kind": "full",
+    "eddie_scan_id": 1,
+    "inventory_revision": 1,
+    "discovery_status": "partial",
+    "unresolved_errors": 3,
+    "taken_at": "2026-12-05T22:35:33-0600",
+    "corpus_digest": "87a13509910aa358d3c922aa23e16ed0c3bd1da83c9e80f18d29782e89fbe253"
+   }
+  },
+  "db": "/home/glinx-admin/.hermes/cache/scratch/eva_preflight/fabric.db"
+ }
+}

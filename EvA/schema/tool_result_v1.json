@@ -1,0 +1,5 @@
+{
+  "name": "eva_tool_result", "version": "1.0",
+  "description": "Result of one step: {step_id, tool, status(ok|no_data|error|skipped), data, limitations, evidence_ids, duration_ms}. no_data is absence, never zero. Errors abort dependent steps but never fabricate data.",
+  "shape": {"step_id": "string", "tool": "string", "status": "ok|no_data|error|skipped", "data": "any|null", "limitations": "list", "evidence_ids": "list[int]", "duration_ms": "int"}
+}

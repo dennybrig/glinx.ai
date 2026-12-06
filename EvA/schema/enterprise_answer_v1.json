@@ -1,0 +1,28 @@
+{
+  "name": "eva_enterprise_answer", "version": "1.0",
+  "description": "EvA's structured answer (EVA-007). Distinguishes fact levels and never mixes them: facts (verified), interpretations (EvA's wording), missing, conflicts, limitations.",
+  "shape": {
+    "answer_status": "answered|no_data|abstain|clarify|unsupported|refused|error",
+    "direct_answer": "string|null",
+    "facts": [{"claim": "string", "value": "json", "level": "verified_fact|reported_assertion|candidate_relationship|inference|calculation"}],
+    "entities": [{"etype": "string", "display": "string", "canonical_id": "int|null", "source_id": "string|null"}],
+    "calculations": [{"value": "string(decimal)", "method": "string", "limitations": "list"}],
+    "evidence_refs": ["evidence_reference_v1 objects"],
+    "snapshot": "source snapshot identity object",
+    "generation": "int|null",
+    "freshness": "string (static-export statement + taken_at)",
+    "coverage_notes": "list",
+    "conflicts": "list (never resolved by silent selection)",
+    "missing": "list (explicit absence statements)",
+    "limitations": "list",
+    "provider": {"name": "string", "model": "string", "deterministic": "bool"},
+    "usage": {"input_tokens": "int|null", "output_tokens": "int|null"},
+    "session_id": "string|null",
+    "audit": {"question_digest": "sha256:16", "tool_calls": "int", "duration_ms": "int"}
+  },
+  "invariants": [
+    "no fact without at least one evidence_ref (verified or source-level) or explicit limitation",
+    "no evidence_ref with verified=true was fabricated: verification re-read the row",
+    "abstention is a first-class outcome: direct_answer='I do not have sufficient verified information...' with missing[] explaining"
+  ]
+}

@@ -1,0 +1,142 @@
+{
+ "op": "traverse",
+ "params": {
+  "entity_id": 477,
+  "direction": "in",
+  "depth": 1,
+  "limit": 5
+ },
+ "rc": 0,
+ "envelope": {
+  "ok": true,
+  "operation": "traverse",
+  "status": "ok",
+  "data": {
+   "root": 477,
+   "depth": 1,
+   "nodes": [
+    {
+     "id": 477,
+     "etype": "Customer",
+     "display_name": "SYN-CLI-1000 Distribuidora Portuaria S.A. de C.V.",
+     "status": "active"
+    },
+    {
+     "id": 500,
+     "etype": "SalesOrder",
+     "display_name": "SYN-SO-30250011",
+     "status": "active"
+    },
+    {
+     "id": 504,
+     "etype": "SalesOrder",
+     "display_name": "SYN-SO-30250019",
+     "status": "active"
+    },
+    {
+     "id": 506,
+     "etype": "SalesOrder",
+     "display_name": "SYN-SO-30250023",
+     "status": "active"
+    },
+    {
+     "id": 516,
+     "etype": "SalesOrder",
+     "display_name": "SYN-SO-30250043",
+     "status": "active"
+    },
+    {
+     "id": 519,
+     "etype": "SalesOrder",
+     "display_name": "SYN-SO-30250049",
+     "status": "active"
+    }
+   ],
+   "edges": [
+    {
+     "id": 470,
+     "rel_type": "PLACED",
+     "src_entity": 500,
+     "dst_entity": 477,
+     "status": "verified",
+     "method": "record_level_identifier_match",
+     "generation": 1,
+     "evidence_id": 406,
+     "dataset_ref": "ERP/erp_core.sqlite",
+     "record_ref": "row35"
+    },
+    {
+     "id": 474,
+     "rel_type": "PLACED",
+     "src_entity": 504,
+     "dst_entity": 477,
+     "status": "verified",
+     "method": "record_level_identifier_match",
+     "generation": 1,
+     "evidence_id": 410,
+     "dataset_ref": "ERP/erp_core.sqlite",
+     "record_ref": "row39"
+    },
+    {
+     "id": 476,
+     "rel_type": "PLACED",
+     "src_entity": 506,
+     "dst_entity": 477,
+     "status": "verified",
+     "method": "record_level_identifier_match",
+     "generation": 1,
+     "evidence_id": 412,
+     "dataset_ref": "ERP/erp_core.sqlite",
+     "record_ref": "row41"
+    },
+    {
+     "id": 486,
+     "rel_type": "PLACED",
+     "src_entity": 516,
+     "dst_entity": 477,
+     "status": "verified",
+     "method": "record_level_identifier_match",
+     "generation": 1,
+     "evidence_id": 422,
+     "dataset_ref": "ERP/erp_core.sqlite",
+     "record_ref": "row51"
+    },
+    {
+     "id": 489,
+     "rel_type": "PLACED",
+     "src_entity": 519,
+     "dst_entity": 477,
+     "status": "verified",
+     "method": "record_level_identifier_match",
+     "generation": 1,
+     "evidence_id": 425,
+     "dataset_ref": "ERP/erp_core.sqlite",
+     "record_ref": "row54"
+    }
+   ],
+   "truncated": true,
+   "edge_statuses": [
+    "verified"
+   ]
+  },
+  "limitations": [
+   "only relationships with record-level evidence (verified) are traversed; gaps are reported by view_unresolved_references",
+   "data source is a static EDDiE export (scan 1, taken 2026-12-05T22:35:33-0600); it is NOT live enterprise state",
+   "discovery was partial (3 unresolved errors); coverage is bounded accordingly"
+  ],
+  "provenance": {
+   "generation": 1,
+   "snapshot": {
+    "id": 1,
+    "kind": "full",
+    "eddie_scan_id": 1,
+    "inventory_revision": 1,
+    "discovery_status": "partial",
+    "unresolved_errors": 3,
+    "taken_at": "2026-12-05T22:35:33-0600",
+    "corpus_digest": "87a13509910aa358d3c922aa23e16ed0c3bd1da83c9e80f18d29782e89fbe253"
+   }
+  },
+  "db": "/home/glinx-admin/.hermes/cache/scratch/eva_preflight/fabric.db"
+ }
+}

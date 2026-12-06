@@ -1,0 +1,34 @@
+{
+ "op": "resolve_source_identifier",
+ "params": {
+  "source_system": "ERP-CSV",
+  "id_type": "Customer:ERP",
+  "raw_value": "SYN-CLI-1000"
+ },
+ "rc": 0,
+ "envelope": {
+  "ok": true,
+  "operation": "resolve_source_identifier",
+  "status": "ok",
+  "data": {
+   "canonical_entity_id": 477,
+   "source_decision": "confirmed",
+   "resolved_via_merge": false
+  },
+  "limitations": [],
+  "provenance": {
+   "generation": 1,
+   "snapshot": {
+    "id": 1,
+    "kind": "full",
+    "eddie_scan_id": 1,
+    "inventory_revision": 1,
+    "discovery_status": "partial",
+    "unresolved_errors": 3,
+    "taken_at": "2026-12-05T22:35:33-0600",
+    "corpus_digest": "87a13509910aa358d3c922aa23e16ed0c3bd1da83c9e80f18d29782e89fbe253"
+   }
+  },
+  "db": "/home/glinx-admin/.hermes/cache/scratch/eva_preflight/fabric.db"
+ }
+}

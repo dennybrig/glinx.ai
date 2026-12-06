@@ -1,0 +1,71 @@
+# EvA Tool Interface
+
+Contract: `schema/sophie_eva_contract_v1.json` (authoritative).
+Adapter: `eva/tools/sophie_adapter.py`. Executor:
+`eva/tools/executor.py`. Schemas: `tool_invocation_v1.json`,
+`tool_result_v1.json`, `evidence_reference_v1.json`.
+
+## Transport
+
+Subprocess only:
+
+```
+< SOPHiE root >/bin/sophie query --op <op> --param k=v [--param …]
+    --db <fabric> --enterprise <id> --json
+```
+
+- `bin/sophie` is a POSIX shell wrapper — exec directly (no
+  `python3` prefix).
+- stdout must parse as the envelope `{ok, operation, status, data,
+  limitations, provenance}`; structural validation rejects malformed
+  responses wholesale (ContractViolation).
+- exit code mapping: 0 ok/no_data · 4 partial (data kept, disclosed)
+  · 5 upstream security → SecurityRefusal · anything else →
+  TransportError.
+- limits: 30 s per call, 8 MB response, parameters fail-fast bounded
+  before invocation.
+
+## Allowed operations (14)
+
+capabilities, list_entities, get_entity, resolve_source_identifier,
+traverse, evidence, freshness, coverage, view_unresolved_references,
+view_customer_orders, view_order_total, view_order_invoice_trace,
+view_supplier_orders, view_product_inventory.
+
+Anything else — including `arbitrary_sql` (SOPHiE reports `false`),
+shell, file access — is rejected before invocation
+(ToolNotAllowed). Plans may only name `sophie.<op>` from this list or
+`calc.<op>` from the calculation engine.
+
+## Documented quirks (contract `quirks` section)
+
+- `view_product_inventory.part_no` resolves **source identifiers**
+  via confirmed alias (`SYN-PRT-9001`); display names fail no_data.
+- `resolve_source_identifier` for customers:
+  `source_system='ERP-CSV'`, `id_type='Customer:ERP'`.
+- PLACED edges point INTO the customer → `direction='in'`.
+- envelope `limitations` is top-level, not inside `data`.
+- **SOPHiE-BUG-001**: `traverse direction='both'` exits 1 with
+  `ProgrammingError: Incorrect number of bindings…` (repro in
+  contract). Use in+out as two steps; EvA discloses this in profile
+  answers.
+- Views other than customer-orders/invoice-trace do not expose
+  per-record evidence ids → operation-level source citations carry
+  `verified: None` and answers disclose this interface limitation.
+
+## calc.* engine (in-process, Decimal)
+
+`count`, `distinct_products`, `sum_order_totals` (distinct by
+sales_order_no; mixed-currency refusal; no-currency limitation
+disclosed), `order_value_from_lines`, `average`, `min_max`,
+`percent_change` (zero-baseline refusal). Every value ships a
+`method` string. No floats, no LLM arithmetic.
+
+## Execution guarantees
+
+- validate_plan() runs at build time AND in the executor.
+- ≤8 steps, ≤10 tool calls, 60 s plan deadline, ≤200 result items.
+- duplicate (tool, args) calls rejected (loop prevention).
+- args: literals or `{"from": "<step>.<path>"}` only.
+- no_data propagates: dependent steps skip, absence never becomes
+  zero, and the answer says so.

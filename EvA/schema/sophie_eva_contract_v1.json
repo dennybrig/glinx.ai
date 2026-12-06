@@ -1,0 +1,212 @@
+{
+ "name": "sophie_eva_contract",
+ "version": "1.0",
+ "description": "How EvA consumes SOPHiE v0.1.0 through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All transport is subprocess invocation of `bin/sophie query` with --json; envelopes are validated against this contract before any consumer sees them.",
+ "transport": {
+  "kind": "subprocess-cli",
+  "command_template": [
+   "<python>",
+   "<sophie_root>/bin/sophie",
+   "query",
+   "--db",
+   "<db>",
+   "--op",
+   "<op>",
+   "--param",
+   "<key>=<json_value>",
+   "--enterprise",
+   "<enterprise>",
+   "--json",
+   "--quiet"
+  ],
+  "one_param_flag_per_argument": true,
+  "stdout_contract": "single JSON envelope object on stdout with --json",
+  "resource_limits": {
+   "timeout_seconds_default": 30,
+   "max_response_bytes_default": 8000000
+  }
+ },
+ "upstream_spec": "sophie_tool_spec_v1 (/home/glinx-admin/Desktop/SOPHiE/schema/sophie_tool_spec_v1.json)",
+ "exit_code_mapping": {
+  "0": "ok (includes status=no_data — absence is a complete answer, never zero)",
+  "4": "partial — upstream discovery/ingestion was partial; consume with propagated limitations",
+  "5": "security_refusal — abort; never retry with different scope",
+  "2": "auth_error",
+  "3": "usage_error (EvA programming bug if emitted)",
+  "6": "interrupted",
+  "1": "error"
+ },
+ "envelope": {
+  "required": {
+   "ok": "bool",
+   "operation": "string equal to requested op",
+   "status": "enum: ok|no_data|error",
+   "limitations": "list[string]",
+   "provenance": "object with keys generation (int|null) and snapshot (object|null)"
+  },
+  "data_rule": "data may be null with status=no_data; null means ABSENCE, never zero, never fabricated",
+  "violation_policy": "any structural violation -> ContractViolation; response is REJECTED, never partially consumed"
+ },
+ "operations": {
+  "capabilities": {
+   "params": {},
+   "data": {
+    "engine": "string",
+    "operations": "list",
+    "limits": "object",
+    "arbitrary_sql": "false"
+   }
+  },
+  "list_entities": {
+   "params": {
+    "etype": "string|null",
+    "limit": "int<=1000",
+    "offset": "int>=0"
+   },
+   "data": {
+    "total": "int",
+    "entities": "list"
+   }
+  },
+  "get_entity": {
+   "params": {
+    "entity_id": "int"
+   },
+   "data": {
+    "entity": "object",
+    "facts": "list",
+    "conflicting_facts": "list",
+    "superseded_or_retracted_facts": "list",
+    "resolved_via_merge": "bool"
+   }
+  },
+  "resolve_source_identifier": {
+   "params": {
+    "source_system": "string",
+    "id_type": "string",
+    "raw_value": "string"
+   },
+   "data": {
+    "canonical_entity_id": "int",
+    "source_decision": "string"
+   }
+  },
+  "traverse": {
+   "params": {
+    "entity_id": "int",
+    "direction": "in|out|both",
+    "rel_types": "list|null",
+    "depth": "int<=3",
+    "limit": "int<=1000",
+    "include_candidates": "bool(default false)"
+   },
+   "data": {
+    "root": "int",
+    "nodes": "list",
+    "edges": "list",
+    "truncated": "bool",
+    "edge_statuses": "list"
+   }
+  },
+  "evidence": {
+   "params": {
+    "evidence_id": "int"
+   },
+   "data": {
+    "id": "int",
+    "rel_path": "string",
+    "record_no": "int|null",
+    "content_sha256": "string|null",
+    "quality": "string",
+    "enterprise_id": "string"
+   }
+  },
+  "freshness": {
+   "params": {},
+   "data": {
+    "generation": "int",
+    "snapshot": "object"
+   },
+   "notes": "ALWAYS static export (envelope-level limitations carry it); never live"
+  },
+  "coverage": {
+   "params": {},
+   "data": {
+    "rows": "list"
+   }
+  },
+  "view_customer_orders": {
+   "params": {
+    "customer_id": "string (source identifier, ERP namespace)"
+   },
+   "data": {
+    "customer_id": "string",
+    "orders": "list[{sales_order_no, order_date, amount_total, lines[], invoices[]}]"
+   }
+  },
+  "view_product_inventory": {
+   "params": {
+    "part_no": "string (SOURCE product identifier resolved via confirmed alias, e.g. 'SYN-PRT-9001'; display names do NOT resolve)"
+   },
+   "data": {
+    "part_no": "string",
+    "inventory": "list[{warehouse, quantity_available}]",
+    "suppliers": "list"
+   }
+  },
+  "view_supplier_orders": {
+   "params": {
+    "supplier_id": "string"
+   },
+   "data": {
+    "supplier_id": "string",
+    "purchase_orders": "list"
+   }
+  },
+  "view_order_invoice_trace": {
+   "params": {
+    "sales_order_no": "string"
+   },
+   "data": {
+    "sales_order_no": "string",
+    "invoices": "list"
+   }
+  },
+  "view_order_total": {
+   "params": {
+    "sales_order_no": "string"
+   },
+   "data": {
+    "sales_order_no": "string",
+    "recomputed_total": "decimal-string",
+    "header_total": "decimal-string|null",
+    "matches_header": "bool|null",
+    "calculation": "string"
+   }
+  },
+  "view_unresolved_references": {
+   "params": {
+    "limit": "int<=1000"
+   },
+   "data": {
+    "gaps_by_target_type": "object",
+    "conflicted_attributes": "int",
+    "samples": "list"
+   }
+  }
+ },
+ "security_rules": [
+  "enterprise identity is injected by EvA's trusted context, never taken from model output or user text",
+  "no SQL, shell, or file paths ever reach the tool layer from an interpretation",
+  "include_candidates=true is permitted only for explicit candidate-inspection answers and results must be labelled candidate, never verified",
+  "status=no_data must be surfaced as missing information, never coerced to zero/empty truth",
+  "cross-enterprise probes get identical no_data envelopes (SOPHiE guarantees no existence oracle)"
+ ],
+ "known_upstream_observations": [
+  "QUERY_INTERFACE.md does not document that view_product_inventory.part_no expects the source part number (alias-resolved); EvA adapter documents this locally",
+  "edges for 'customer placed order' point INTO the customer (SalesOrder PLACED_BY Customer); use direction='in' from a Customer"
+ ],
+ "quirks": {
+  "traverse_direction_both": "SOPHiE-BUG-001 (upstream defect found via public interface): query op traverse with direction='both' exits 1 with ProgrammingError 'Incorrect number of bindings supplied. The current statement uses 4, and there are 3 supplied.' Repro: bin/sophie query --op traverse --param entity_id=483 --param direction=both --param depth=1 --param limit=50 --db <fabric> --enterprise SYN-MR --json. direction 'in' and 'out' work. SOPHiE is frozen for EvA; EvA plans in+out as two steps and discloses the workaround in answers."
+ }
+}

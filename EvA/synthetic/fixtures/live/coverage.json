@@ -1,0 +1,299 @@
+{
+ "op": "coverage",
+ "params": {},
+ "rc": 0,
+ "envelope": {
+  "ok": true,
+  "operation": "coverage",
+  "status": "ok",
+  "data": {
+   "rows": [
+    {
+     "stage": "build",
+     "rel_path": "BD/crm_ligero.sqlite",
+     "status": "deferred",
+     "observed": 0,
+     "extracted": 0,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"deferred_reason\": \"Lead/Visit types are not in ontology v1; recorded as deferred\"}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "BD/backup_erp_sql_dump.sql",
+     "status": "failed",
+     "observed": 0,
+     "extracted": 0,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "BD/crm_ligero.sqlite",
+     "status": "complete",
+     "observed": 130,
+     "extracted": 130,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Calidad/inspecciones_lote.csv",
+     "status": "complete",
+     "observed": 121,
+     "extracted": 120,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Catalogos/catalogo_productos_2025.xlsx",
+     "status": "complete",
+     "observed": 50,
+     "extracted": 48,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"structural_header_row\": 2}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Catalogos/especificaciones_tecnicas.csv",
+     "status": "complete",
+     "observed": 5,
+     "extracted": 4,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Compras/ordenes_compra_2025.csv",
+     "status": "complete",
+     "observed": 181,
+     "extracted": 180,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "ERP/Maestros/clientes_master.csv",
+     "status": "complete",
+     "observed": 11,
+     "extracted": 10,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "ERP/Maestros/proveedores_master.csv",
+     "status": "complete",
+     "observed": 9,
+     "extracted": 8,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "ERP/erp_core.sqlite",
+     "status": "complete",
+     "observed": 122,
+     "extracted": 122,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Finanzas/presupuesto_2026.xlsx",
+     "status": "complete",
+     "observed": 5,
+     "extracted": 4,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Finanzas/transcontables_polizas_2025.csv",
+     "status": "complete",
+     "observed": 401,
+     "extracted": 400,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "IT/eventos_aplicacion.jsonl",
+     "status": "complete",
+     "observed": 200,
+     "extracted": 200,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "IT/integraciones_erp.json",
+     "status": "complete",
+     "observed": 2,
+     "extracted": 2,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Inventario/inventario_actual.csv",
+     "status": "complete",
+     "observed": 37,
+     "extracted": 36,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Inventario/movimientos_entradas_salidas.csv",
+     "status": "complete",
+     "observed": 501,
+     "extracted": 500,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Manufactura/ordens_produccion.csv",
+     "status": "complete",
+     "observed": 121,
+     "extracted": 120,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Recursos_Humanos/nomina_empleados.csv",
+     "status": "complete",
+     "observed": 9,
+     "extracted": 8,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Ventas/catalogo_productos_2025_v2.xlsx",
+     "status": "complete",
+     "observed": 50,
+     "extracted": 48,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"structural_header_row\": 2}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Ventas/facturas_cliente_cfdi.csv",
+     "status": "complete",
+     "observed": 131,
+     "extracted": 130,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Ventas/obsoletos/ordenes_venta_2025_copia_final_FINAL.csv",
+     "status": "complete",
+     "observed": 261,
+     "extracted": 260,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "Ventas/ordenes_venta_2025.csv",
+     "status": "complete",
+     "observed": 261,
+     "extracted": 260,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "_testing_adversarial/csv_codificacion_rara.csv",
+     "status": "complete",
+     "observed": 3,
+     "extracted": 2,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:cp1252\": 1, \"structural_header_row\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "_testing_adversarial/csv_ragged_malformado.csv",
+     "status": "partial",
+     "observed": 3,
+     "extracted": 1,
+     "rejected": 1,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"structural_header_row\": 1, \"extra_fields\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "_testing_adversarial/db_no_sqlite.db",
+     "status": "failed",
+     "observed": 0,
+     "extracted": 0,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "_testing_adversarial/vacio.csv",
+     "status": "partial",
+     "observed": 0,
+     "extracted": 0,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{\"decoded:utf-8\": 1, \"empty_file\": 1}"
+    },
+    {
+     "stage": "extract",
+     "rel_path": "_testing_adversarial/xlsx_truncado.xlsx",
+     "status": "failed",
+     "observed": 0,
+     "extracted": 0,
+     "rejected": 0,
+     "skipped": 0,
+     "reasons_json": "{}"
+    }
+   ]
+  },
+  "limitations": [],
+  "provenance": {
+   "generation": 1,
+   "snapshot": {
+    "id": 1,
+    "kind": "full",
+    "eddie_scan_id": 1,
+    "inventory_revision": 1,
+    "discovery_status": "partial",
+    "unresolved_errors": 3,
+    "taken_at": "2026-12-05T22:35:33-0600",
+    "corpus_digest": "87a13509910aa358d3c922aa23e16ed0c3bd1da83c9e80f18d29782e89fbe253"
+   }
+  },
+  "db": "/home/glinx-admin/.hermes/cache/scratch/eva_preflight/fabric.db"
+ }
+}

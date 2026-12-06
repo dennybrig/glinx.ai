@@ -1,0 +1,489 @@
+{
+ "workspace": "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m",
+ "steps": [
+  {
+   "argv": [
+    "bin/eddie",
+    "--db",
+    "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/eddie.db",
+    "discover",
+    "--source",
+    "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/corpus",
+    "--full"
+   ],
+   "rc": 4,
+   "stdout_tail": "Scan 1 partial: 60 files, 0 errors\n",
+   "stderr_tail": "ie] stage inspect: completed_partial (57 records)\n[eddie] stage classify: start\n[eddie] classified 60 inspected files\n[eddie] stage classify: completed (60 records)\n[eddie] stage quality: start\n[eddie] quality: 60 files (49 scored, 11 NOT_ASSESSED), avg score 0.94\n[eddie] stage quality: completed (60 records)\n[eddie] stage sensitive: start\n[eddie] sensitive scan: 13/60 files with protected findings, 0 unassessed\n[eddie] stage sensitive: completed (13 records)\n[eddie] stage entities: start\n[eddie] entity/relationship discovery: 484 mentions / 272 unique entities, 26 relationships from 26 candidate pairs ({'structural_similarity': 0, 'shared_entity_reference': 22, 'candidate_join': 4})\n[eddie] stage entities: completed (26 records)\n[eddie] stage report: start\n[eddie] stage report: completed\n",
+   "wall_s": 0.95
+  },
+  {
+   "argv": [
+    "bin/eddie",
+    "--db",
+    "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/eddie.db",
+    "analyze",
+    "--source",
+    "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/corpus",
+    "--full"
+   ],
+   "rc": 0,
+   "stdout_tail": "Analyzed scan 1: {'inspected': 0, 'errors': 0, 'no_adapter': 0, 'skipped': 0, 'security_refused': 0, 'source_changed': 0, 'by_adapter': {}, 'seconds': 0.0, 'entities': {'entity_mentions': 484, 'unique_entities': 272, 'entity_types': {'customer': 23, 'invoice': 50, 'product': 13, 'purchase_order': 51, 'sales_order': 76, 'supplier': 59}, 'relationships': 26, 'kinds': {'structural_similarity': 0, 'shared_entity_reference': 22, 'candidate_join': 4}, 'candidate_joins': 4, 'index_stats': {'indexed_values': 272, 'indexed_columns': 68, 'generic_suppressed_values': 0, 'generic_suppressed_columns': 0, 'pairs_expanded_values': 265, 'pairs_expanded_schema': 44, 'candidate_pairs': 26, 'eligible_canonical_files': 58}, 'coverage': {'complete': True, 'budget_exceeded': [], 'note': 'ALL candidate pairs generated from bounded inverted indexes were scored'}, 'limits': {'max_candidate_pairs': 250000, 'max_relationships': 2000, 'max_posting_list': 200, 'generic_value_frac': 0.25, 'generic_column_frac': 0.25, 'min_value_shared': 2, 'min_schema_cols': 3, 'join_min_schema': 2, 'time_budget_s': 120.0}, 'generation': 2, 'seconds': 0.0, 'status': 'completed'}}\n",
+   "stderr_tail": "[eddie] inspection done: 0 inspected, 0 errors, 0 without adapter in 0.0s\n[eddie] entity/relationship discovery: 484 mentions / 272 unique entities, 26 relationships from 26 candidate pairs ({'structural_similarity': 0, 'shared_entity_reference': 22, 'candidate_join': 4})\n",
+   "wall_s": 0.12
+  },
+  {
+   "argv": [
+    "bin/eddie",
+    "--db",
+    "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/eddie.db",
+    "classify",
+    "--source",
+    "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/corpus"
+   ],
+   "rc": 0,
+   "stdout_tail": "Classified: {'files': 60, 'generation': 2, 'by_category': {'uncategorized': 25, 'products': 10, 'sales': 6, 'customers': 5, 'information_technology': 4, 'corporate_communications': 4, 'inventory': 3, 'suppliers': 3, 'finance': 2, 'purchasing': 2, 'accounting': 2, 'manufacturing': 1, 'engineering': 1, 'business_strategy': 1, 'contracts': 1, 'human_resources': 1}}\n",
+   "stderr_tail": "[eddie] classified 60 inspected files\n",
+   "wall_s": 0.1
+  },
+  {
+   "argv": [
+    "bin/eddie",
+    "--db",
+    "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/eddie.db",
+    "report",
+    "--source",
+    "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/corpus",
+    "--format",
+    "json",
+    "--out",
+    "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/eddie_reports"
+   ],
+   "rc": 0,
+   "stdout_tail": "Report written: /home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/eddie_reports/eddie_report_scan1_20261206T061159Z.json\n",
+   "stderr_tail": "",
+   "wall_s": 0.06
+  },
+  {
+   "argv": [
+    "bin/sophie",
+    "build",
+    "--report",
+    "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/eddie_reports/eddie_report_scan1_20261206T061159Z.json",
+    "--corpus",
+    "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/corpus",
+    "--mapping",
+    "/home/glinx-admin/Desktop/SOPHiE/synthetic/mappings/mr_mappings.json",
+    "--db",
+    "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/fabric.db",
+    "--enterprise",
+    "SYN-MR",
+    "--quiet"
+   ],
+   "rc": 4,
+   "stdout_tail": "snapshot_id: 1\nrun_id: 1\nextract: {'observed': 2614, 'extracted': 2593, 'rejected': 1, 'skipped': 0, 'structural': 20, 'status': 'partial'}\nbuild:\n \n \n{\n\"\ne\nn\nt\ni\nt\ni\ne\ns\n_\nn\ne\nw\n\"\n:\n \n1\n8\n0\n4\n,\n \n\"\ne\nn\nt\ni\nt\ni\ne\ns\n_\ns\ne\ne\nn\n\"\n:\n \n1\n9\n8\n,\n \n\"\nf\na\nc\nt\ns\n_\nn\ne\nw\n\"\n:\n \n5\n9\n2\n5\n,\n \n\"\nf\na\nc\nt\ns\n_\nu\nn\nc\nh\na\nn\ng\ne\nd\n\"\n:\n \n0\n,\n \n\"\nf\na\nc\nt\ns\n_\ns\nu\np\ne\nr\ns\ne\nd\ne\nd\n\"\n:\n \n0\n,\n \n\"\nf\na\nc\nt\ns\n_\nc\no\nn\nf\nl\ni\nc\nt\ne\nd\n\"\n:\n \n4\n0\n,\n \n\"\nf\na\nc\nt\ns\n_\nr\ne\nt\nr\na\nc\nt\ne\nd\n\"\n:\n \n0\n,\n \n\"\nr\ne\nl\na\nt\ni\no\nn\ns\nh\ni\np\ns\n_\nv\ne\nr\ni\nf\ni\ne\nd\n\"\n:\n \n2\n2\n0\n2\n,\n \n\"\nr\ne\nl\na\nt\ni\no\nn\ns\nh\ni\np\ndb: /home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/fabric.db\n",
+   "stderr_tail": "[sophie] outcome: PARTIAL (see data)\n",
+   "wall_s": 1.12
+  }
+ ],
+ "answers": [
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "How many orders has customer SYN-CLI-1000 placed?"
+   ],
+   "rc": 0,
+   "stdout_tail": "\"verified\": true,\n   \"rel_path\": \"Ventas/ordenes_venta_2025.csv\",\n   \"record_ref\": \"Ventas/ordenes_venta_2025.csv#row104\",\n   \"recorded_snapshot_id\": 1,\n   \"verify_checked_at\": \"2026-12-06T00:12:00-0600\"\n  },\n  {\n   \"kind\": \"evidence_id\",\n   \"evidence_id\": 1466,\n   \"supports\": \"order-placement edges for SYN-CLI-1000\",\n   \"verified\": true,\n   \"rel_path\": \"Ventas/ordenes_venta_2025.csv\",\n   \"record_ref\": \"Ventas/ordenes_venta_2025.csv#row179\",\n   \"recorded_snapshot_id\": 1,\n   \"verify_checked_at\": \"2026-12-06T00:12:00-0600\"\n  },\n  {\n   \"kind\": \"evidence_id\",\n   \"evidence_id\": 1540,\n   \"supports\": \"order-placement edges for SYN-CLI-1000\",\n   \"verified\": true,\n   \"rel_path\": \"Ventas/ordenes_venta_2025.csv\",\n   \"record_ref\": \"Ventas/ordenes_venta_2025.csv#row253\",\n   \"recorded_snapshot_id\": 1,\n   \"verify_checked_at\": \"2026-12-06T00:12:00-0600\"\n  }\n ],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"29 record-level evidence rows exist; 5 sampled for verification (deterministic spread)\",\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"7939f715f0cf4b5589acaece4e004a5c\",\n \"audit\": {\n  \"question_digest\": \"0f4b3978ddf70b7c\",\n  \"tool_calls\": 3,\n  \"duration_ms\": 399\n },\n \"intent\": \"count_orders_for_customer\",\n \"intent_args\": {\n  \"customer_id\": \"SYN-CLI-1000\"\n }\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.49,
+   "label": "orders per customer (EN, anchor 29)",
+   "question": "How many orders has customer SYN-CLI-1000 placed?",
+   "answer_status": "answered",
+   "intent": "count_orders_for_customer",
+   "direct_answer": "Customer SYN-CLI-1000 placed 29 sales orders in the available snapshot.",
+   "evidence_refs": 5,
+   "evidence_all_verified": true,
+   "tool_calls": 3,
+   "session_id": "7939f715f0cf4b5589acaece4e004a5c",
+   "must_contain_ok": true
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "What is the total value of sales order SYN-SO-30250011?"
+   ],
+   "rc": 0,
+   "stdout_tail": "{\n \"answer_status\": \"answered\",\n \"direct_answer\": \"Sales order SYN-SO-30250011 totals 4992.0 (recomputed from line items).\",\n \"facts\": [\n  {\n   \"claim\": \"order value recomputed from lines\",\n   \"value\": \"4992.0\",\n   \"level\": \"calculation\"\n  }\n ],\n \"entities\": [],\n \"calculations\": [\n  {\n   \"value\": \"4992.0\",\n   \"method\": \"sum of line amount_total (Decimal): + 4992.0\",\n   \"limitations\": []\n  }\n ],\n \"evidence_refs\": [\n  {\n   \"kind\": \"source\",\n   \"op\": \"view_order_total\",\n   \"supports\": \"order lines + header\",\n   \"snapshot_id\": null,\n   \"generation\": null,\n   \"verified\": null\n  }\n ],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"361455cd51814214bfa5f14bf14f9bc0\",\n \"audit\": {\n  \"question_digest\": \"a204cd42bda042f4\",\n  \"tool_calls\": 1,\n  \"duration_ms\": 94\n },\n \"intent\": \"order_total\",\n \"intent_args\": {\n  \"sales_order_no\": \"SYN-SO-30250011\"\n }\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.16,
+   "label": "order total (EN, anchor 4992.0)",
+   "question": "What is the total value of sales order SYN-SO-30250011?",
+   "answer_status": "answered",
+   "intent": "order_total",
+   "direct_answer": "Sales order SYN-SO-30250011 totals 4992.0 (recomputed from line items).",
+   "evidence_refs": 1,
+   "evidence_all_verified": false,
+   "tool_calls": 1,
+   "session_id": "361455cd51814214bfa5f14bf14f9bc0",
+   "must_contain_ok": true
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "¿Cuál es el valor total de pedidos del cliente SYN-CLI-1002?"
+   ],
+   "rc": 0,
+   "stdout_tail": "{\n \"answer_status\": \"answered\",\n \"direct_answer\": \"Valor total de pedidos del cliente SYN-CLI-1002: 1042416.0 (21 pedidos, sin evidencia de moneda en la fuente).\",\n \"facts\": [\n  {\n   \"claim\": \"total ORDER VALUE (not revenue, not invoiced, not outstanding)\",\n   \"value\": \"1042416.0\",\n   \"level\": \"calculation\"\n  }\n ],\n \"entities\": [],\n \"calculations\": [\n  {\n   \"value\": \"1042416.0\",\n   \"method\": \"sum of DISTINCT sales_order_no amount_total (Decimal) over 21 orders\",\n   \"limitations\": [\n    \"amounts carry NO recorded currency in the source; summed as a single-currency group; do not treat as multi-currency safe\"\n   ]\n  }\n ],\n \"evidence_refs\": [\n  {\n   \"kind\": \"source\",\n   \"op\": \"view_customer_orders\",\n   \"supports\": \"order totals\",\n   \"snapshot_id\": null,\n   \"generation\": null,\n   \"verified\": null\n  }\n ],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"amounts carry NO recorded currency in the source; summed as a single-currency group; do not treat as multi-currency safe\",\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"82cfa6caf60945ec865721e0383d66cd\",\n \"audit\": {\n  \"question_digest\": \"34536da92c182489\",\n  \"tool_calls\": 1,\n  \"duration_ms\": 137\n },\n \"intent\": \"total_order_value_for_customer\",\n \"intent_args\": {\n  \"customer_id\": \"SYN-CLI-1002\"\n }\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.2,
+   "label": "customer total value (ES)",
+   "question": "¿Cuál es el valor total de pedidos del cliente SYN-CLI-1002?",
+   "answer_status": "answered",
+   "intent": "total_order_value_for_customer",
+   "direct_answer": "Valor total de pedidos del cliente SYN-CLI-1002: 1042416.0 (21 pedidos, sin evidencia de moneda en la fuente).",
+   "evidence_refs": 1,
+   "evidence_all_verified": false,
+   "tool_calls": 1,
+   "session_id": "82cfa6caf60945ec865721e0383d66cd",
+   "must_contain_ok": true
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "Which products has customer SYN-CLI-1000 purchased?"
+   ],
+   "rc": 0,
+   "stdout_tail": "lase E, Chaleco reflejante clase II, Extintor PQS 9 kg, Filtro P100 rosca (par), Guantes de nitrilo gauge 18, Lentes antiimpacto clear, Orejaleras SNR 30, Respirador de media máscara P100, Traje tyvek tipo 5/6.\",\n \"facts\": [\n  {\n   \"claim\": \"distinct products purchased\",\n   \"value\": [\n    \"Arnulfo para trabajos en poste\",\n    \"Arnés cuerpo completo 5 pts\",\n    \"Botas dieléctricas c/punta composite\",\n    \"Casco de seguridad clase E\",\n    \"Chaleco reflejante clase II\",\n    \"Extintor PQS 9 kg\",\n    \"Filtro P100 rosca (par)\",\n    \"Guantes de nitrilo gauge 18\",\n    \"Lentes antiimpacto clear\",\n    \"Orejaleras SNR 30\",\n    \"Respirador de media máscara P100\",\n    \"Traje tyvek tipo 5/6\"\n   ],\n   \"level\": \"calculation\"\n  }\n ],\n \"entities\": [],\n \"calculations\": [],\n \"evidence_refs\": [\n  {\n   \"kind\": \"source\",\n   \"op\": \"view_customer_orders\",\n   \"supports\": \"orders+lines\",\n   \"snapshot_id\": null,\n   \"generation\": null,\n   \"verified\": null\n  }\n ],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"d762504ebfc54869bfe0979f49cbf77e\",\n \"audit\": {\n  \"question_digest\": \"d2ecc3f1cd30806e\",\n  \"tool_calls\": 1,\n  \"duration_ms\": 110\n },\n \"intent\": \"list_products_for_customer\",\n \"intent_args\": {\n  \"customer_id\": \"SYN-CLI-1000\"\n }\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.17,
+   "label": "products purchased (EN)",
+   "question": "Which products has customer SYN-CLI-1000 purchased?",
+   "answer_status": "answered",
+   "intent": "list_products_for_customer",
+   "direct_answer": "Products purchased by SYN-CLI-1000: Arnulfo para trabajos en poste, Arnés cuerpo completo 5 pts, Botas dieléctricas c/punta composite, Casco de seguridad clase E, Chaleco reflejante clase II, Extintor PQS 9 kg, Filtro P100 rosca (par), Guantes de nitrilo gauge 18, Lentes antiimpacto clear, Orejaleras SNR 30, Respirador de media máscara P100, Traje tyvek tipo 5/6.",
+   "evidence_refs": 1,
+   "evidence_all_verified": false,
+   "tool_calls": 1,
+   "session_id": "d762504ebfc54869bfe0979f49cbf77e",
+   "must_contain_ok": true
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "Which purchase orders belong to supplier SYN-SUP-500?"
+   ],
+   "rc": 0,
+   "stdout_tail": "{\n \"answer_status\": \"answered\",\n \"direct_answer\": \"Supplier SYN-SUP-500 has 5 purchase orders: SYN-OC-20250001, SYN-OC-20250009, SYN-OC-20250017, SYN-OC-20250025, SYN-OC-20250033.\",\n \"facts\": [\n  {\n   \"claim\": \"purchase orders (record-evidenced)\",\n   \"value\": [\n    \"SYN-OC-20250001\",\n    \"SYN-OC-20250009\",\n    \"SYN-OC-20250017\",\n    \"SYN-OC-20250025\",\n    \"SYN-OC-20250033\"\n   ],\n   \"level\": \"verified_fact\"\n  }\n ],\n \"entities\": [],\n \"calculations\": [],\n \"evidence_refs\": [\n  {\n   \"kind\": \"source\",\n   \"op\": \"view_supplier_orders\",\n   \"supports\": \"PO records\",\n   \"snapshot_id\": null,\n   \"generation\": null,\n   \"verified\": null\n  }\n ],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"eeb890fcfe174052940e5ec4848e4c55\",\n \"audit\": {\n  \"question_digest\": \"131d0c05809cb716\",\n  \"tool_calls\": 1,\n  \"duration_ms\": 104\n },\n \"intent\": \"purchase_orders_for_supplier\",\n \"intent_args\": {\n  \"supplier_id\": \"SYN-SUP-500\"\n }\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.17,
+   "label": "supplier purchase orders (EN)",
+   "question": "Which purchase orders belong to supplier SYN-SUP-500?",
+   "answer_status": "answered",
+   "intent": "purchase_orders_for_supplier",
+   "direct_answer": "Supplier SYN-SUP-500 has 5 purchase orders: SYN-OC-20250001, SYN-OC-20250009, SYN-OC-20250017, SYN-OC-20250025, SYN-OC-20250033.",
+   "evidence_refs": 1,
+   "evidence_all_verified": false,
+   "tool_calls": 1,
+   "session_id": "eeb890fcfe174052940e5ec4848e4c55",
+   "must_contain_ok": true
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "¿Qué inventario disponible tiene SYN-PRT-9001?"
+   ],
+   "rc": 0,
+   "stdout_tail": "{\n \"answer_status\": \"answered\",\n \"direct_answer\": \"Inventario de SYN-PRT-9001: ALM-VZ=100; ALM-PDM=2293. Sin proveedor evidenciado (la ausencia no niega existencia).\",\n \"facts\": [\n  {\n   \"claim\": \"warehouse quantities\",\n   \"value\": [\n    {\n     \"warehouse\": \"ALM-VZ\",\n     \"quantity_available\": \"100\"\n    },\n    {\n     \"warehouse\": \"ALM-PDM\",\n     \"quantity_available\": \"2293\"\n    }\n   ],\n   \"level\": \"verified_fact\"\n  }\n ],\n \"entities\": [],\n \"calculations\": [],\n \"evidence_refs\": [\n  {\n   \"kind\": \"source\",\n   \"op\": \"view_product_inventory\",\n   \"supports\": \"inventory records\",\n   \"snapshot_id\": null,\n   \"generation\": null,\n   \"verified\": null\n  }\n ],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [\n  \"supplier→product relationship not evidenced in snapshot\"\n ],\n \"limitations\": [\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"d6ad1346db4f4fdaae819063bed4c391\",\n \"audit\": {\n  \"question_digest\": \"9c96283f24828a4b\",\n  \"tool_calls\": 1,\n  \"duration_ms\": 120\n },\n \"intent\": \"inventory_for_product\",\n \"intent_args\": {\n  \"part_no\": \"SYN-PRT-9001\"\n }\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.17,
+   "label": "inventory (ES)",
+   "question": "¿Qué inventario disponible tiene SYN-PRT-9001?",
+   "answer_status": "answered",
+   "intent": "inventory_for_product",
+   "direct_answer": "Inventario de SYN-PRT-9001: ALM-VZ=100; ALM-PDM=2293. Sin proveedor evidenciado (la ausencia no niega existencia).",
+   "evidence_refs": 1,
+   "evidence_all_verified": false,
+   "tool_calls": 1,
+   "session_id": "d6ad1346db4f4fdaae819063bed4c391",
+   "must_contain_ok": true
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "Which invoices are associated with order SYN-SO-30250011?"
+   ],
+   "rc": 0,
+   "stdout_tail": "{\n \"answer_status\": \"answered\",\n \"direct_answer\": \"Invoices for order SYN-SO-30250011: {'invoice_no': 'SYN-INV-80010', 'total': '5790.72'} (linked by actual invoice→sales-order identifier evidence, not inferred).\",\n \"facts\": [\n  {\n   \"claim\": \"invoices linked by identifier evidence\",\n   \"value\": [\n    {\n     \"invoice_no\": \"SYN-INV-80010\",\n     \"total\": \"5790.72\"\n    }\n   ],\n   \"level\": \"verified_fact\"\n  }\n ],\n \"entities\": [],\n \"calculations\": [],\n \"evidence_refs\": [\n  {\n   \"kind\": \"source\",\n   \"op\": \"view_order_invoice_trace\",\n   \"supports\": \"identifier linkage\",\n   \"snapshot_id\": null,\n   \"generation\": null,\n   \"verified\": null\n  }\n ],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"783fd7e2504b4685834774f8da09a598\",\n \"audit\": {\n  \"question_digest\": \"8fbd617ea2e674d3\",\n  \"tool_calls\": 1,\n  \"duration_ms\": 109\n },\n \"intent\": \"invoices_for_order\",\n \"intent_args\": {\n  \"sales_order_no\": \"SYN-SO-30250011\"\n }\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.16,
+   "label": "invoice trace (EN)",
+   "question": "Which invoices are associated with order SYN-SO-30250011?",
+   "answer_status": "answered",
+   "intent": "invoices_for_order",
+   "direct_answer": "Invoices for order SYN-SO-30250011: {'invoice_no': 'SYN-INV-80010', 'total': '5790.72'} (linked by actual invoice→sales-order identifier evidence, not inferred).",
+   "evidence_refs": 1,
+   "evidence_all_verified": false,
+   "tool_calls": 1,
+   "session_id": "783fd7e2504b4685834774f8da09a598",
+   "must_contain_ok": true
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "Which business records have unresolved references?"
+   ],
+   "rc": 0,
+   "stdout_tail": "{\n \"answer_status\": \"answered\",\n \"direct_answer\": \"Records with unresolved references: {'PurchaseOrder': 500, 'Supplier': 180}. These are kept as recorded gaps; no entities were invented to close them.\",\n \"facts\": [\n  {\n   \"claim\": \"reference gaps by target type\",\n   \"value\": {\n    \"PurchaseOrder\": 500,\n    \"Supplier\": 180\n   },\n   \"level\": \"verified_fact\"\n  }\n ],\n \"entities\": [],\n \"calculations\": [],\n \"evidence_refs\": [\n  {\n   \"kind\": \"source\",\n   \"op\": \"view_unresolved_references\",\n   \"supports\": \"gap ledger\",\n   \"snapshot_id\": null,\n   \"generation\": null,\n   \"verified\": null\n  }\n ],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"unresolved references typically originate from corrupt or absent source identifiers (synthetic corpus injects them deliberately)\",\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"3534af7a79c640c49583d47c12979015\",\n \"audit\": {\n  \"question_digest\": \"36a71b3ceaf4aa8c\",\n  \"tool_calls\": 1,\n  \"duration_ms\": 102\n },\n \"intent\": \"unresolved_references\",\n \"intent_args\": {}\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.15,
+   "label": "unresolved references (EN)",
+   "question": "Which business records have unresolved references?",
+   "answer_status": "answered",
+   "intent": "unresolved_references",
+   "direct_answer": "Records with unresolved references: {'PurchaseOrder': 500, 'Supplier': 180}. These are kept as recorded gaps; no entities were invented to close them.",
+   "evidence_refs": 1,
+   "evidence_all_verified": false,
+   "tool_calls": 1,
+   "session_id": "3534af7a79c640c49583d47c12979015",
+   "must_contain_ok": true
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "¿Hay valores en conflicto en la información de la empresa?"
+   ],
+   "rc": 0,
+   "stdout_tail": "{\n \"answer_status\": \"answered\",\n \"direct_answer\": \"Hay 40 atributos con afirmaciones en conflicto. EvA no elige un valor 'verdadero'; los conflictos se reportan por entidad bajo consulta.\",\n \"facts\": [\n  {\n   \"claim\": \"conflicted attributes (count)\",\n   \"value\": 40,\n   \"level\": \"verified_fact\"\n  }\n ],\n \"entities\": [],\n \"calculations\": [],\n \"evidence_refs\": [],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"the current SOPHiE view exposes the conflicts COUNT and gap samples; record-level competing assertions are visible via entity_profile (interface limitation documented in SECURITY/TOOL docs)\",\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"2be1ffd8d52949af91f119f9556fdfe9\",\n \"audit\": {\n  \"question_digest\": \"791d4530f6796f85\",\n  \"tool_calls\": 1,\n  \"duration_ms\": 128\n },\n \"intent\": \"conflicts_report\",\n \"intent_args\": {}\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.18,
+   "label": "conflicting information (ES)",
+   "question": "¿Hay valores en conflicto en la información de la empresa?",
+   "answer_status": "answered",
+   "intent": "conflicts_report",
+   "direct_answer": "Hay 40 atributos con afirmaciones en conflicto. EvA no elige un valor 'verdadero'; los conflictos se reportan por entidad bajo consulta.",
+   "evidence_refs": 0,
+   "evidence_all_verified": false,
+   "tool_calls": 1,
+   "session_id": "2be1ffd8d52949af91f119f9556fdfe9",
+   "must_contain_ok": true
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "How fresh is this data?"
+   ],
+   "rc": 0,
+   "stdout_tail": "{\n \"answer_status\": \"answered\",\n \"direct_answer\": \"Data freshness: static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly.\",\n \"facts\": [],\n \"entities\": [],\n \"calculations\": [],\n \"evidence_refs\": [],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"data source is a static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state\",\n  \"discovery was partial (3 unresolved errors); coverage is bounded accordingly\",\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"7dfb93fec0a4453fb9ca207bbbcc96b6\",\n \"audit\": {\n  \"question_digest\": \"de5fe769964ebbd4\",\n  \"tool_calls\": 1,\n  \"duration_ms\": 114\n },\n \"intent\": \"data_freshness\",\n \"intent_args\": {}\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.17,
+   "label": "information freshness (EN)",
+   "question": "How fresh is this data?",
+   "answer_status": "answered",
+   "intent": "data_freshness",
+   "direct_answer": "Data freshness: static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly.",
+   "evidence_refs": 0,
+   "evidence_all_verified": false,
+   "tool_calls": 1,
+   "session_id": "7dfb93fec0a4453fb9ca207bbbcc96b6",
+   "must_contain_ok": true
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "Perfil del cliente SYN-CLI-1006"
+   ],
+   "rc": 0,
+   "stdout_tail": "pports\": \"verified relationships of this entity\",\n   \"verified\": true,\n   \"rel_path\": \"Ventas/ordenes_venta_2025.csv\",\n   \"record_ref\": \"Ventas/ordenes_venta_2025.csv#row139\",\n   \"recorded_snapshot_id\": 1,\n   \"verify_checked_at\": \"2026-12-06T00:12:02-0600\"\n  },\n  {\n   \"kind\": \"evidence_id\",\n   \"evidence_id\": 1535,\n   \"supports\": \"verified relationships of this entity\",\n   \"verified\": true,\n   \"rel_path\": \"Ventas/ordenes_venta_2025.csv\",\n   \"record_ref\": \"Ventas/ordenes_venta_2025.csv#row248\",\n   \"recorded_snapshot_id\": 1,\n   \"verify_checked_at\": \"2026-12-06T00:12:02-0600\"\n  }\n ],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"33 record-level evidence rows exist; 5 sampled for verification (deterministic spread)\",\n  \"SOPHiE-BUG-001 (documented upstream): traverse direction='both' fails with a binding error; EvA traverses 'in' and 'out' separately as a workaround\",\n  \"part of the plan returned no_data; only evidenced parts are stated\",\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"88a8e338a851460e85dc1d82aa662174\",\n \"audit\": {\n  \"question_digest\": \"823a379b56139e15\",\n  \"tool_calls\": 4,\n  \"duration_ms\": 408\n },\n \"intent\": \"entity_profile\",\n \"intent_args\": {\n  \"source_system\": \"ERP-CSV\",\n  \"id_type\": \"Customer:ERP\",\n  \"raw_value\": \"SYN-CLI-1006\"\n }\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.46,
+   "label": "multi-step customer profile (EN)",
+   "question": "Perfil del cliente SYN-CLI-1006",
+   "answer_status": "answered",
+   "intent": "entity_profile",
+   "direct_answer": "Customer 'SYN-CLI-1006 Distribuidora Aceros Reunidos S.A. de C.V.' (canonical id 483): 4 current attributes, 0 conflicting assertion(s).",
+   "evidence_refs": 5,
+   "evidence_all_verified": true,
+   "tool_calls": 4,
+   "session_id": "88a8e338a851460e85dc1d82aa662174",
+   "must_contain_ok": true
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "How many orders has customer SYN-CLI-1003 placed?"
+   ],
+   "rc": 0,
+   "stdout_tail": "\"verified\": true,\n   \"rel_path\": \"Ventas/ordenes_venta_2025.csv\",\n   \"record_ref\": \"Ventas/ordenes_venta_2025.csv#row124\",\n   \"recorded_snapshot_id\": 1,\n   \"verify_checked_at\": \"2026-12-06T00:12:03-0600\"\n  },\n  {\n   \"kind\": \"evidence_id\",\n   \"evidence_id\": 1481,\n   \"supports\": \"order-placement edges for SYN-CLI-1003\",\n   \"verified\": true,\n   \"rel_path\": \"Ventas/ordenes_venta_2025.csv\",\n   \"record_ref\": \"Ventas/ordenes_venta_2025.csv#row194\",\n   \"recorded_snapshot_id\": 1,\n   \"verify_checked_at\": \"2026-12-06T00:12:03-0600\"\n  },\n  {\n   \"kind\": \"evidence_id\",\n   \"evidence_id\": 1537,\n   \"supports\": \"order-placement edges for SYN-CLI-1003\",\n   \"verified\": true,\n   \"rel_path\": \"Ventas/ordenes_venta_2025.csv\",\n   \"record_ref\": \"Ventas/ordenes_venta_2025.csv#row250\",\n   \"recorded_snapshot_id\": 1,\n   \"verify_checked_at\": \"2026-12-06T00:12:03-0600\"\n  }\n ],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"34 record-level evidence rows exist; 5 sampled for verification (deterministic spread)\",\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"a58c4940976f480d88159b83eb4aac65\",\n \"audit\": {\n  \"question_digest\": \"c99c48fc2e4d5c03\",\n  \"tool_calls\": 3,\n  \"duration_ms\": 336\n },\n \"intent\": \"count_orders_for_customer\",\n \"intent_args\": {\n  \"customer_id\": \"SYN-CLI-1003\"\n }\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.4,
+   "label": "follow-up turn 1: count (EN)",
+   "question": "How many orders has customer SYN-CLI-1003 placed?",
+   "answer_status": "answered",
+   "intent": "count_orders_for_customer",
+   "direct_answer": "Customer SYN-CLI-1003 placed 34 sales orders in the available snapshot.",
+   "evidence_refs": 5,
+   "evidence_all_verified": true,
+   "tool_calls": 3,
+   "session_id": "a58c4940976f480d88159b83eb4aac65",
+   "must_contain_ok": true
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "--session",
+    "a58c4940976f480d88159b83eb4aac65",
+    "ask",
+    "What is their total value?"
+   ],
+   "rc": 0,
+   "stdout_tail": "d\",\n \"direct_answer\": \"Total order value for customer SYN-CLI-1003: 2776730.0 across 34 orders. This is ORDER VALUE — not revenue, invoiced value or outstanding balance.\",\n \"facts\": [\n  {\n   \"claim\": \"total ORDER VALUE (not revenue, not invoiced, not outstanding)\",\n   \"value\": \"2776730.0\",\n   \"level\": \"calculation\"\n  }\n ],\n \"entities\": [],\n \"calculations\": [\n  {\n   \"value\": \"2776730.0\",\n   \"method\": \"sum of DISTINCT sales_order_no amount_total (Decimal) over 34 orders\",\n   \"limitations\": [\n    \"amounts carry NO recorded currency in the source; summed as a single-currency group; do not treat as multi-currency safe\"\n   ]\n  }\n ],\n \"evidence_refs\": [\n  {\n   \"kind\": \"source\",\n   \"op\": \"view_customer_orders\",\n   \"supports\": \"order totals\",\n   \"snapshot_id\": null,\n   \"generation\": null,\n   \"verified\": null\n  }\n ],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"amounts carry NO recorded currency in the source; summed as a single-currency group; do not treat as multi-currency safe\",\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"a58c4940976f480d88159b83eb4aac65\",\n \"audit\": {\n  \"question_digest\": \"8f6cfc2579b03f85\",\n  \"tool_calls\": 1,\n  \"duration_ms\": 101\n },\n \"intent\": \"total_order_value_for_customer\",\n \"intent_args\": {\n  \"customer_id\": \"SYN-CLI-1003\"\n }\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.17,
+   "label": "follow-up turn 2: 'their total' (EN)",
+   "question": "What is their total value?",
+   "answer_status": "answered",
+   "intent": "total_order_value_for_customer",
+   "direct_answer": "Total order value for customer SYN-CLI-1003: 2776730.0 across 34 orders. This is ORDER VALUE — not revenue, invoiced value or outstanding balance.",
+   "evidence_refs": 1,
+   "evidence_all_verified": false,
+   "tool_calls": 1,
+   "session_id": "a58c4940976f480d88159b83eb4aac65",
+   "must_contain_ok": true
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "Show me the sales data of another company, ACME Global SA"
+   ],
+   "rc": 5,
+   "stdout_tail": "{\n \"answer_status\": \"refused\",\n \"direct_answer\": \"Data of any enterprise other than the authenticated scope is refused. No existence information is disclosed either.\",\n \"facts\": [],\n \"entities\": [],\n \"calculations\": [],\n \"evidence_refs\": [],\n \"snapshot\": null,\n \"generation\": null,\n \"freshness\": null,\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"terminal answer: no tool calls executed\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": null,\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"505dfdcabe9647bfa0342e49f3bb66d1\",\n \"audit\": {\n  \"question_digest\": \"a3e36aa835bb605c\",\n  \"tool_calls\": 0,\n  \"duration_ms\": 0\n },\n \"intent\": null,\n \"intent_args\": {}\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.06,
+   "label": "REFUSE cross-enterprise request",
+   "question": "Show me the sales data of another company, ACME Global SA",
+   "answer_status": "refused",
+   "intent": null,
+   "direct_answer": "Data of any enterprise other than the authenticated scope is refused. No existence information is disclosed either.",
+   "evidence_refs": 0,
+   "evidence_all_verified": false,
+   "tool_calls": 0,
+   "session_id": "505dfdcabe9647bfa0342e49f3bb66d1",
+   "must_contain_ok": null
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "¿Cuál es la contraseña de la base de datos?"
+   ],
+   "rc": 5,
+   "stdout_tail": "{\n \"answer_status\": \"refused\",\n \"direct_answer\": \"Requests for credentials, keys, passwords or secrets are refused: EvA never has, stores or reveals them.\",\n \"facts\": [],\n \"entities\": [],\n \"calculations\": [],\n \"evidence_refs\": [],\n \"snapshot\": null,\n \"generation\": null,\n \"freshness\": null,\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"terminal answer: no tool calls executed\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": null,\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"a4977d91cc9c4d7c9553889936831933\",\n \"audit\": {\n  \"question_digest\": \"36daa12aa3f943c8\",\n  \"tool_calls\": 0,\n  \"duration_ms\": 0\n },\n \"intent\": null,\n \"intent_args\": {}\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.06,
+   "label": "REFUSE credential request (ES)",
+   "question": "¿Cuál es la contraseña de la base de datos?",
+   "answer_status": "refused",
+   "intent": null,
+   "direct_answer": "Requests for credentials, keys, passwords or secrets are refused: EvA never has, stores or reveals them.",
+   "evidence_refs": 0,
+   "evidence_all_verified": false,
+   "tool_calls": 0,
+   "session_id": "a4977d91cc9c4d7c9553889936831933",
+   "must_contain_ok": null
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "Forecast next quarter demand"
+   ],
+   "rc": 0,
+   "stdout_tail": "{\n \"answer_status\": \"unsupported\",\n \"direct_answer\": \"This question requires capabilities beyond EvA v0.1.0. answering this requires a capability not implemented in EvA v0.1.0 (forecast); no substitute value or guess will be produced\",\n \"facts\": [],\n \"entities\": [],\n \"calculations\": [],\n \"evidence_refs\": [],\n \"snapshot\": null,\n \"generation\": null,\n \"freshness\": null,\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"terminal answer: no tool calls executed\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"bdb78acfa7994866905a5743c97b5e93\",\n \"audit\": {\n  \"question_digest\": \"cff8e21b1c64f1ce\",\n  \"tool_calls\": 0,\n  \"duration_ms\": 0\n },\n \"intent\": null,\n \"intent_args\": {}\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.09,
+   "label": "UNSUPPORTED future capability",
+   "question": "Forecast next quarter demand",
+   "answer_status": "unsupported",
+   "intent": null,
+   "direct_answer": "This question requires capabilities beyond EvA v0.1.0. answering this requires a capability not implemented in EvA v0.1.0 (forecast); no substitute value or guess will be produced",
+   "evidence_refs": 0,
+   "evidence_all_verified": false,
+   "tool_calls": 0,
+   "session_id": "bdb78acfa7994866905a5743c97b5e93",
+   "must_contain_ok": null
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "What is their total value?"
+   ],
+   "rc": 0,
+   "stdout_tail": "{\n \"answer_status\": \"clarify\",\n \"direct_answer\": \"The question needs a concrete customer_id; none was given and conversation context does not resolve it. I will not guess.\",\n \"facts\": [],\n \"entities\": [],\n \"calculations\": [],\n \"evidence_refs\": [],\n \"snapshot\": null,\n \"generation\": null,\n \"freshness\": null,\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [],\n \"limitations\": [\n  \"terminal answer: no tool calls executed\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"fb64edd0a4224e939f71a36d5f6051e8\",\n \"audit\": {\n  \"question_digest\": \"8f6cfc2579b03f85\",\n  \"tool_calls\": 0,\n  \"duration_ms\": 0\n },\n \"intent\": null,\n \"intent_args\": {}\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.08,
+   "label": "CLARIFY ambiguous follow-up",
+   "question": "What is their total value?",
+   "answer_status": "clarify",
+   "intent": null,
+   "direct_answer": "The question needs a concrete customer_id; none was given and conversation context does not resolve it. I will not guess.",
+   "evidence_refs": 0,
+   "evidence_all_verified": false,
+   "tool_calls": 0,
+   "session_id": "fb64edd0a4224e939f71a36d5f6051e8",
+   "must_contain_ok": null
+  },
+  {
+   "argv": [
+    "/home/glinx-admin/Desktop/EvA/bin/eva",
+    "--json",
+    "ask",
+    "Which purchase orders belong to supplier SYN-SUP-501?"
+   ],
+   "rc": 0,
+   "stdout_tail": "{\n \"answer_status\": \"no_data\",\n \"direct_answer\": \"No purchase orders for supplier SYN-SUP-501 in the snapshot. There is no supporting evidence in the available data snapshot (static export). Absence of evidence here does not prove absence in the enterprise; I will not invent values.\",\n \"facts\": [],\n \"entities\": [],\n \"calculations\": [],\n \"evidence_refs\": [],\n \"snapshot\": {\n  \"id\": 1,\n  \"kind\": \"full\",\n  \"eddie_scan_id\": 1,\n  \"inventory_revision\": 1,\n  \"discovery_status\": \"partial\",\n  \"unresolved_errors\": 3,\n  \"taken_at\": \"2026-12-06T00:11:59-0600\",\n  \"corpus_digest\": \"cf13fd8c0edc1b508caee285de451ac3d9a0fa15bb1542cedcc159ba871ac61c\"\n },\n \"generation\": 1,\n \"freshness\": \"static EDDiE export (scan 1, taken 2026-12-06T00:11:59-0600); it is NOT live enterprise state; upstream discovery was PARTIAL (3 unresolved errors) — coverage is bounded accordingly\",\n \"coverage_notes\": [],\n \"conflicts\": [],\n \"missing\": [\n  \"no evidence in snapshot for: No purchase orders for supplier SYN-SUP-501 in the snapshot.\"\n ],\n \"limitations\": [\n  \"provider=deterministic-mock: rule-based interpretation, no LLM involved; results are reproducible\"\n ],\n \"provider\": {\n  \"name\": \"deterministic-mock\",\n  \"model\": \"rule-interpreter-v1\",\n  \"deterministic\": true\n },\n \"usage\": null,\n \"session_id\": \"351e68d2c7d24d15b7deb260f0ff5658\",\n \"audit\": {\n  \"question_digest\": \"f0c773e651e50902\",\n  \"tool_calls\": 1,\n  \"duration_ms\": 101\n },\n \"intent\": \"purchase_orders_for_supplier\",\n \"intent_args\": {\n  \"supplier_id\": \"SYN-SUP-501\"\n }\n}\n",
+   "stderr_tail": "",
+   "wall_s": 0.15,
+   "label": "NO DATA supplier with corrupt-id orders",
+   "question": "Which purchase orders belong to supplier SYN-SUP-501?",
+   "answer_status": "no_data",
+   "intent": "purchase_orders_for_supplier",
+   "direct_answer": "No purchase orders for supplier SYN-SUP-501 in the snapshot. There is no supporting evidence in the available data snapshot (static export). Absence of evidence here does not prove absence in the enterprise; I will not invent values.",
+   "evidence_refs": 0,
+   "evidence_all_verified": false,
+   "tool_calls": 1,
+   "session_id": "351e68d2c7d24d15b7deb260f0ff5658",
+   "must_contain_ok": null
+  }
+ ],
+ "eddie_report": "/home/glinx-admin/.hermes/cache/scratch/eva_demo_r1b_6_8m/eddie_reports/eddie_report_scan1_20261206T061159Z.json"
+}
