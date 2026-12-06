@@ -31,15 +31,15 @@ verified knowledge without record-level validation.
 
 ## Requirements checklist (SOP-001…017) and status
 
-- [ ] SOP-001 EDDiE integration contract (`schema/eddie_sophie_contract_v1.json`, validator, fixtures, gap documentation, partial-status handling)
-- [ ] SOP-002 complete extraction CSV/TSV/JSON/JSONL/SQLite/XLSX (full records > EDDiE samples; observed/extracted/rejected/skipped counts; null/empty/zero/missing/invalid distinction; no formulas/macros/SQL execution; bounded memory)
-- [ ] SOP-003 normalization (dates, decimals, money, currency codes, units, booleans, identifiers, column names, unicode; explicit conversion rules; ES+EN; configurable mappings; transform provenance)
-- [ ] SOP-004 ontology (`schema/glinx_enterprise_ontology_v1.json`: entities, relationships, cardinality, attribute types, validation rules; extensions without core change; evidence-only instantiation)
-- [ ] SOP-005 canonical identity (namespaced authoritative IDs, normalized matches, explicit mappings, evidence-backed candidates, ambiguity preserved, stable canonical ids, reversible/versioned mapping decisions, no name-only merges, cross-enterprise separation)
-- [ ] SOP-006 relationships (stable rel id, endpoints, type, evidence refs, validation method, status verified|candidate|conflicting|rejected, dataset+record refs, knowledge generation, permissions; schema-similarity kept apart from record-level evidence; no causal claims)
-- [ ] SOP-007 persistent knowledge model (SQLite; enterprises/sources/snapshots/datasets/records/entities/attributes/aliases/facts/relationships/evidence/ontology versions/ingestion runs/generations/errors/coverage/ACL; logical-vs-physical interface; transactional; indexed; versioned; no embedding-only storage)
-- [ ] SOP-008 provenance + temporal (source, snapshot, dataset, record locator, content hash, extraction version, normalization rule, observed_at, business effective time or UNKNOWN, generation, evidence quality, authorization; bitemporal-ready; current vs superseded; static export never presented as live)
-- [ ] SOP-009 incremental consistency (unchanged → no duplicates; changed → supersede; added → eligible; removed in FULL snapshot → not current; partial export absence ≠ deletion; atomic generation publication; failure doesn't replace valid knowledge; tests incl. injected failures; skipped/partial never success)
+- [x] SOP-001 EDDiE integration contract (`schema/eddie_sophie_contract_v1.json`, validator, fixtures, gap documentation, partial-status handling)
+- [x] SOP-002 complete extraction CSV/TSV/JSON/JSONL/SQLite/XLSX (full records > EDDiE samples; observed/extracted/rejected/skipped counts; null/empty/zero/missing/invalid distinction; no formulas/macros/SQL execution; bounded memory)
+- [x] SOP-003 normalization (dates, decimals, money, currency codes, units, booleans, identifiers, column names, unicode; explicit conversion rules; ES+EN; configurable mappings; transform provenance)
+- [x] SOP-004 ontology (`schema/glinx_enterprise_ontology_v1.json`: entities, relationships, cardinality, attribute types, validation rules; extensions without core change; evidence-only instantiation)
+- [x] SOP-005 canonical identity (namespaced authoritative IDs, normalized matches, explicit mappings, evidence-backed candidates, ambiguity preserved, stable canonical ids, reversible/versioned mapping decisions, no name-only merges, cross-enterprise separation)
+- [x] SOP-006 relationships (stable rel id, endpoints, type, evidence refs, validation method, status verified|candidate|conflicting|rejected, dataset+record refs, knowledge generation, permissions; schema-similarity kept apart from record-level evidence — v0.1 emits ONLY record-level verified; EDDiE candidate joins are never promoted; no causal claims)
+- [x] SOP-007 persistent knowledge model (SQLite; enterprises/sources/snapshots/datasets/records/entities/attributes/aliases/facts/relationships/evidence/ontology versions/ingestion runs/generations/errors/coverage/ACL; logical-vs-physical interface; transactional; indexed; versioned; no embedding-only storage)
+- [x] SOP-008 provenance + temporal (source, snapshot, dataset, record locator, content hash, extraction version, normalization rule (fact.transform), observed_at, business effective time preserved as UNKNOWN where absent, generation, evidence quality, authorization; bitemporal-ready; current vs superseded vs retracted; static export never presented as live)
+- [x] SOP-009 incremental consistency (unchanged → no duplicates (verified zero-delta rebuild); changed → supersede; added → eligible; removed in FULL snapshot → retracted, nothing falsely current; partial export absence ≠ deletion (counted, not retracted); atomic generation publication; injected failure → complete rollback, generation abandoned, pointer unmoved; skipped/partial never success). CLI exposure tracked under SOP-012.
 - [ ] SOP-010 query interface (`schema/sophie_tool_spec_v1.json`; entity list/get/resolve, attributes+facts, bounded traversal, evidence, freshness/coverage, predefined views; JSON; allowlisted parameterized, NO arbitrary SQL; verified/candidate/missing/conflicting/stale/unauthorized distinctions)
 - [ ] SOP-011 information protection (authorized sources, read-only, secure path resolution, bounded resources, input validation, sensitive policy, protected identity reps, sanitized errors, ACL propagation, enterprise isolation, disclosure policy on queries; no credentials/PAN/secrets persisted; no fake DLP claims; corporate mode fails closed; gateway integration docs, no privileged deployment)
 - [ ] SOP-012 CLI `sophie` (validate, capabilities, import-discovery, ingest, normalize, resolve, connect, build, status, entities, query, evidence, report; comprehensive build command; explicit input/output; human+JSON; exit codes; progress; safe interruption; limits; subprocess-tested)
@@ -92,8 +92,33 @@ S0-scaffold, SOP-001→s1, storage→s2, SOP-002→s3, 003→s4, 004→s5,
 016→s13, docs/acceptance/capability→s14).
 
 ### Current status
-- s0 IN PROGRESS: scaffold created (this file, launcher, git init).
-  Suite: not yet. HEAD: (initial).
+- s0–s8 DONE (scaffold, SOP-001 contract+fixture, storage v1, SOP-002
+  extractors, SOP-003 normalization, SOP-004 ontology+validator, SOP-005
+  identity, SOP-006 relationship rules, SOP-009 incremental semantics —
+  all with tests). Suite: **60 tests OK** (31 foundation/contract/extract/
+  security + 13 normalization + 16 ontology/identity/builder).
+  HEAD: previous commit. Mapping profile: synthetic/mappings/mr_mappings.json.
+- Corpus ground truth (independently computed, encoded in tests): 10
+  customers, 8 suppliers, 12 products, 130 invoices, 260 SOs, 180 POs,
+  invoice→SO 130/130 match, erp PO→supplier 20/20, CSV PO→supplier 0/180
+  (corrupt suffixes → recorded gaps), movement→OC 0/499 (orphans→gaps),
+  MO→inspections 120/120. Build v1: 1804 entities, ~5925 facts, 2202
+  verified relationships, 680 reference gaps, 40 conflicts (deterministic
+  winner), 0-delta idempotent rebuild, atomic rollback verified.
+- NEXT: s9 SOP-010 query interface + sophie_tool_spec_v1.json; then CLI
+  (s10), security audit (s11), fabric demo + business queries (s12),
+  benchmarks (s13), docs + acceptance + capability acquisition (s14).
+
+### Known deviations / notes
+- erp_core mapping uses flat table_entities; builder normalizes spec shape
+  and HARD-filters rows by table prefix (fixed silent zero-entity bug).
+- Relationships applied in PASS 2 after all entities exist — dataset walk
+  order must never decide whether a cross-file join resolves.
+- Fact conflicts: aggregated per (entity,attr) per build; winner = first
+  USABLE assertion in source order; absence (null/empty) never overrides
+  or conflicts with a value; deterministic across rebuilds (no churn).
+- SUPPLIER_PROVIDES src-unresolved 180 = same corrupt supplier ids
+  (diagnostic stat, not double-counted as dst gaps).
 
 ### Resume notes
 - Repo `/home/glinx-admin/Desktop/SOPHiE`; run tests:

@@ -108,13 +108,14 @@ CREATE TABLE IF NOT EXISTS entity_candidate (
   entity_a INTEGER NOT NULL REFERENCES entity(id), entity_b INTEGER NOT NULL REFERENCES entity(id),
   basis TEXT NOT NULL, score REAL, evidence_id INTEGER,
   status TEXT NOT NULL DEFAULT 'candidate',   -- candidate|confirmed|rejected
-  created_at TEXT, decided_at TEXT,
+  created_at TEXT, decided_at TEXT, decided_by TEXT,
   UNIQUE(entity_a, entity_b, basis));
 
 CREATE TABLE IF NOT EXISTS fact (
   id INTEGER PRIMARY KEY, enterprise_id TEXT NOT NULL,
   entity_id INTEGER NOT NULL REFERENCES entity(id),
   attr TEXT NOT NULL, value_json TEXT, value_type TEXT, unit TEXT,
+  currency TEXT, transform TEXT,            -- provenance: rule applied
   value_status TEXT,                       -- null|empty|zero|value|missing|invalid (preserved)
   status TEXT NOT NULL DEFAULT 'current',  -- current|superseded|retracted
   supersedes_id INTEGER REFERENCES fact(id),
@@ -129,14 +130,17 @@ CREATE TABLE IF NOT EXISTS relationship (
   id INTEGER PRIMARY KEY, enterprise_id TEXT NOT NULL,
   rel_type TEXT NOT NULL, src_entity INTEGER NOT NULL REFERENCES entity(id),
   dst_entity INTEGER NOT NULL REFERENCES entity(id),
-  status TEXT NOT NULL,                    -- verified|candidate|conflicted|rejected
+  status TEXT NOT NULL,                    -- verified|candidate|conflicted|rejected|superseded
   method TEXT NOT NULL, score REAL,
   generation INTEGER NOT NULL,
   evidence_id INTEGER REFERENCES evidence(id),
   dataset_ref TEXT, record_ref TEXT,
   acl TEXT DEFAULT 'internal',
-  created_at TEXT,
-  UNIQUE(enterprise_id, rel_type, src_entity, dst_entity, generation));
+  created_at TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_rel_active
+  ON relationship(enterprise_id, rel_type, src_entity, dst_entity)
+  WHERE status IN ('verified','candidate');
+CREATE INDEX IF NOT EXISTS ix_rel_generation ON relationship(generation);
 
 CREATE TABLE IF NOT EXISTS evidence (
   id INTEGER PRIMARY KEY,
