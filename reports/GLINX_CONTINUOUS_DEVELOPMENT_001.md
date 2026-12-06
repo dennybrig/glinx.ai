@@ -138,7 +138,8 @@ structural; 1804 entities; **5925 current facts**; **2202 verified relationships
 | `5c20649` | CD-01 baseline verification + merge-integrity fixes + SOPHiE-BUG-001 fixed |
 | `84691fe` | CD-02 record-level evidence traceability (views → EvA citations) |
 | `77bbf97` | CD-03 record-level conflicting-information handling (latent v0.1.0 crash fixed) |
-| (this)    | CD-04 dirty-id candidate relationships + CD-07 relationship indexes + calc-disclosure + this report |
+| `fd010fa` | CD-04 dirty-id candidate relationships + CD-07 relationship indexes + calc-disclosure + this report |
+| `330441a` | CD hygiene: close sqlite handles in tests and on Store schema-reject path (`-X dev` run now warning-free) |
 
 ---
 
