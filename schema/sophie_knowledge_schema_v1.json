@@ -1,0 +1,82 @@
+{
+  "name": "sophie_knowledge_schema",
+  "version": "1.0",
+  "description": "Canonical logical record shapes for entities, relationships and provenance as IMPLEMENTED in sophie/storage/db.py (physical: SQLite). Consumers use the query API; this schema documents the shapes EvA will see.",
+  "canonical_entity": {
+    "fields": {
+      "id": "integer primary key (per knowledge store)",
+      "enterprise_id": "tenant scope; ALL reads filtered by it",
+      "etype": "ontology entity type (schema/glinx_enterprise_ontology_v1.json)",
+      "canonical_key": "sha256(enterprise|etype|namespace|normalized_source_id)[:24]; stable across reprocessing",
+      "display_name": "human label from source display column",
+      "status": "active | merged_into",
+      "merged_into": "surviving entity id when merged via confirmed candidate (reversible); resolution follows the chain",
+      "first_seen/updated_at": "ISO timestamps"
+    }
+  },
+  "identity_observation": {
+    "table": "entity_alias",
+    "fields": {
+      "entity_id": "canonical entity observed for this source identifier",
+      "source_system": "system that emitted the identifier",
+      "id_type": "etype:namespace (namespace = configurable cross-system equivalence group)",
+      "raw_value/normalized_value": "identifier as seen / normalized",
+      "decision": "confirmed | candidate | rejected | conflicted",
+      "method": "how the link was established (authoritative_id, ...)",
+      "evidence_id": "evidence row proving the observation",
+      "revoked_at/revoked_by": "reversibility (immutable observations; revocation is a new state)"
+    },
+    "invariants": [
+      "unique active confirmed alias per (enterprise, system, id_type, normalized_value)"
+    ]
+  },
+  "identity_candidate": {
+    "table": "entity_candidate",
+    "fields": {
+      "entity_a/entity_b": "entities that MAY be the same (a merges into b when confirmed)",
+      "basis": "why (e.g. normalized_name_equal)",
+      "score": "0..1 advisory; never auto-merges",
+      "status": "candidate | confirmed | rejected",
+      "decided_at/decided_by": "human/supervisor decision record"
+    }
+  },
+  "relationship": {
+    "fields": {
+      "id": "stable relationship id within the store",
+      "enterprise_id": "tenant scope",
+      "rel_type": "ontology relationship type",
+      "src_entity/dst_entity": "canonical entity ids",
+      "status": "verified (record-level evidence) | candidate",
+      "method": "validation method (record_identifier, ...)",
+      "score": "advisory confidence; verified edges do not rely on it",
+      "generation": "knowledge generation that published it",
+      "evidence_id": "provenance chain root",
+      "dataset_ref/record_ref": "where the proving record lives",
+      "acl": "access metadata (carried; enforcement roadmap)"
+    },
+    "invariants": [
+      "verified requires non-null evidence",
+      "no edge to an entity no source named"
+    ]
+  },
+  "provenance": {
+    "table": "evidence",
+    "fields": {
+      "dataset_id/rel_path/sheet/record_no/locator": "source record locator",
+      "content_sha256": "content hash of the source file at extraction",
+      "extraction_version": "extractor version string",
+      "normalization_rule": "rule id applied (or null)",
+      "method": "build | reference_gap | ...",
+      "observed_at": "when SOPHiE learned it (learned-time, distinct from effective time)",
+      "quality": "evidence quality note",
+      "authorization": "authorization metadata",
+      "detail_json": "structured extras"
+    },
+    "fact_linkage": "fact.provenance_id -> evidence.id; fact carries effective_from/to (business time, NULL=UNKNOWN), observed_at (learned time), generation, status current|superseded|retracted, supersedes_id chain"
+  },
+  "temporal_model": {
+    "learned_time": "observed_at + generation",
+    "business_time": "effective_from/effective_to (NULL = unknown; never fabricated)",
+    "revision": "fact supersedes chain + knowledge_generation; full bitemporal query surface is roadmap, columns are stored"
+  }
+}

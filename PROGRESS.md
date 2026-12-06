@@ -45,9 +45,9 @@ verified knowledge without record-level validation.
 - [x] SOP-012 CLI `sophie` (validate, capabilities, import-discovery, ingest, normalize→refuses+explains, resolve, connect→refuses+explains, build, status, entities, query, evidence, report; comprehensive build command; explicit input/output; human+JSON; exit codes 0/1/3/4/5/6 live-verified; progress; safe interruption; limits; subprocess-tested)
 - [x] SOP-013 first knowledge fabric from fresh copy of EDDiE MR corpus (never modify original) + reports + self-contained bounded HTML graph (candidates visually distinct from verified)
 - [x] SOP-014 ≥3 predefined business queries with independently established ground truth, evidence, method, snapshot, limitations
-- [ ] SOP-015 regression suite (contract, extraction coverage, normalization/decimal, identity stability, cross-enterprise isolation, ER positive+negative fixtures, relationships, orphans/conflicts, ontology validation, provenance completeness, idempotency, incremental, snapshot semantics, rollback, security refusal, path traversal/symlink, leakage audits, CLI exit semantics, query authorization, business-query accuracy; P/R/F1 where applicable; no self-validating-only tests)
-- [ ] SOP-016 benchmarks ~1k/10k/100k records (time, RSS, accuracy, coverage; no quadratic blowups; indexed batched persistence; no GPU; documented hardware/method; no extrapolation claims)
-- [ ] SOP-017 roadmap (implemented/partial/proposed/deferred across all listed future areas; no premature implementations)
+- [x] SOP-015 regression suite (contract, extraction coverage, normalization/decimal, identity stability, cross-enterprise isolation, ER positive+negative fixtures, relationships, orphans/conflicts, ontology validation, provenance completeness, idempotency, incremental, snapshot semantics, rollback, security refusal, path traversal/symlink, leakage audits, CLI exit semantics, query authorization, business-query accuracy; P/R/F1 in benchmarks; no self-validating-only tests) — 104 tests, suite green
+- [x] SOP-016 benchmarks ~1k/10k/100k records (time, RSS, accuracy, coverage; found+fixed quadratic identity lookup via ux_entity_key index; indexed batched persistence; no GPU; hardware/method documented in bench JSON; no extrapolation claims)
+- [x] SOP-017 roadmap (implemented/partial/proposed/deferred across all listed future areas; no premature implementations)
 
 Docs to maintain: README, ARCHITECTURE, SECURITY, ROADMAP, PROGRESS,
 DECISIONS, AGENT_GUIDE, CHANGELOG, CAPABILITIES, DATA_CONTRACT, ONTOLOGY,

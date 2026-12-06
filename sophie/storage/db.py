@@ -101,6 +101,8 @@ CREATE TABLE IF NOT EXISTS entity_alias (
   decision TEXT NOT NULL,                  -- confirmed|candidate|rejected|conflicted
   method TEXT, evidence_id INTEGER, created_at TEXT, revoked_at TEXT,
   revoked_by INTEGER);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_entity_key
+  ON entity(enterprise_id, etype, canonical_key);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_alias_active
   ON entity_alias(enterprise_id, source_system, id_type, normalized_value)
   WHERE revoked_at IS NULL AND decision='confirmed';

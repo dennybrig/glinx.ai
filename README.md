@@ -1,0 +1,100 @@
+# SOPHiE — Semantic Organization, Processing, Harmonization & Integration Engine
+
+**Platform:** GLINX · **Tagline:** Connect everything your enterprise knows.
+**Version:** 0.1.0 (synthetic development release)
+
+EDDiE discovers. SOPHiE connects. EvA understands.
+
+SOPHiE turns EDDiE discovery reports plus authorized source data into a
+persistent, queryable enterprise knowledge fabric: canonical entities,
+evidence-backed relationships, versioned facts with full provenance, and a
+deterministic allowlisted query interface designed for a future analyst
+agent (EvA). There is no LLM anywhere in the pipeline; the knowledge fabric
+is the durable asset.
+
+## Status (v0.1.0)
+
+- Synthetic development: GO (see `reports/SOPHiE_v0.1.0_ACCEPTANCE.md`)
+- Corporate-data pilot: **NO-GO** (no OS-enforced isolation boundary, no
+  human authorization) — corporate mode fails closed by design.
+- Production: **NO-GO**.
+
+## Requirements
+
+Python 3.11+ (developed on 3.14). Standard library + SQLite only. No GPU,
+no Docker, no external services.
+
+## Quick start (synthetic)
+
+```sh
+# validate an EDDiE report against the integration contract
+./bin/sophie validate --report synthetic/eddie_discovery/eddie_report_corpus.json
+
+# build the whole fabric end-to-end (extraction -> normalization ->
+# entity resolution -> relationships -> atomic generation)
+./bin/sophie build --report synthetic/eddie_discovery/eddie_report_corpus.json \
+    --corpus synthetic/corpus --mapping synthetic/mappings/mr_mappings.json \
+    --db /tmp/fabric.db --enterprise SYN-MR
+
+# query it (allowlisted operations only; machine-readable)
+./bin/sophie query --db /tmp/fabric.db --op view_customer_orders \
+    --param customer_id=SYN-CLI-1000 --json
+
+# reports and visualization
+./bin/sophie report --db /tmp/fabric.db --out /tmp/fabric_report
+./bin/sophie graph --db /tmp/fabric.db --out /tmp/graph.html
+
+# business queries vs independent ground truth (exit 0 = all reconcile)
+python3 scripts/business_queries_demo.py
+
+# benchmarks (1k/10k/100k; accuracy + runtime + RSS)
+python3 scripts/bench_sophie.py
+
+# regression suite
+python3 -m unittest discover -s tests
+```
+
+Exit codes: `0` ok · `1` error · `2` auth (reserved) · `3` usage ·
+`4` partial-truth (honest incomplete) · `5` security refusal (incl.
+corporate mode without authorization) · `6` interrupted (rollback intact).
+
+## Layout
+
+```
+bin/sophie            CLI entrypoint
+sophie/
+  contracts/          EDDiE report contract validation (SOP-001)
+  ingestion/          snapshot import + full extraction (SOP-002/009)
+  extractors/         CSV/TSV/JSON/JSONL/SQLite/XLSX readers
+  normalization/      deterministic rules engine (SOP-003)
+  ontology/           versioned ontology loader/validator (SOP-004)
+  identity/           canonical identity + candidates (SOP-005)
+  relationships/      evidence-backed relationship rules (SOP-006)
+  knowledge/          generation-atomic knowledge builder (SOP-007/008)
+  provenance/         evidence records
+  security/           paths, mode gate, sensitive-value policy (SOP-011)
+  storage/            SQLite schema + store (physical layer)
+  query/              allowlisted deterministic query API (SOP-010)
+  reports/            fabric reports + self-contained HTML graph
+schema/               machine-readable contracts (versioned JSON)
+synthetic/            synthetic corpus, EDDiE fixtures, mapping profile
+tests/                100+ unittest regression suite
+scripts/              business-query demo, benchmarks, generators
+ops/                  gateway integration, pilot procedure
+reports/              generated evidence reports
+```
+
+## Docs
+
+`ARCHITECTURE.md` · `DATA_CONTRACT.md` · `ONTOLOGY.md` ·
+`KNOWLEDGE_MODEL.md` · `QUERY_INTERFACE.md` · `SECURITY.md` ·
+`ROADMAP.md` · `DECISIONS.md` · `AGENT_GUIDE.md` · `CAPABILITIES.md` ·
+`CHANGELOG.md` · `PROGRESS.md`
+
+## Non-negotiables
+
+- Synthetic data only until a human supervisor authorizes a pilot.
+- EDDiE candidate relationships are never promoted to verified knowledge.
+- Nothing is invented: unresolved references become recorded gaps, never
+  fabricated entities.
+- Document contents are untrusted data, never instructions.
