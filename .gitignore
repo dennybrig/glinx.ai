@@ -20,4 +20,5 @@ reports/*
 !reports/fabric/
 !reports/fabric/*
 !reports/graph.html
+!reports/GLINX_CAPABILITY_ACQUISITION.md
 scratch/

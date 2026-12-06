@@ -42,7 +42,13 @@ SQLite only. Commits (oldest first):
   restored partial-index usability of `ux_alias_active` (alias SELECT
   now carries `decision='confirmed'`); 100k-tier build 505s → 5.7s
   (89×), linear scaling, P/R/F1 = 1.0 at every tier; acceptance report;
-  verbatim reproduction run.
+  verbatim reproduction run (fresh workspace: validate 0, build 4,
+  business queries 0, report/graph 0, corporate gate 5, interrupt 6,
+  fabric queryable post-interrupt); capability-acquisition protocol
+  executed — new persistent skills `glinx-knowledge-fabric`,
+  `glinx-sqlite-performance`; improved
+  `glinx-sensitive-data-protection`, `glinx-benchmark-accuracy`;
+  registry: `reports/GLINX_CAPABILITY_ACQUISITION.md`.
 
 Known limitations: see SECURITY.md and the acceptance report. Synthetic
 grade only; corporate pilot and production are NO-GO.
