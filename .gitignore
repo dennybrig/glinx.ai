@@ -1,0 +1,41 @@
+# allowlist style (GLINX convention): ignore everything, then un-ignore
+*
+# docs
+!README.md
+!ARCHITECTURE.md
+!SECURITY.md
+!ROADMAP.md
+!PROGRESS.md
+!DECISIONS.md
+!AGENT_GUIDE.md
+!CHANGELOG.md
+!CAPABILITIES.md
+!MODEL_INTERFACE.md
+!TOOL_INTERFACE.md
+!EVALUATION.md
+!GLINX_ARCHITECTURE.md
+# source
+!bin
+!bin/**
+!eva
+!eva/**
+!schema
+!schema/**
+!synthetic
+!synthetic/**
+!tests
+!tests/**
+!scripts
+!scripts/**
+!ops
+!ops/**
+# reports (committed deliverables explicitly; scratch stays out)
+!reports
+reports/*
+!reports/EvA_v0.1.0_ACCEPTANCE.md
+!reports/GLINX_CAPABILITY_ACQUISITION.md
+!reports/EVA_DEMO_TRANSCRIPT.md
+!reports/EVA_DEMO_TRANSCRIPT.json
+!reports/EVA_EVALUATION_V010.json
+!reports/EVA_EVALUATION_V010.md
+data
