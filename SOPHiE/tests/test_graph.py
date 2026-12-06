@@ -36,8 +36,12 @@ class TestGraph(GraphTestCase):
     def test_deterministic_and_bounded(self):
         a = self.ws / "g1.html"
         b = self.ws / "g2.html"
-        s1 = render_graph_html(Store(self.db), "SYN-MR", a, max_nodes=250)
-        s2 = render_graph_html(Store(self.db), "SYN-MR", b, max_nodes=250)
+        s1_store = Store(self.db)
+        s2_store = Store(self.db)
+        self.addCleanup(s1_store.close)
+        self.addCleanup(s2_store.close)
+        s1 = render_graph_html(s1_store, "SYN-MR", a, max_nodes=250)
+        s2 = render_graph_html(s2_store, "SYN-MR", b, max_nodes=250)
         self.assertEqual(s1["nodes"], 250)
         self.assertTrue(s1["truncated_nodes"])
         self.assertEqual(self._strip_generated(a.read_text()),
@@ -53,6 +57,7 @@ class TestGraph(GraphTestCase):
     def test_focus_entity_and_facts(self):
         out = self.ws / "g.html"
         store = Store(self.db)
+        self.addCleanup(store.close)
         cid = store.con.execute(
             "SELECT id FROM entity WHERE enterprise_id='SYN-MR' AND"
             " etype='Customer' ORDER BY id LIMIT 1").fetchone()["id"]

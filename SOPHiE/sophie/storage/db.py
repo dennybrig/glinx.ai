@@ -193,6 +193,7 @@ class Store:
                 self.con.execute("PRAGMA user_version=1")
                 self.set_meta("schema_version", "1")
         elif v > SCHEMA_VERSION:
+            self.con.close()  # do not leak the handle on the reject path
             raise RuntimeError(f"database schema v{v} newer than software v{SCHEMA_VERSION}")
         # v1: no migrations yet; future: elif v == 1: ...; PRAGMA user_version=2
 
