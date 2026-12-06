@@ -36,10 +36,10 @@ ID_PATTERNS = [
 ]
 
 _ES_MARKERS = re.compile(
-    r"\b(cu[aá]nto|cu[aá]les|que|qué|pedidos?|cliente|proveedores?|"
-    r"factura|inventario|total|valor|cu[aá]ndo|informaci[oó]n|"
-    r"dime|mu[eé]strame|mostrar|lista|liste|cu[aá]l|de|del|las|los|su|sus|"
-    r"estos|estas|menciona)\b")
+    r"\b(cu[aá]nto|cu[aá]ntos|cu[aá]les|cu[aá]l|qu[eé]|pedidos?|"
+    r"cliente|proveedores?|factura|facturas|inventario|valor|importe|"
+    r"cu[aá]ndo|informaci[oó]n|dime|mu[eé]strame|mostrar|liste|"
+    r"[oó]rdenes|compra|menciona|sobre)\b")
 
 # anaphoric references that require conversation context
 _ANAPHORA = re.compile(

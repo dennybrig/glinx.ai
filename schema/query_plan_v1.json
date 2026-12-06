@@ -1,0 +1,20 @@
+{
+  "name": "eva_query_plan", "version": "1.0",
+  "description": "Bounded multi-step execution plan. Produced from a VALIDATED intent; every tool must be in the allowlist (sophie.* from sophie_eva_contract_v1 operations, calc.* from the calculation engine). Model-generated plans are re-validated with the same function before execution.",
+  "shape": {
+    "objective": "string",
+    "intent": "string",
+    "steps": [{"id": "s1..sN", "tool": "sophie.<op>|calc.<op>",
+               "args": "literal values or {from: '<step_id>.<json.path>'}",
+               "depends_on": ["step ids < this step"],
+               "provides": "short name of result"}],
+    "limits": {"max_steps": 8, "max_tool_calls": 10, "deadline_s": 60, "max_result_items": 200}
+  },
+  "validation_rules": [
+    "tool names must be in the allowlist; arbitrary code/SQL/shell can never appear",
+    "args may only be literal str/int/bool/None or a {from: step.path} reference",
+    "dependencies strictly reference earlier step ids (acyclic by construction)",
+    "duplicate (tool,args) pairs rejected (loop/duplication prevention)",
+    "plan length and expected tool-call count enforced by executor budgets"
+  ]
+}

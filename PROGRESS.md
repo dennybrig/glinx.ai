@@ -57,13 +57,13 @@
 - [x] M2 EVA-004 SOPHiE adapter (subprocess CLI transport) + schema/sophie_eva_contract_v1.json + contract fixture + negative tests
 - [x] M3 EVA-003 model-provider interface: schema (model_request/response v1), deterministic mock provider, qwen_local adapter (env-config, stub-server tests, live=blocked EVA-B1)
 - [x] M4 EVA-005 interpretation: ES/EN intents, entity/id/metric/time/filter extraction, ambiguity→clarification, follow-up anaphora hooks
-- [ ] M5 EVA-006 planner+orchestrator: plan schema, validation before execution, tool-call budget, dedup, loop detection, timeouts, size limits
-- [ ] M6 EVA-007 answers: answer schema with evidence refs, evidence EXISTENCE+SUPPORT verification, abstention ("insufficient verified information")
-- [ ] M7 EVA-008 calc: Decimal counts/sums/avg/min/max/pct-change/group-by, currency guard, no double-count via dedup, metric-name discipline (order value vs invoiced vs revenue)
-- [ ] M8 EVA-009 uncertainty: epistemic classes (verified/assertion/candidate/inference/hypothesis/missing), freshness/static-export disclosure, conflict non-selection
-- [ ] M9 EVA-010 conversation: SQLite session store (enterprise+user partition), follow-up resolution, bounded retention, restore, no transcripts of sensitive data
-- [ ] M10 EVA-011 security: trusted execution context (enterprise NEVER from LLM/user), tool allowlist, param validation, prompt-injection refusal tests, cross-enterprise refusal, secrets-requests refusal, SQL/shell injection attempts refusal, traversal-leak tests, corporate fail-closed (exit 5)
-- [ ] M11 EVA-012 CLI `eva`: validate, capabilities, ask, chat (interactive), sessions, evaluate, status, report; human+JSON; banner shows enterprise/provider/snapshot/freshness/status/evidence
+- [x] M5 EVA-006 planner+orchestrator: plan schema, validation before execution, tool-call budget, dedup, loop detection, timeouts, size limits
+- [x] M6 EVA-007 answers: answer schema with evidence refs, evidence EXISTENCE+SUPPORT verification, abstention ("insufficient verified information")
+- [x] M7 EVA-008 calc: Decimal counts/sums/avg/min/max/pct-change/group-by, currency guard, no double-count via dedup, metric-name discipline (order value vs invoiced vs revenue)
+- [x] M8 EVA-009 uncertainty: epistemic classes (verified/assertion/candidate/inference/hypothesis/missing), freshness/static-export disclosure, conflict non-selection
+- [x] M9 EVA-010 conversation: SQLite session store (enterprise+user partition), follow-up resolution, bounded retention, restore, no transcripts of sensitive data
+- [x] M10 EVA-011 security: trusted execution context (enterprise NEVER from LLM/user), tool allowlist, param validation, prompt-injection refusal tests, cross-enterprise refusal, secrets-requests refusal, SQL/shell injection attempts refusal, traversal-leak tests, corporate fail-closed (exit 5)
+- [x] M11 EVA-012 CLI `eva`: validate, capabilities, ask, chat (interactive), sessions, evaluate, status, report; human+JSON; banner shows enterprise/provider/snapshot/freshness/status/evidence
 - [ ] M12 EVA-013 demo: full-pipeline synthetic demo ≥10 questions (EN+ES, multi-tool, follow-up, refusals) preserving real results
 - [ ] M13 EVA-014 evaluation: ≥50-question set w/ independent ground truth; metrics incl. abstention + unauthorized-disclosure; deterministic vs LLM reported separately
 - [ ] M14 EVA-015 regression suite run 2× for stability; subprocess CLI tests

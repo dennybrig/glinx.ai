@@ -1,0 +1,5 @@
+{
+  "name": "eva_evidence_reference", "version": "1.0",
+  "description": "Citation attached to material claims. verified=true means EvA re-fetched the evidence row via SOPHiE's evidence op and it exists in the caller's enterprise scope. Source-level citations (op+snapshot) carry verified=null with kind='source'.",
+  "shape": {"kind": "evidence_id|source", "evidence_id": "int|null", "rel_path": "string|null", "record_ref": "string|null", "dataset": "string|null", "snapshot_id": "int|null", "generation": "int|null", "supports": "string (the claim this evidence was produced from)", "verified": "bool|null", "verify_checked_at": "iso8601|null"}
+}

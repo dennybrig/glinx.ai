@@ -1,0 +1,17 @@
+{
+  "name": "eva_conversation_state", "version": "1.0",
+  "description": "Per-session state in SQLite, partitioned by (enterprise, user). Conversation memory is SEPARATE from enterprise knowledge: user assertions here never become facts. Bounded retention; text is scrubbed; no credentials ever stored.",
+  "tables": {
+    "sessions": "id(uuid), enterprise, user, created_at, updated_at, summary",
+    "turns": "session_id, seq, role(user|assistant), text_scrubbed, intent, answer_status, referenced_json, created_at"
+  },
+  "context_contract": {
+    "referenced": "customer_id?, supplier_id?, part_no?, sales_order_no?, sales_order_no_single? — last discussed identifiers",
+    "last_question": "string", "last_intent": "string", "summary": "bounded text"
+  },
+  "rules": [
+    "session ids are opaque; cross-enterprise/cross-user reads return not-found (no oracle)",
+    "retention: last 200 turns; older turns dropped after folding into summary",
+    "raw credentials are refused at the store boundary (scrubbed before insert)"
+  ]
+}

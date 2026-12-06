@@ -1,0 +1,5 @@
+{
+  "name": "eva_tool_invocation", "version": "1.0",
+  "description": "One resolved step execution: {step_id, tool, resolved_args, enterprise_context_provenance}. resolved_args contain NO model-authored free text: literals from validated intent args or values from prior tool results.",
+  "shape": {"step_id": "string", "tool": "string", "resolved_args": "object", "attempted_at": "iso8601"}
+}
