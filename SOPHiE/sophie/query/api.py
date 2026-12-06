@@ -30,6 +30,18 @@ def _j(v, default=None):
         return v
 
 
+def _evid(*ids):
+    """De-duplicated, sorted list of non-null evidence/provenance ids.
+
+    Record-level traceability (continuous development CD-02): view rows
+    carry the evidence ids of the facts and relationships they were built
+    from, so a downstream consumer (EvA) can cite and RE-VERIFY the
+    specific records supporting each row, not just the operation.
+    """
+    out = sorted({i for i in ids if isinstance(i, int) and i > 0})
+    return out
+
+
 class QueryAPI:
     def __init__(self, store, enterprise_id: str):
         self.store = store
@@ -314,7 +326,9 @@ class QueryAPI:
             return self._no_data(op, f"customer {customer_id!r} not known")
         orders = self.store.con.execute(
             "SELECT e.id, e.display_name, f.value_json AS total,"
-            " f2.value_json AS order_date FROM relationship r"
+            " f2.value_json AS order_date,"
+            " r.evidence_id AS rel_ev, f.provenance_id AS tot_prov,"
+            " f2.provenance_id AS date_prov FROM relationship r"
             " JOIN entity e ON e.id=r.src_entity"
             " LEFT JOIN fact f ON f.entity_id=e.id AND f.attr='amount_total'"
             " AND f.status='current'"
@@ -327,7 +341,8 @@ class QueryAPI:
         for o in orders:
             lines = self.store.con.execute(
                 "SELECT l.id, p.display_name AS product, l.display_name,"
-                " fq.value_json AS qty FROM relationship cl"
+                " fq.value_json AS qty, cl.evidence_id AS line_ev,"
+                " fq.provenance_id AS qty_prov FROM relationship cl"
                 " JOIN entity l ON l.id=cl.dst_entity"
                 " LEFT JOIN relationship rp ON rp.src_entity=l.id"
                 " AND rp.rel_type='REFERENCES_PRODUCT' AND rp.status='verified'"
@@ -344,6 +359,10 @@ class QueryAPI:
             out.append({"sales_order_no": o["display_name"],
                         "order_date": _j(o["order_date"]),
                         "amount_total": _j(o["total"]),
+                        "evidence_ids": _evid(
+                            o["rel_ev"], o["tot_prov"], o["date_prov"],
+                            *(l["line_ev"] for l in lines),
+                            *(l["qty_prov"] for l in lines)),
                         "lines": [{"product": l["product"],
                                    "quantity": _j(l["qty"])} for l in lines],
                         "invoices": [i["display_name"] for i in invoices]})
@@ -357,7 +376,9 @@ class QueryAPI:
         if prod is None:
             return self._no_data(op, f"product {part_no!r} not known")
         inv = self.store.con.execute(
-            "SELECT w.display_name AS warehouse, fq.value_json AS qty FROM"
+            "SELECT w.display_name AS warehouse, fq.value_json AS qty,"
+            " r.evidence_id AS of_ev, ra.evidence_id AS at_ev,"
+            " fq.provenance_id AS qty_prov FROM"
             " relationship r JOIN entity ir ON ir.id=r.src_entity"
             " JOIN relationship ra ON ra.src_entity=ir.id"
             " AND ra.rel_type='INVENTORY_AT' AND ra.status='verified'"
@@ -374,7 +395,10 @@ class QueryAPI:
         return self._env(op, {
             "part_no": part_no,
             "inventory": [{"warehouse": i["warehouse"],
-                           "quantity_available": _j(i["qty"])} for i in inv],
+                           "quantity_available": _j(i["qty"]),
+                           "evidence_ids": _evid(i["of_ev"], i["at_ev"],
+                                                 i["qty_prov"])}
+                          for i in inv],
             "suppliers": [s["display_name"] for s in suppliers]},
             "ok" if (inv or suppliers) else "no_data",
             self._snapshot_limitations())
@@ -385,7 +409,8 @@ class QueryAPI:
         if sup is None:
             return self._no_data(op, f"supplier {supplier_id!r} not known")
         orders = self.store.con.execute(
-            "SELECT p.display_name, f.value_json AS total FROM"
+            "SELECT p.display_name, f.value_json AS total,"
+            " r.evidence_id AS rel_ev, f.provenance_id AS tot_prov FROM"
             " relationship r JOIN entity p ON p.id=r.src_entity"
             " LEFT JOIN fact f ON f.entity_id=p.id AND f.attr='amount_total'"
             " AND f.status='current'"
@@ -394,7 +419,9 @@ class QueryAPI:
         return self._env(op, {"supplier_id": supplier_id,
                               "purchase_orders": [
                                   {"po_no": o["display_name"],
-                                   "amount_total": _j(o["total"])}
+                                   "amount_total": _j(o["total"]),
+                                   "evidence_ids": _evid(o["rel_ev"],
+                                                         o["tot_prov"])}
                                   for o in orders]},
                          "ok" if orders else "no_data",
                          self._snapshot_limitations())
@@ -406,7 +433,9 @@ class QueryAPI:
             return self._no_data(op, f"sales order {sales_order_no!r} not"
                                      " known; nothing was assumed")
         inv = self.store.con.execute(
-            "SELECT i.display_name, f.value_json AS total FROM relationship r"
+            "SELECT i.display_name, f.value_json AS total,"
+            " r.evidence_id AS rel_ev, f.provenance_id AS tot_prov"
+            " FROM relationship r"
             " JOIN entity i ON i.id=r.src_entity"
             " LEFT JOIN fact f ON f.entity_id=i.id AND f.attr='amount_total'"
             " AND f.status='current'"
@@ -415,7 +444,10 @@ class QueryAPI:
         return self._env(op, {"sales_order_no": sales_order_no,
                               "invoices": [
                                   {"invoice_no": i["display_name"],
-                                   "total": _j(i["total"])} for i in inv]},
+                                   "total": _j(i["total"]),
+                                   "evidence_ids": _evid(i["rel_ev"],
+                                                         i["tot_prov"])}
+                                  for i in inv]},
                          "ok" if inv else "no_data",
                          ([] if inv else
                           ["no invoice linked by record-level identifier;"
@@ -431,7 +463,9 @@ class QueryAPI:
         if so is None:
             return self._no_data(op, f"sales order {sales_order_no!r} not known")
         lines = self.store.con.execute(
-            "SELECT fq.value_json AS qty, fa.value_json AS amount FROM"
+            "SELECT fq.value_json AS qty, fa.value_json AS amount,"
+            " cl.evidence_id AS line_ev, fq.provenance_id AS qty_prov,"
+            " fa.provenance_id AS amt_prov FROM"
             " relationship cl JOIN fact fq ON fq.entity_id=cl.dst_entity"
             " AND fq.attr='quantity' AND fq.status='current'"
             " LEFT JOIN fact fa ON fa.entity_id=cl.dst_entity"
@@ -448,8 +482,9 @@ class QueryAPI:
             total += amt
             method_bits.append(f"+ {amt}")
         header = self.store.con.execute(
-            "SELECT value_json FROM fact WHERE entity_id=? AND"
-            " attr='amount_total' AND status='current'", (so,)).fetchone()
+            "SELECT value_json, provenance_id FROM fact WHERE entity_id=?"
+            " AND attr='amount_total' AND status='current'",
+            (so,)).fetchone()
         header_v = Decimal(json.loads(header["value_json"])) if header \
             and header["value_json"] not in (None, "null") else None
         return self._env(op, {
@@ -458,6 +493,11 @@ class QueryAPI:
             "header_total": str(header_v) if header_v is not None else None,
             "matches_header": (header_v == total) if header_v is not None
             else None,
+            "evidence_ids": _evid(
+                header["provenance_id"] if header else None,
+                *(l["line_ev"] for l in lines),
+                *(l["qty_prov"] for l in lines),
+                *(l["amt_prov"] for l in lines)),
             "calculation": "sum of line amount_total (Decimal): "
                            + " ".join(method_bits)},
             "ok" if lines else "no_data", self._snapshot_limitations())

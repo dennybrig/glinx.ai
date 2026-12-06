@@ -8,7 +8,7 @@ sudo, synthetic data only, corporate/production NO-GO.
 ## Status per milestone
 
 - [x] CD-01 baseline verification + merge-integrity fixes + SOPHiE-BUG-001 fix
-- [ ] CD-02 record-level evidence traceability through EvA citations
+- [x] CD-02 record-level evidence traceability through EvA citations
 - [ ] CD-03 conflicting-information handling at record level
 - [ ] CD-04 entity resolution & relationship accuracy pass
 - [ ] CD-05 EvA analytical expansion (comparisons, time periods, grouped aggregations)
@@ -56,6 +56,23 @@ Post-fix verification (canonical tree):
 - EvA evaluate on canonical fabric: 53/53, 9/9 abstentions, 0 disclosures.
 - Live profile answer via single 'both' traversal: answered, 5 verified
   evidence refs.
+
+## CD-02 details
+
+- SOPHiE views now emit per-row `evidence_ids` (fact.provenance_id +
+  relationship.evidence_id): customer_orders (rel+total+date+line
+  qty/line rels), product_inventory (of/at/qty), supplier_orders,
+  order_invoice_trace, order_total (header+lines). Helper `_evid()`
+  dedups/sorts.
+- EvA `_harvest_row_evidence()` in _finalize: recursive harvest of
+  evidence_ids from step results -> evidence_id-kind refs -> existing
+  re-fetch verification (sampled<=5, disclosed).
+- Verified live: anchor answer cites 10 row-level ids, all verified
+  True; operation-level disclosure no longer fires for these answers.
+- evaluate 53/53 / 9/9 / 0 unchanged; SOPHiE 108 OK (new
+  test_view_rows_carry_record_level_evidence_ids); EvA 102 OK.
+- Docs: EvA/TOOL_INTERFACE.md quirks updated (BUG-001 fixed status +
+  row-level evidence).
 
 ## Resume notes
 

@@ -210,6 +210,28 @@ spec_ops = ["list_entities", "get_entity", "resolve_source_identifier",
 
 
 class BusinessViews(_BuiltDB):
+    def test_view_rows_carry_record_level_evidence_ids(self):
+        # CD-02 traceability: every view row exposing quantitative data
+        # must carry non-empty evidence_ids that resolve through the
+        # public evidence op (row-level citation support for EvA).
+        cust = self.api.view_customer_orders("SYN-CLI-1000")
+        assert cust["status"] == "ok"
+        for o in cust["data"]["orders"]:
+            self.assertTrue(o["evidence_ids"], o["sales_order_no"])
+            for eid in o["evidence_ids"][:2]:
+                ev = self.api.evidence(eid)
+                self.assertEqual(ev["status"], "ok", eid)
+        tot = self.api.view_order_total("SYN-SO-30250011")
+        self.assertTrue(tot["data"]["evidence_ids"])
+        ev = self.api.evidence(tot["data"]["evidence_ids"][0])
+        self.assertEqual(ev["status"], "ok")
+        sup = self.api.view_supplier_orders("SYN-SUP-500")
+        for po in sup["data"]["purchase_orders"]:
+            self.assertTrue(po["evidence_ids"], po["po_no"])
+        inv = self.api.view_product_inventory("SYN-PRT-9001")
+        for row in inv["data"]["inventory"]:
+            self.assertTrue(row["evidence_ids"], row["warehouse"])
+
     def test_customer_orders_match_csv_ground_truth(self):
         orders_by_customer: dict[str, set] = {}
         for r in _csv_rows("Ventas/ordenes_venta_2025.csv"):

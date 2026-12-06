@@ -45,13 +45,16 @@ shell, file access — is rejected before invocation
   `source_system='ERP-CSV'`, `id_type='Customer:ERP'`.
 - PLACED edges point INTO the customer → `direction='in'`.
 - envelope `limitations` is top-level, not inside `data`.
-- **SOPHiE-BUG-001**: `traverse direction='both'` exits 1 with
-  `ProgrammingError: Incorrect number of bindings…` (repro in
-  contract). Use in+out as two steps; EvA discloses this in profile
-  answers.
-- Views other than customer-orders/invoice-trace do not expose
-  per-record evidence ids → operation-level source citations carry
-  `verified: None` and answers disclose this interface limitation.
+- **SOPHiE-BUG-001**: FIXED in canonical SOPHiE (continuous-development
+  cycle 001): `traverse direction='both'` now binds both entity
+  placeholders; EvA plans a single `both` traversal. Against a v0.1.0
+  release build the defect still exists (original repro retained in
+  the contract).
+- Views expose **row-level `evidence_ids`** (fact provenance +
+  supporting relationship evidence; CD-02). EvA harvests them into
+  re-verified `evidence_id` citations. Where a row has no evidence ids,
+  operation-level source citations still carry `verified: None` with
+  the disclosed interface limitation.
 
 ## calc.* engine (in-process, Decimal)
 

@@ -417,10 +417,47 @@ def verify_answer_evidence(ans: dict, adapter) -> None:
             "interface limitation documented in TOOL_INTERFACE.md")
 
 
+def _harvest_row_evidence(ans: dict, execres) -> None:
+    """CD-02 record-level traceability: SOPHiE view rows now carry
+    evidence_ids (fact provenance + supporting relationship evidence).
+    Harvest them as evidence_id-kind citations so
+    verify_answer_evidence re-fetches and verifies the ACTUAL records
+    behind the answer, not just the operation envelope. Sampled
+    deterministically (disclosed) when large."""
+    if ans.get("answer_status") in ("error", "abstain", "clarify"):
+        return
+    ids = set()
+
+    def walk(x, depth=0):
+        if depth > 8 or isinstance(x, (str, int, float, bool)):
+            return
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k == "evidence_ids" and isinstance(v, list):
+                    ids.update(i for i in v if isinstance(i, int))
+                else:
+                    walk(v, depth + 1)
+        elif isinstance(x, list):
+            for it in x[:200]:
+                walk(it, depth + 1)
+
+    for env in (getattr(execres, "results", None) or {}).values():
+        if isinstance(env, dict):
+            walk(env.get("data"))
+    already = {r.get("evidence_id") for r in ans["evidence_refs"]
+               if r.get("kind") == "evidence_id"}
+    for i in pick_sample(sorted(ids - already)):
+        ans["evidence_refs"].append(
+            {"kind": "evidence_id", "evidence_id": i,
+             "supports": "record-level provenance of the view rows "
+                         "underlying this answer"})
+
+
 def _finalize(ans: dict, execres) -> dict:
     if execres.no_data and ans["answer_status"] == "answered":
         # some component had no data but the core answered: disclose
         ans["limitations"].append(
             "part of the plan returned no_data; only evidenced parts are "
             "stated")
+    _harvest_row_evidence(ans, execres)
     return ans
