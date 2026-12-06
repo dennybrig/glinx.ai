@@ -232,6 +232,18 @@ def _do_build(store, snap, mapping, rules, ids, gen, stats, seen_facts, seen_rel
                  f"{len(usable)} assertions with {len(distinct)} distinct usable "
                  f"values; first in source order retained: "
                  f"{json.dumps(winner.value, ensure_ascii=False, default=str)[:80]!r}"))
+            # CD-03 record-level conflict traceability: persist the LOSING
+            # assertions as status='conflicted' fact rows (with their own
+            # provenance) so consumers can show BOTH competing claims and
+            # cite each — never silently discard a disagreement.
+            for lv, lev in usable[1:]:
+                if json.dumps(lv.value, ensure_ascii=False,
+                              default=str) == json.dumps(
+                                  winner.value, ensure_ascii=False,
+                                  default=str):
+                    continue  # same value, different source: not a conflict
+                _persist_conflicted(store, mapping["enterprise_id"],
+                                    ent_id, attr, lv, gen, lev)
         _store_fact(store, mapping["enterprise_id"], ent_id, attr, winner,
                     gen, winner_ev, stats, seen_facts)
 
@@ -310,6 +322,25 @@ def _apply_rule(store, enterprise_id, rule, payload, row, row_ent, ev_id, gen,
     seen_rels.add(key)
 
 
+def _persist_conflicted(store, enterprise_id, ent_id, attr, nv, gen, ev_id):
+    """Retain a losing (non-selected) assertion as a status='conflicted'
+    fact row with its own provenance. Idempotent on
+    (entity, attr, generation, value): a resume/replay cannot duplicate
+    conflict rows. Never touches status='current' — counts of current
+    facts, extracted records and coverage metrics are unaffected."""
+    value_json = json.dumps(nv.value, ensure_ascii=False, default=str)
+    store.con.execute(
+        "INSERT INTO fact(enterprise_id,entity_id,attr,value_json,value_type,"
+        " unit,currency,transform,value_status,status,generation,provenance_id,"
+        " observed_at)"
+        " SELECT ?,?,?,?,?,?,?,?,?, 'conflicted',?,?,?"
+        " WHERE NOT EXISTS (SELECT 1 FROM fact WHERE entity_id=? AND attr=?"
+        " AND status='conflicted' AND generation=? AND value_json=?)",
+        (enterprise_id, ent_id, attr, value_json, nv.value_type, nv.unit,
+         nv.currency, nv.transform, nv.status, gen, ev_id, store.now(),
+         ent_id, attr, gen, value_json))
+
+
 def _store_fact(store, enterprise_id, ent_id, attr, nv, gen, ev_id, stats,
                 seen_facts):
     key = (ent_id, attr)
@@ -338,6 +369,9 @@ def _store_fact(store, enterprise_id, ent_id, attr, nv, gen, ev_id, stats,
                 (enterprise_id, f"entity:{ent_id}:{attr}",
                  f"sources disagree within one generation: "
                  f"{cur['value_json'][:80]!r} vs {value_json[:80]!r}"))
+            if value_json != cur["value_json"]:
+                _persist_conflicted(store, enterprise_id, ent_id, attr,
+                                    nv, gen, ev_id)
             return
         # changed across generations, or filling a previously-null fact → supersede
         store.con.execute("UPDATE fact SET status='superseded' WHERE id=?",

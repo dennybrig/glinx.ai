@@ -167,6 +167,22 @@ class QueryAPI:
             "SELECT message FROM error_log WHERE error_type='fact_conflict'"
             " AND enterprise_id=? AND rel_path LIKE ?",
             (self.ent, f"entity:{resolved}:%")).fetchall()
+        # CD-03: structured competing assertions (losing claims retained at
+        # build time). Legacy fabrics without retained rows fall back to
+        # the error-log messages.
+        crow = self.store.con.execute(
+            "SELECT attr, value_json, provenance_id, generation FROM fact"
+            " WHERE entity_id=? AND status='conflicted'"
+            " ORDER BY attr, id", (resolved,)).fetchall()
+        conflicting = [{"attr": c["attr"], "value": _j(c["value_json"]),
+                        "evidence_id": c["provenance_id"],
+                        "generation": c["generation"],
+                        "note": "competing assertion retained; the current "
+                                "fact was selected by source order, not "
+                                "proved truer"} for c in crow]
+        if not conflicting and conflicts:
+            conflicting = [{"attr": None, "value": None, "message": c["message"]}
+                           for c in conflicts]
         history = self.store.con.execute(
             "SELECT COUNT(*) FROM fact WHERE entity_id=?"
             " AND status IN ('superseded','retracted')",
@@ -181,7 +197,7 @@ class QueryAPI:
                        "normalization": f["transform"],
                        "value_status": f["value_status"],
                        "generation": f["generation"]} for f in facts],
-            "conflicting_facts": [c["message"] for c in conflicts],
+            "conflicting_facts": conflicting,
             "superseded_or_retracted_facts": history},
             "ok", self._snapshot_limitations())
 

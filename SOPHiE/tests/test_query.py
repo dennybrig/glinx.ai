@@ -210,6 +210,23 @@ spec_ops = ["list_entities", "get_entity", "resolve_source_identifier",
 
 
 class BusinessViews(_BuiltDB):
+    def test_get_entity_returns_structured_conflicts(self):
+        # CD-03: losing assertions are retained at build time with their
+        # own provenance and returned structured (attr/value/evidence_id),
+        # so both competing claims are visible and citable.
+        eid = self.api.resolve_source_identifier(
+            "ERP-CSV", "Supplier:ERP", "SYN-SUP-501")["data"]["canonical_entity_id"]
+        r = self.api.get_entity(eid)
+        cf = r["data"]["conflicting_facts"]
+        self.assertTrue(cf, "expected a retained conflicting assertion")
+        self.assertTrue(all(isinstance(c, dict) for c in cf))
+        c = cf[0]
+        self.assertEqual(c["attr"], "country")
+        cur_country = {f["attr"]: f["value"]
+                       for f in r["data"]["facts"]}["country"]
+        self.assertNotEqual(c["value"], cur_country)  # competing value
+        self.assertEqual(self.api.evidence(c["evidence_id"])["status"], "ok")
+
     def test_view_rows_carry_record_level_evidence_ids(self):
         # CD-02 traceability: every view row exposing quantitative data
         # must carry non-empty evidence_ids that resolve through the

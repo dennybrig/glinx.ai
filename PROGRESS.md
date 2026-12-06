@@ -9,7 +9,7 @@ sudo, synthetic data only, corporate/production NO-GO.
 
 - [x] CD-01 baseline verification + merge-integrity fixes + SOPHiE-BUG-001 fix
 - [x] CD-02 record-level evidence traceability through EvA citations
-- [ ] CD-03 conflicting-information handling at record level
+- [x] CD-03 conflicting-information handling at record level
 - [ ] CD-04 entity resolution & relationship accuracy pass
 - [ ] CD-05 EvA analytical expansion (comparisons, time periods, grouped aggregations)
 - [ ] CD-06 local LLM integration investigation (safe)
@@ -73,6 +73,27 @@ Post-fix verification (canonical tree):
   test_view_rows_carry_record_level_evidence_ids); EvA 102 OK.
 - Docs: EvA/TOOL_INTERFACE.md quirks updated (BUG-001 fixed status +
   row-level evidence).
+
+## CD-03 details
+
+- CRASH FIXED (latent, shipped in v0.1.0): EvA entity_profile crashed
+  with AttributeError ('str' object has no attribute 'get') for any
+  entity with conflicts — conflicting_facts were error-log message
+  strings. Repro: profile of SYN-SUP-501.
+- SOPHiE builder now RETAINS losing assertions as status='conflicted'
+  fact rows with own provenance (both conflict sites: batch
+  aggregation + same-generation _store_fact), idempotent on
+  (entity,attr,gen,value). Current-fact counts unchanged
+  (5925/1804/2202 exact); 46 conflict rows across 40 conflicted keys.
+- get_entity returns structured conflicting_facts
+  [{attr,value,evidence_id,generation,note}] with legacy message
+  fallback; EvA renders both claims (winner in facts, competitor in
+  conflicts) and cites the losing assertion's evidence id (re-verified).
+- SQLite pitfall hit: INSERT..SELECT with a PARENTHESIZED select list =
+  row value -> 'row value misused'; drop the parens.
+- Tests: SOPHiE 109 OK (structured conflicts on SYN-SUP-501, evidence
+  resolves), EvA 103 OK (profile-conflict regression). evaluate 53/53,
+  9/9, 0 on cd03 fabric.
 
 ## Resume notes
 

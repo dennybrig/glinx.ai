@@ -268,9 +268,23 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
             ans["facts"].append({"claim": f["attr"], "value": f["value"],
                                  "level": "reported_assertion"})
         for c in confl[:CAP]:
-            ans["conflicts"].append(
-                f"conflicting assertion on {c.get('attr')}: "
-                f"{c.get('value')!r} (not resolved by silent selection)")
+            # CD-03: structured competing assertions carry value + own
+            # evidence id (both sides citable). Legacy message-shaped
+            # entries are still handled defensively.
+            if isinstance(c, dict):
+                ev_id = c.get("evidence_id")
+                ans["conflicts"].append(
+                    f"conflicting assertion on {c.get('attr')}: "
+                    f"{c.get('value')!r} (competing claim retained with its "
+                    "own provenance; the current value was selected by "
+                    "source order, not proved truer)")
+                if isinstance(ev_id, int):
+                    ans["evidence_refs"].append(
+                        {"kind": "evidence_id", "evidence_id": ev_id,
+                         "supports": f"conflicting assertion on "
+                                     f"{c.get('attr')}"})
+            else:
+                ans["conflicts"].append(str(c))
         ans["direct_answer"] = (
             f"{ent.get('etype')} '{ent.get('display_name')}' "
             f"(canonical id {ent.get('id')}): {len(facts)} current "

@@ -75,6 +75,20 @@ class OrchestratorLiveTests(_Fabric):
         self.assertIn("static", a["freshness"])
         self.assertIn("NOT live", a["freshness"])
 
+    def test_conflicting_entity_profile_no_crash_both_claims(self):
+        # CD-03: entity with a fact conflict (SYN-SUP-501 country) must
+        # answer, show the competing claim, and cite its provenance —
+        # previously crashed (str .get) and showed nothing.
+        a = self._orch().ask(
+            "What is the profile of supplier SYN-SUP-501?",
+            new_session=True)
+        self.assertEqual(a["answer_status"], "answered")
+        self.assertTrue(a["conflicts"])
+        self.assertIn("country", a["conflicts"][0])
+        ev = [e for e in a["evidence_refs"] if e["kind"] == "evidence_id"]
+        self.assertTrue(ev)
+        self.assertTrue(all(e.get("verified") for e in ev))
+
     def test_follow_up_resolution(self):
         o = self._orch()
         a1 = o.ask("How many orders has customer SYN-CLI-1002 placed?",
