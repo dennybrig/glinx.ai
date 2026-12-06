@@ -100,16 +100,24 @@ failures, 0 skips).
 
 ## 9. Performance benchmarks (SOP-016)
 
-BENCH_TABLE_PLACEHOLDER
+| tier | build (s) | child peak RSS Δ (MB) | precision | recall | extraction coverage | provenance coverage | invented entities |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 0.553 | 8.6 | 1.0 | 1.0 | 1.0 | 1.0 | 0 |
+| 10,000 | 0.912 | 27.5 | 1.0 | 1.0 | 1.0 | 1.0 | 0 |
+| 100,000 | 5.667 | 263.1 | 1.0 | 1.0 | 1.0 | 1.0 | 0 |
 
 Methodology: public CLI via subprocess, fresh workspace per tier, fixed
 seed generator `bench_gen/1.0`; ground truth = identifier truth from the
 generation structure; exact pair matching; 10% of orders reference
 missing customers (must yield 0 edges, 0 invented entities — held at
 every tier). Hardware: NVIDIA DGX Spark (aarch64), Python 3.14, SQLite
-WAL, single process, CPU only (no GPU). Finding: identity resolution was
-quadratic before the `ux_entity_key` index (100k tier: 398s); after the
-fix, scaling is linear-dominant (see table). No extrapolations beyond
+WAL, single process, CPU only (no GPU). Findings: identity resolution was quadratic in TWO places —
+(1) missing `ux_entity_key` index on entity(enterprise_id, etype,
+canonical_key) and (2) an alias SELECT lacking `decision='confirmed'`,
+which prevented SQLite from using the partial unique index
+`ux_alias_active` (full table scan per record). Before fixes: 100k tier
+505s; after: 5.7s (89x), scaling 10x-data -> 6.2x-time (see table).
+Machine-readable results: `reports/bench_sophie_v010.json`. No extrapolations beyond
 the measured tiers.
 
 ## 10. Security verification
@@ -134,7 +142,42 @@ negatives for unseen formats. Single-writer store.
 
 ## 12. Exact non-destructive reproduction commands
 
-REPRO_PLACEHOLDER
+```sh
+# all commands from the project root; synthetic-only; nothing outside the
+# project or the scratch workspace is written; originals never modified
+cd /home/glinx-admin/Desktop/SOPHiE
+W=$(mktemp -d "$HOME/.hermes/cache/scratch/sophie_accept_XXXX")
+
+# 1. contract validation of a real fresh EDDiE report          -> exit 0
+./bin/sophie validate --report synthetic/eddie_discovery/eddie_report_corpus.json
+
+# 2. full fabric build (exits 4: source discovery was PARTIAL — honest)
+./bin/sophie build \
+  --report synthetic/eddie_discovery/eddie_report_corpus.json \
+  --corpus synthetic/corpus \
+  --mapping synthetic/mappings/mr_mappings.json \
+  --db "$W/fabric.db" --enterprise SYN-MR
+
+# 3. business queries vs independent ground truth               -> exit 0
+python3 scripts/business_queries_demo.py --db "$W/fabric.db" --out "$W"
+
+# 4. fabric report + self-contained HTML graph                  -> exit 0
+./bin/sophie report --db "$W/fabric.db" --out "$W/report"
+./bin/sophie graph  --db "$W/fabric.db" --out "$W/graph.html"
+
+# 5. regression suite                                          -> exit 0
+python3 -m unittest discover -s tests
+
+# 6. benchmarks 1k/10k/100k with accuracy                     -> exit 0
+python3 scripts/bench_sophie.py --out "$W/bench.json"
+
+# 7. corporate mode fails closed                               -> exit 5
+SOPHIE_MODE=corporate ./bin/sophie capabilities; test $? -eq 5
+
+# 8. interruption leaves previous generation intact            -> exit 6
+SOPHIE_FAULT_AT=interrupt ./bin/sophie build --report synthetic/eddie_discovery/eddie_report_corpus.json \
+  --corpus synthetic/corpus --db "$W/fabric.db" --enterprise SYN-MR; test $? -eq 6
+```
 
 ## 13. Git commits
 

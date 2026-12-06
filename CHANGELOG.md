@@ -36,10 +36,13 @@ SQLite only. Commits (oldest first):
   business queries reconciled against raw-source ground truth
   (`scripts/business_queries_demo.py`).
 - (this release) — documentation set; benchmarks
-  (`scripts/bench_sophie.py`, 1k/10k/100k with P/R/F1); **performance
-  fix: unique index `ux_entity_key` on entity(enterprise_id, etype,
-  canonical_key)` — identity resolution was doing per-record full
-  scans (quadratic); acceptance report; verbatim reproduction run.
+  (`scripts/bench_sophie.py`, 1k/10k/100k with P/R/F1); **performance:
+  identity resolution was quadratic in two places — added unique index
+  `ux_entity_key` on entity(enterprise_id, etype, canonical_key) and
+  restored partial-index usability of `ux_alias_active` (alias SELECT
+  now carries `decision='confirmed'`); 100k-tier build 505s → 5.7s
+  (89×), linear scaling, P/R/F1 = 1.0 at every tier; acceptance report;
+  verbatim reproduction run.
 
 Known limitations: see SECURITY.md and the acceptance report. Synthetic
 grade only; corporate pilot and production are NO-GO.

@@ -77,10 +77,13 @@ class IdentityService:
                 " VALUES(?,?,?,?,'active',?,?,?)",
                 (self.ent, etype, key, display_name, run_id, now, now))
             ent_id = c.lastrowid
-        # alias (confirmed within namespace rule) — idempotent
+        # alias (confirmed within namespace rule) — idempotent.
+        # NOTE: the decision predicate is REQUIRED for SQLite to use the
+        # partial unique index ux_alias_active (perf lesson of SOP-016).
         alias = cur.execute(
             "SELECT id FROM entity_alias WHERE enterprise_id=? AND source_system=?"
-            " AND id_type=? AND normalized_value=? AND revoked_at IS NULL",
+            " AND id_type=? AND normalized_value=? AND revoked_at IS NULL"
+            " AND decision='confirmed'",
             (self.ent, system, f"{etype}:{self.namespace_for(etype, system)}",
              _norm_id(raw_id))).fetchone()
         if alias is None:

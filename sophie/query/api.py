@@ -293,7 +293,7 @@ class QueryAPI:
         row = self.store.con.execute(
             "SELECT entity_id FROM entity_alias WHERE enterprise_id=?"
             " AND source_system=? AND id_type=? AND normalized_value=?"
-            " AND revoked_at IS NULL",
+            " AND revoked_at IS NULL AND decision='confirmed'",
             (self.ent, system, id_type,
              " ".join(str(raw_id).split()).upper())).fetchone()
         return row["entity_id"] if row else None

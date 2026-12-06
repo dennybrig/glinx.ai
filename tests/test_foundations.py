@@ -320,3 +320,34 @@ class StorageTests(SophieTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IndexRegressionTests(SophieTestCase):
+    """SOP-016 lesson: identity hot paths must stay index-served.
+    These plans regressed once (quadratic resolve at 100k records)."""
+
+    def test_entity_lookup_uses_ux_entity_key(self):
+        with tempfile.TemporaryDirectory() as td:
+            store = Store(Path(td) / "t.db")
+            plan = " ".join(
+                str(r["detail"]) for r in store.con.execute(
+                    "EXPLAIN QUERY PLAN SELECT id FROM entity "
+                    "WHERE enterprise_id=? AND etype=? AND canonical_key=?",
+                    ("E", "Customer", "k")))
+            self.assertIn("ux_entity_key", plan)
+            store.close()
+
+    def test_alias_lookup_uses_ux_alias_active(self):
+        # the decision predicate is REQUIRED for SQLite to consider the
+        # partial index; dropping it silently makes resolve quadratic
+        with tempfile.TemporaryDirectory() as td:
+            store = Store(Path(td) / "t.db")
+            plan = " ".join(
+                str(r["detail"]) for r in store.con.execute(
+                    "EXPLAIN QUERY PLAN SELECT id FROM entity_alias "
+                    "WHERE enterprise_id=? AND source_system=? AND id_type=?"
+                    " AND normalized_value=? AND revoked_at IS NULL "
+                    "AND decision='confirmed'",
+                    ("E", "S", "T", "v")))
+            self.assertIn("ux_alias_active", plan)
+            store.close()
