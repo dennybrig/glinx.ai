@@ -79,22 +79,23 @@ def build_knowledge(store, snapshot_id: int, mapping_path: Path,
     seen_facts: set[tuple[int, str]] = set()
     seen_rels: set[tuple[str, int, int]] = set()
     t0 = time.perf_counter()
+    carried = discovery_status if discovery_status is not None \
+        else snap["discovery_status"]
+    stats["generation"] = gen
+    stats["snapshot_id"] = snapshot_id
+    stats["carried_discovery_status"] = carried
+    stats["status"] = "completed" if (
+        carried == "completed" and not stats["facts_conflicted"]) else "partial"
     try:
         with store.con:                       # ONE transaction: atomic publication
             _do_build(store, snap, mapping, rules, ids, gen, stats,
                       seen_facts, seen_rels)
             store.fault("build:commit")
+        stats["duration_seconds"] = round(time.perf_counter() - t0, 4)
         store.commit_generation("build", gen, stats)
     except Exception:
         store.abandon_generation("build", gen)
         raise
-    carried = discovery_status if discovery_status is not None \
-        else snap["discovery_status"]
-    stats["duration_seconds"] = round(time.perf_counter() - t0, 4)
-    stats["generation"] = gen
-    stats["carried_discovery_status"] = carried
-    stats["status"] = "completed" if (
-        carried == "completed" and not stats["facts_conflicted"]) else "partial"
     return BuildResult(stats)
 
 
