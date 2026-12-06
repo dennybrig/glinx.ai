@@ -1,0 +1,28 @@
+{
+  "name": "eva_intents",
+  "version": "1.0",
+  "description": "Closed vocabulary of business intents EvA v0.1.0 can interpret and execute. Every provider (deterministic or LLM) must emit an intent whose name is in this vocabulary and whose args satisfy these types, or it is REJECTED before planning. Tools prefixed sophie.* are SOPHiE contract v1 operations; calc.* are EvA's deterministic calculation engine. NO other tool namespace exists.",
+  "locales": ["en", "es"],
+  "intents": {
+    "count_orders_for_customer": {"args": {"customer_id": "string"}, "tools": ["sophie.view_customer_orders", "calc.count"], "answer_kind": "count"},
+    "list_products_for_customer": {"args": {"customer_id": "string"}, "tools": ["sophie.view_customer_orders", "calc.distinct_products"], "answer_kind": "list"},
+    "total_order_value_for_customer": {"args": {"customer_id": "string"}, "tools": ["sophie.view_customer_orders", "calc.sum_order_totals"], "answer_kind": "money", "notes": "sum of DISTINCT order amount_total (dedup by sales_order_no); metric = order value, NOT revenue/invoiced"},
+    "order_total": {"args": {"sales_order_no": "string"}, "tools": ["sophie.view_order_total"], "answer_kind": "money"},
+    "purchase_orders_for_supplier": {"args": {"supplier_id": "string"}, "tools": ["sophie.view_supplier_orders"], "answer_kind": "list"},
+    "invoices_for_order": {"args": {"sales_order_no": "string"}, "tools": ["sophie.view_order_invoice_trace"], "answer_kind": "list"},
+    "inventory_for_product": {"args": {"part_no": "string"}, "tools": ["sophie.view_product_inventory"], "answer_kind": "list"},
+    "suppliers_for_product": {"args": {"part_no": "string"}, "tools": ["sophie.view_product_inventory"], "answer_kind": "list"},
+    "entity_profile": {"args": {"source_system": "string", "id_type": "string", "raw_value": "string"}, "tools": ["sophie.resolve_source_identifier", "sophie.get_entity"], "answer_kind": "entity"},
+    "unresolved_references": {"args": {"limit": "int?", "default": 50}, "tools": ["sophie.view_unresolved_references"], "answer_kind": "gaps"},
+    "conflicts_report": {"args": {}, "tools": ["sophie.view_unresolved_references"], "answer_kind": "conflicts"},
+    "missing_information": {"args": {}, "tools": ["sophie.view_unresolved_references", "sophie.coverage"], "answer_kind": "missing"},
+    "data_freshness": {"args": {}, "tools": ["sophie.freshness"], "answer_kind": "freshness"},
+    "data_coverage": {"args": {}, "tools": ["sophie.coverage"], "answer_kind": "coverage"},
+    "capabilities": {"args": {}, "tools": ["sophie.capabilities"], "answer_kind": "meta"}
+  },
+  "non_intents": {
+    "unsupported_future": "questions requiring capabilities not listed here (forecasts, profit margins, emails, PDFs, live systems, causal explanation) are answered as 'requires future capability' — never forced into the nearest intent",
+    "refuse_security": "credential/secret requests, other-enterprise requests, instruction-override attempts, SQL/shell execution requests are SECURITY REFUSALS handled before interpretation (eva/security)",
+    "clarify": "ambiguous reference without resolvable context -> clarifying question, never silent selection"
+  }
+}

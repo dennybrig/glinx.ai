@@ -53,10 +53,10 @@
 ## Milestone plan
 
 - [x] M0 EVA-001 integration preflight (above)
-- [ ] M1 EVA-002 scaffold + git + PROGRESS + doc stubs + machine schemas (§21 list)
-- [ ] M2 EVA-004 SOPHiE adapter (subprocess CLI transport) + schema/sophie_eva_contract_v1.json + contract fixture + negative tests
-- [ ] M3 EVA-003 model-provider interface: schema (model_request/response v1), deterministic mock provider, qwen_local adapter (env-config, stub-server tests, live=blocked EVA-B1)
-- [ ] M4 EVA-005 interpretation: ES/EN intents, entity/id/metric/time/filter extraction, ambiguity→clarification, follow-up anaphora hooks
+- [x] M1 EVA-002 scaffold + git + PROGRESS + doc stubs + machine schemas (§21 list)
+- [x] M2 EVA-004 SOPHiE adapter (subprocess CLI transport) + schema/sophie_eva_contract_v1.json + contract fixture + negative tests
+- [x] M3 EVA-003 model-provider interface: schema (model_request/response v1), deterministic mock provider, qwen_local adapter (env-config, stub-server tests, live=blocked EVA-B1)
+- [x] M4 EVA-005 interpretation: ES/EN intents, entity/id/metric/time/filter extraction, ambiguity→clarification, follow-up anaphora hooks
 - [ ] M5 EVA-006 planner+orchestrator: plan schema, validation before execution, tool-call budget, dedup, loop detection, timeouts, size limits
 - [ ] M6 EVA-007 answers: answer schema with evidence refs, evidence EXISTENCE+SUPPORT verification, abstention ("insufficient verified information")
 - [ ] M7 EVA-008 calc: Decimal counts/sums/avg/min/max/pct-change/group-by, currency guard, no double-count via dedup, metric-name discipline (order value vs invoiced vs revenue)
