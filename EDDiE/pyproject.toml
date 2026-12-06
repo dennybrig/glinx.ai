@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eddie"
+version = "0.1.0"
+description = "EDDiE - Enterprise Data Discovery Engine (GLINX)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary - GLINX" }
+authors = [{ name = "GLINX Engineering" }]
+# EDDiE core is intentionally standard-library only so it runs on air-gapped
+# enterprise hardware with zero download requirements. Optional extras for
+# richer adapters (openpyxl, pyarrow, pypdf, extract-msg, libarchive-c) are
+# declared here but NOT required for discovery.
+dependencies = []
+
+[project.optional-dependencies]
+rich-adapters = [
+    "openpyxl",     # richer XLSX handling
+    "pyarrow",      # Parquet metadata
+    "pypdf",        # PDF text/metadata
+    "extract-msg",  # Outlook .msg
+    "libarchive-c", # 7z / RAR
+]
+
+[project.scripts]
+eddie = "eddie.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["eddie*"]

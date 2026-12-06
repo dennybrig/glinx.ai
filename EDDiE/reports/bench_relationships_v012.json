@@ -1,0 +1,146 @@
+{
+  "release": "v0.1.2",
+  "note": "Synthetic generated fixtures. Measures the bounded index-driven relationship stage only. NOT an enterprise-scale performance claim: real corpora differ in identifier density, file count and I/O.",
+  "results": [
+    {
+      "eligible_files": 100,
+      "fixture": {
+        "files": 100,
+        "hints": 2330,
+        "hot_value_files": 30,
+        "expected_true_pairs": 50
+      },
+      "fixture_build_seconds": 0.06,
+      "discover_seconds": 0.026,
+      "status": "completed",
+      "relationships": 450,
+      "kinds": {
+        "structural_similarity": 400,
+        "shared_entity_reference": 0,
+        "candidate_join": 50
+      },
+      "candidate_pairs": 450,
+      "pairs_expanded_values": 150,
+      "pairs_expanded_schema": 3600,
+      "generic_suppressed_values": 1,
+      "generic_suppressed_columns": 3,
+      "budget_exceeded": [],
+      "complete": true,
+      "peak_rss_mb": 25.3,
+      "limits": {
+        "max_candidate_pairs": 250000,
+        "max_relationships": 2000,
+        "max_posting_list": 200,
+        "time_budget_s": 120.0
+      }
+    },
+    {
+      "eligible_files": 1000,
+      "fixture": {
+        "files": 1000,
+        "hints": 23300,
+        "hot_value_files": 300,
+        "expected_true_pairs": 500
+      },
+      "fixture_build_seconds": 0.25,
+      "discover_seconds": 0.103,
+      "status": "completed_partial",
+      "relationships": 2000,
+      "kinds": {
+        "structural_similarity": 1500,
+        "shared_entity_reference": 0,
+        "candidate_join": 500
+      },
+      "candidate_pairs": 4500,
+      "pairs_expanded_values": 1500,
+      "pairs_expanded_schema": 36000,
+      "generic_suppressed_values": 1,
+      "generic_suppressed_columns": 3,
+      "budget_exceeded": [
+        "max_relationships"
+      ],
+      "complete": false,
+      "peak_rss_mb": 55.1,
+      "limits": {
+        "max_candidate_pairs": 250000,
+        "max_relationships": 2000,
+        "max_posting_list": 200,
+        "time_budget_s": 120.0
+      }
+    },
+    {
+      "eligible_files": 10000,
+      "fixture": {
+        "files": 10000,
+        "hints": 233000,
+        "hot_value_files": 3000,
+        "expected_true_pairs": 5000
+      },
+      "fixture_build_seconds": 2.2,
+      "discover_seconds": 0.978,
+      "status": "completed_partial",
+      "relationships": 2000,
+      "kinds": {
+        "structural_similarity": 0,
+        "shared_entity_reference": 0,
+        "candidate_join": 2000
+      },
+      "candidate_pairs": 32800,
+      "pairs_expanded_values": 15000,
+      "pairs_expanded_schema": 249975,
+      "generic_suppressed_values": 1,
+      "generic_suppressed_columns": 3,
+      "budget_exceeded": [
+        "max_candidate_pairs(schema)",
+        "max_relationships"
+      ],
+      "complete": false,
+      "peak_rss_mb": 320.4,
+      "limits": {
+        "max_candidate_pairs": 250000,
+        "max_relationships": 2000,
+        "max_posting_list": 200,
+        "time_budget_s": 120.0
+      }
+    }
+  ],
+  "legacy_v011_comparison": {
+    "method": "verbatim v0.1.1 double-loop schema comparison (git 64f5f8c) run on the same generated schema structures, memory-capped at 6 GB via RLIMIT_AS",
+    "measured": [
+      {
+        "n": 100,
+        "pairs_total": 4950,
+        "pairs_kept": 4950,
+        "seconds": 0.002,
+        "peak_rss_mb": 12.0
+      },
+      {
+        "n": 1000,
+        "pairs_total": 499500,
+        "pairs_kept": 499500,
+        "seconds": 0.339,
+        "peak_rss_mb": 172.7
+      },
+      {
+        "n": 2000,
+        "pairs_total": 1999000,
+        "pairs_kept": 1999000,
+        "seconds": 1.549,
+        "peak_rss_mb": 693.3
+      },
+      {
+        "n": 3000,
+        "pairs_total": 4498500,
+        "pairs_kept": 4498500,
+        "seconds": 3.484,
+        "peak_rss_mb": 1472.6
+      }
+    ],
+    "pairs_at_n_10000": 49995000,
+    "notes": [
+      "Legacy kept EVERY pair sharing >=3 columns (no generic-column suppression): kept == total at every size.",
+      "n=10000 legacy was NOT executed: measured growth (1.47 GB at n=3000, quadratic pair count) puts it beyond the 6 GB test cap; 49,995,000 combinatorial pairs is arithmetic, not a timing claim.",
+      "v0.1.2 stage at n=10000: 0.978 s, 320 MB peak RSS, bounded pair expansion, explicit completed_partial state."
+    ]
+  }
+}

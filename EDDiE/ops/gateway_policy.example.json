@@ -1,0 +1,24 @@
+{
+  "policy_schema_version": 1,
+  "gateway_version": 1,
+  "_comment": "TEMPLATE ONLY. The deployed copy must live on an administrator-owned path, mode 0640 or stricter, owned by the gateway service account, read-only for any agent account. Datasets are addressed by ID; agents never name paths, images, identities or limits.",
+  "datasets": {
+    "synthetic-mr-sample": {
+      "source": "/srv/eddie/datasets/mr-sample",
+      "output": "/srv/eddie/output/mr-sample",
+      "image": {"ref": "eddie-app", "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"},
+      "run_user": {"uid": 10001, "gid": 10001},
+      "limits": {"cpus": 4, "memory_mb": 2048, "pids_limit": 256, "storage_mb": 10240},
+      "key_reference": "/etc/eddie/keys/mr-sample_pseudo.key",
+      "scope": "glinx-synthetic",
+      "result_exposure": "summary_only",
+      "allowed_operations": ["discover.full", "discover.incremental", "status", "report"]
+    }
+  },
+  "agents": {
+    "glinx-agent-01": {
+      "allowed_datasets": ["synthetic-mr-sample"],
+      "allowed_operations": ["discover.incremental", "status", "report"]
+    }
+  }
+}
