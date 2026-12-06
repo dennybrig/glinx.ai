@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-SOPHIE = Path("/home/glinx-admin/Desktop/SOPHiE")
+SOPHIE = Path(__file__).resolve().parents[2] / "SOPHiE"  # canonical sibling in glinx.ai
 CORPUS = SOPHIE / "synthetic" / "corpus"
 REPORT = SOPHIE / "synthetic" / "eddie_discovery" / "eddie_report_corpus.json"
 MAPPING = SOPHIE / "synthetic" / "mappings" / "mr_mappings.json"

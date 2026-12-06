@@ -16,6 +16,29 @@ from eva.model.qwen_local import QwenLocalProvider, _extract_json
 
 
 class InterpreterTests(unittest.TestCase):
+    def test_profile_phrasings(self):
+        # connector words between trigger and entity (was a coverage gap:
+        # 'profile of customer X' fell through to unsupported)
+        for q, want_id in [
+            ("What is the profile of customer SYN-CLI-1000?", "SYN-CLI-1000"),
+            ("Give me a profile of supplier SYN-SUP-500", "SYN-SUP-500"),
+            ("perfil del cliente SYN-CLI-1003", "SYN-CLI-1003"),
+            ("tell me about the product SYN-PRT-9001", "SYN-PRT-9001"),
+            ("información sobre el proveedor SYN-SUP-501", "SYN-SUP-501"),
+        ]:
+            with self.subTest(q=q):
+                r = interpret(q)
+                self.assertEqual(r.intent, "entity_profile", q)
+                self.assertEqual(
+                    r.args.get("raw_value", r.args.get("profile_id")),
+                    want_id)
+
+    def test_profile_does_not_hijack_other_intents(self):
+        r = interpret("How many orders has customer SYN-CLI-1000 placed?")
+        self.assertEqual(r.intent, "count_orders_for_customer")
+        r = interpret("What products have available inventory?")
+        self.assertNotEqual(r.intent, "entity_profile")
+
     def test_en_count_orders(self):
         r = interpret("How many orders has customer SYN-CLI-1000 placed?")
         self.assertEqual(r.intent, "count_orders_for_customer")

@@ -3,6 +3,9 @@ __pycache__/
 .venv/
 data/
 *.db
+# fixture: .db file that is NOT sqlite (adversarial corpus member;
+# silently dropped by *.db at the repo merge — keep it tracked)
+!synthetic/corpus/_testing_adversarial/db_no_sqlite.db
 *.db-journal
 *.db-wal
 *.db-shm

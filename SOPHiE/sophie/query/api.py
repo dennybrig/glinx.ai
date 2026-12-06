@@ -253,7 +253,12 @@ class QueryAPI:
                f" r.status, r.method, r.generation, r.evidence_id,"
                f" r.dataset_ref, r.record_ref FROM relationship r"
                f" WHERE r.enterprise_id=? AND {cond} AND r.status IN ({ph})")
-        params: list = [self.ent, eid] + statuses
+        # SOPHiE-BUG-001 fix: direction='both' carries TWO entity
+        # placeholders (src OR dst) and must bind the id twice. The
+        # original bound it once, so every 'both' traversal raised
+        # sqlite3.ProgrammingError (placeholder/binding mismatch).
+        eids = [eid, eid] if direction == "both" else [eid]
+        params: list = [self.ent, *eids] + statuses
         if rel_types:
             sql += f" AND r.rel_type IN ({','.join('?' * len(rel_types))})"
             params += list(rel_types)

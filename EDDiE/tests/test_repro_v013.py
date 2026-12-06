@@ -28,11 +28,18 @@ import os
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 from tests.test_cli_v013 import _CliCase, PROJECT, BIN
+
+# Interpreter for subprocess scaffold runs: prefer the project venv when
+# present, else the running interpreter (stdlib-only project — a fresh
+# clone must not require creating .venv first).
+_VENV_PY = PROJECT / ".venv" / "bin" / "python"
+PY = str(_VENV_PY) if _VENV_PY.exists() else sys.executable
 
 
 class TestInventoryEventRepros(_CliCase):
@@ -257,7 +264,7 @@ class TestRawValueAuditSubprocess(unittest.TestCase):
             cwd=PROJECT)
         self.assertIn(r.returncode, (0, 4), r.stderr[-300:])
         aud = subprocess.run(
-            [str(PROJECT / ".venv" / "bin" / "python"),
+            [PY,
              str(PROJECT / "scripts" / "audit_raw_values.py"),
              "--db", str(db), "--corpus", "synthetic",
              "--reports", str(out)],
@@ -300,7 +307,7 @@ class TestGatewayScaffoldCli(unittest.TestCase):
 
     def _gw(self, *args):
         return subprocess.run(
-            [str(PROJECT / ".venv" / "bin" / "python"), "-m",
+            [PY, "-m",
              "eddie.gateway", *args],
             capture_output=True, text=True, timeout=60, cwd=PROJECT)
 

@@ -21,7 +21,10 @@ from .orchestrator import EvaOrchestrator
 from .security.context import Auditor, TrustedContext
 from .tools.sophie_adapter import SophieAdapter, SophieConfig
 
-DEFAULT_SOPHIE_ROOT = Path("/home/glinx-admin/Desktop/SOPHiE")
+# Canonical GLINX layout: engine siblings in one repo. Resolve relative
+# to this file so the canonical clone works on any machine; EVA_SOPHIE_ROOT
+# or --sophie-root override.
+DEFAULT_SOPHIE_ROOT = Path(__file__).resolve().parents[2] / "SOPHiE"
 
 _STATUS_EXIT = {"answered": EXIT_OK, "no_data": EXIT_OK,
                 "abstain": EXIT_OK, "clarify": EXIT_OK,

@@ -16,7 +16,7 @@ from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
 
-CORPUS = Path("/home/glinx-admin/Desktop/SOPHiE/synthetic/corpus")
+CORPUS = Path(__file__).resolve().parents[2] / "SOPHiE" / "synthetic" / "corpus"
 OUT = Path(__file__).resolve().parents[1] / "synthetic" / "questions.json"
 
 X = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"

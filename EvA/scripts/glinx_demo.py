@@ -21,8 +21,8 @@ import time
 from pathlib import Path
 
 EVA = Path("/home/glinx-admin/Desktop/EvA")
-EDDIE = Path("/home/glinx-admin/Desktop/EDDiE")
-SOPHIE = Path("/home/glinx-admin/Desktop/SOPHiE")
+EDDIE = Path(__file__).resolve().parents[2] / "EDDiE"  # canonical sibling
+SOPHIE = Path(__file__).resolve().parents[2] / "SOPHiE"  # canonical sibling in glinx.ai
 CORPUS_SRC = SOPHIE / "synthetic" / "corpus"
 MAPPING = SOPHIE / "synthetic" / "mappings" / "mr_mappings.json"
 OUT_MD = EVA / "reports" / "GLINX_DEMO_V010.md"

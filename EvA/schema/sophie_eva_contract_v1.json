@@ -207,6 +207,6 @@
   "edges for 'customer placed order' point INTO the customer (SalesOrder PLACED_BY Customer); use direction='in' from a Customer"
  ],
  "quirks": {
-  "traverse_direction_both": "SOPHiE-BUG-001 (upstream defect found via public interface): query op traverse with direction='both' exits 1 with ProgrammingError 'Incorrect number of bindings supplied. The current statement uses 4, and there are 3 supplied.' Repro: bin/sophie query --op traverse --param entity_id=483 --param direction=both --param depth=1 --param limit=50 --db <fabric> --enterprise SYN-MR --json. direction 'in' and 'out' work. SOPHiE is frozen for EvA; EvA plans in+out as two steps and discloses the workaround in answers."
+  "traverse_direction_both": "SOPHiE-BUG-001 — FIXED in canonical SOPHiE (glinx.ai repo, continuous-development cycle 001). Original defect: query op traverse with direction='both' exited 1 with ProgrammingError 'Incorrect number of bindings supplied. The current statement uses 4, and there are 3 supplied.' Root cause: query/api.py _edges() built two entity placeholders for the OR condition but bound the id once. Fix: bind eid twice when direction='both'; regression test: SOPHiE tests test_traverse_both_regression_sophie_bug_001. EvA now plans a single 'both' traversal. Against a v0.1.0 release build the defect still exists — use the in+out two-step there."
  }
 }

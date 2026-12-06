@@ -126,9 +126,9 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
      ["part_no"], 16),
     ("entity_profile",
      [re.compile(r"(tell me about|profile|details? of|dime (sobre|acerca)|"
-                 r"perfil|informaci[oó]n (sobre|de))\s+"
-                 r"(the\s+|del\s+|de\s+|la\s+|el\s+)?(customer|cliente|"
-                 r"supplier|proveedor|product|producto)")],
+                 r"perfil|informaci[oó]n (sobre|de))"
+                 r"(?:\s+(?:the|a|an|un|una|of|del|de|la|el|for|para))*\s+"
+                 r"(customer|cliente|supplier|proveedor|product|producto)")],
      ["profile_id"], 25),
     ("unresolved_references",
      [re.compile(r"(unresolved|orphaned|sin resolver|huerf[aá]n[oa]s?|"

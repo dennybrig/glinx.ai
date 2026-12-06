@@ -140,6 +140,24 @@ class QueryBasics(_BuiltDB):
         with self.assertRaises(QueryError):
             self.api.traverse(eid, direction="sideways")
 
+    def test_traverse_both_regression_sophie_bug_001(self):
+        # SOPHiE-BUG-001: direction='both' raised
+        # sqlite3.ProgrammingError (2 entity placeholders, 1 binding).
+        eid = self.api.resolve_source_identifier(
+            "ERP-CSV", "Customer:ERP", "SYN-CLI-1000")["data"]["canonical_entity_id"]
+        both = self.api.traverse(eid, direction="both", depth=1)
+        self.assertIn(both["status"], ("ok", "no_data"))
+        ins = self.api.traverse(eid, direction="in", depth=1)
+        outs = self.api.traverse(eid, direction="out", depth=1)
+        union = {e["id"] for e in ins["data"]["edges"]} | \
+                {e["id"] for e in outs["data"]["edges"]}
+        got = [e["id"] for e in both["data"]["edges"]]
+        self.assertEqual(sorted(got), sorted(set(got)))  # no duplicates
+        self.assertEqual(set(got), union)
+        # depth>1 also must not raise (the bug hit every 'both' call)
+        b2 = self.api.traverse(eid, direction="both", depth=2, limit=25)
+        self.assertLessEqual(len(b2["data"]["edges"]), 25)
+
     def test_hostile_inputs_are_data_not_code(self):
         r = self.api.list_entities(etype="Customer'; DROP TABLE entity;--")
         self.assertEqual(r["status"], "no_data")

@@ -2,5 +2,12 @@
 # EDDiE launcher - resolves the project virtualenv relative to this script.
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PY="$ROOT/.venv/bin/python"
-[ -x "$PY" ] || { echo "eddie: venv missing at $ROOT/.venv - run: /usr/bin/python3 -m venv .venv" >&2; exit 3; }
+# Fallback chain: project venv if present, else system python3. EDDiE is
+# standard-library only, so a fresh clone works without creating a venv
+# (the venv requirement silently broke every CLI test in the merged
+# canonical repo until this fallback was added).
+if [ ! -x "$PY" ]; then
+    PY="$(command -v python3 || true)"
+fi
+[ -n "$PY" ] && [ -x "$PY" ] || { echo "eddie: no python3 interpreter found (checked $ROOT/.venv and PATH)" >&2; exit 3; }
 PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -s -m eddie.cli "$@"

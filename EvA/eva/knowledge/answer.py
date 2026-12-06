@@ -277,12 +277,6 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
             f"attributes, {len(confl)} conflicting assertion(s).")
         _attach_edge_evidence(ans, R.get("s3", {}),
                               "verified relationships of this entity")
-        _attach_edge_evidence(ans, R.get("s4", {}),
-                              "verified relationships of this entity")
-        lim.append(
-            "SOPHiE-BUG-001 (documented upstream): traverse "
-            "direction='both' fails with a binding error; EvA traverses "
-            "'in' and 'out' separately as a workaround")
     elif intent == "unresolved_references":
         d = core("s1")
         gaps = d.get("gaps_by_target_type") or {}
