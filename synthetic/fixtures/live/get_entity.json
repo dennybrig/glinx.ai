@@ -1,0 +1,87 @@
+{
+ "op": "get_entity",
+ "params": {
+  "entity_id": 477
+ },
+ "rc": 0,
+ "envelope": {
+  "ok": true,
+  "operation": "get_entity",
+  "status": "ok",
+  "data": {
+   "entity": {
+    "id": 477,
+    "etype": "Customer",
+    "canonical_key": "5902cf3e8dba5ef7836aedee",
+    "display_name": "SYN-CLI-1000 Distribuidora Portuaria S.A. de C.V.",
+    "status": "active",
+    "first_seen": "2026-12-05T22:35:33-0600",
+    "updated_at": "2026-12-05T22:35:33-0600"
+   },
+   "requested_entity": 477,
+   "resolved_via_merge": false,
+   "facts": [
+    {
+     "attr": "city",
+     "value": "Veracruz",
+     "value_type": "text",
+     "unit": null,
+     "currency": null,
+     "normalization": "none",
+     "value_status": "value",
+     "generation": 1
+    },
+    {
+     "attr": "email",
+     "value": "contacto0@sinteticos.example",
+     "value_type": "text",
+     "unit": null,
+     "currency": null,
+     "normalization": "none",
+     "value_status": "value",
+     "generation": 1
+    },
+    {
+     "attr": "phone",
+     "value": "2721131443",
+     "value_type": "text",
+     "unit": null,
+     "currency": null,
+     "normalization": "none",
+     "value_status": "value",
+     "generation": 1
+    },
+    {
+     "attr": "registration_date",
+     "value": "2025-01-06",
+     "value_type": "text",
+     "unit": null,
+     "currency": null,
+     "normalization": "none",
+     "value_status": "value",
+     "generation": 1
+    }
+   ],
+   "conflicting_facts": [],
+   "superseded_or_retracted_facts": 0
+  },
+  "limitations": [
+   "data source is a static EDDiE export (scan 1, taken 2026-12-05T22:35:33-0600); it is NOT live enterprise state",
+   "discovery was partial (3 unresolved errors); coverage is bounded accordingly"
+  ],
+  "provenance": {
+   "generation": 1,
+   "snapshot": {
+    "id": 1,
+    "kind": "full",
+    "eddie_scan_id": 1,
+    "inventory_revision": 1,
+    "discovery_status": "partial",
+    "unresolved_errors": 3,
+    "taken_at": "2026-12-05T22:35:33-0600",
+    "corpus_digest": "87a13509910aa358d3c922aa23e16ed0c3bd1da83c9e80f18d29782e89fbe253"
+   }
+  },
+  "db": "/home/glinx-admin/.hermes/cache/scratch/eva_preflight/fabric.db"
+ }
+}

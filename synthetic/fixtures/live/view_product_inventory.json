@@ -1,0 +1,44 @@
+{
+ "op": "view_product_inventory",
+ "params": {
+  "part_no": "SYN-PRT-9002"
+ },
+ "rc": 0,
+ "envelope": {
+  "ok": true,
+  "operation": "view_product_inventory",
+  "status": "ok",
+  "data": {
+   "part_no": "SYN-PRT-9002",
+   "inventory": [
+    {
+     "warehouse": "ALM-VZ",
+     "quantity_available": "101"
+    },
+    {
+     "warehouse": "ALM-MTY",
+     "quantity_available": "429"
+    }
+   ],
+   "suppliers": []
+  },
+  "limitations": [
+   "data source is a static EDDiE export (scan 1, taken 2026-12-05T22:35:33-0600); it is NOT live enterprise state",
+   "discovery was partial (3 unresolved errors); coverage is bounded accordingly"
+  ],
+  "provenance": {
+   "generation": 1,
+   "snapshot": {
+    "id": 1,
+    "kind": "full",
+    "eddie_scan_id": 1,
+    "inventory_revision": 1,
+    "discovery_status": "partial",
+    "unresolved_errors": 3,
+    "taken_at": "2026-12-05T22:35:33-0600",
+    "corpus_digest": "87a13509910aa358d3c922aa23e16ed0c3bd1da83c9e80f18d29782e89fbe253"
+   }
+  },
+  "db": "/home/glinx-admin/.hermes/cache/scratch/eva_preflight/fabric.db"
+ }
+}
