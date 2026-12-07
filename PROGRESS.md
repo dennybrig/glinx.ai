@@ -179,3 +179,40 @@ authorization. Reported results, recorded as external evidence:
 The agent did NOT execute these live tests, does NOT hold and will NOT
 retrieve the inference credential, and keeps live-LLM results in a
 separate evidence class from deterministic results.
+
+## CD-002 (2026-12-06→) semantic intelligence vertical slice
+
+### D-2.1 SOPHiE unstructured document layer (cd2-02/03/04/05/07)
+- New package sophie/documents/: extract.py (structure-aware txt/md/html/
+  eml/json -> passages with kind, section_path, char offsets, sha256;
+  scripts/styles dropped; fenced code never parsed as headings; eml
+  multipart w/ html fallback, thread headers captured) and ingest.py
+  (content-hash versioning: same bytes=unchanged, changed=new version +
+  old superseded, rows never deleted; --full marks absent-current
+  'missing', partial export never proves deletion; rebuild_index).
+- Schema: document (UNIQUE enterprise+doc_key+version, partial-unique
+  current), doc_passage, passage_fts (FTS5 porter unicode61; rebuildable
+  index, never source of truth). Applied via IF NOT EXISTS to existing
+  fabrics on reopen.
+- Identifier-mention linking -> DOC_MENTIONS candidate relationships
+  (method document_identifier_mention); In-Reply-To -> EMAIL_REPLIES_TO
+  candidate edges; headers treated as spoofable -> never auto-verified.
+- Query API: search_documents (bm25, quoted-OR FTS expr - user syntax
+  never reaches parser; enterprise-scoped; doc_type filter; per-hit
+  locator+sha+mentions), view_document (passages+version history).
+- CLI: sophie docs ingest|status|reindex; sophie decide (human-only
+  confirm/reject of candidates, audited to error_log stage 'decide').
+- Synthetic corpus SOPHiE/synthetic/documents/ (7 docs referencing real
+  fabric ids SYN-SO-30250011, SYN-OC-20250001, SYN-SUP-501, SYN-CLI-1000;
+  thread pair; html with <script> bait; prompt-injection eml with
+  SYNSECRET-FAKE-12345 bait). Ground truth: _GROUND_TRUTH.json (skipped
+  by ingest via leading-underscore rule).
+- Acceptance probe: 19/19 on fresh fabric (verified baseline stays 2202;
+  14 DOC_MENTIONS + 1 EMAIL_REPLIES_TO candidates; strict traverse
+  excludes, candidate traverse includes; decide works).
+- Regression: SOPHiE tests/test_documents.py 24 tests; full suites after
+  change: SOPHiE OK (134), EvA OK (104), EDDiE OK sk=18; -X dev clean.
+- Defect found+fixed during testing: reappearance of a missing-marked
+  document collided with the old version row (UNIQUE doc_key+version);
+  version now derives from MAX(version)+1 and status history is never
+  rewritten backwards.

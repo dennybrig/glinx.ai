@@ -292,7 +292,8 @@ def cmd_query(args):
                    "freshness", "coverage", "view_customer_orders",
                    "view_product_inventory", "view_supplier_orders",
                    "view_order_invoice_trace", "view_order_total",
-                   "view_unresolved_references"}
+                   "view_unresolved_references", "search_documents",
+                   "view_document", "view_candidates"}
         if args.op not in allowed:
             raise UsageError(f"operation {args.op!r} is not on the allowlist")
         fn = getattr(api, args.op)
@@ -316,6 +317,87 @@ def cmd_evidence(args):
     try:
         api = QueryAPI(store, args.enterprise)
         return (api.evidence(args.id), EXIT_OK)
+    finally:
+        store.close()
+
+
+def cmd_docs(args):
+    from .documents.ingest import ingest_documents, rebuild_index
+    store = _open_store(args)
+    try:
+        if args.docs_action == "ingest":
+            stats = ingest_documents(store, args.enterprise, args.dir,
+                                     full=args.full)
+            return ({"ok": True, "operation": "docs.ingest", "status": "ok",
+                     "data": stats}, EXIT_OK)
+        if args.docs_action == "reindex":
+            n = rebuild_index(store, args.enterprise)
+            return ({"ok": True, "operation": "docs.reindex",
+                     "status": "ok", "data": {"passages_indexed": n}},
+                    EXIT_OK)
+        # status
+        cur = store.con
+        rows = cur.execute(
+            "SELECT doc_type, status, COUNT(*) n FROM document"
+            " WHERE enterprise_id=? GROUP BY doc_type, status"
+            " ORDER BY doc_type, status", (args.enterprise,)).fetchall()
+        npass = cur.execute(
+            "SELECT COUNT(*) FROM doc_passage WHERE enterprise_id=?",
+            (args.enterprise,)).fetchone()[0]
+        nfts = cur.execute(
+            "SELECT COUNT(*) FROM passage_fts WHERE enterprise_id=?",
+            (args.enterprise,)).fetchone()[0]
+        nmen = cur.execute(
+            "SELECT COUNT(*) FROM relationship WHERE enterprise_id=?"
+            " AND rel_type='DOC_MENTIONS' AND status='candidate'",
+            (args.enterprise,)).fetchone()[0]
+        return ({"ok": True, "operation": "docs.status", "status": "ok",
+                 "data": {"by_type_status": [dict(r) for r in rows],
+                          "passages": npass, "fts_rows": nfts,
+                          "mention_candidates": nmen}}, EXIT_OK)
+    finally:
+        store.close()
+
+
+def cmd_decide(args):
+    """Explicit human decision on a candidate relationship (CD2-04).
+
+    Only candidate rows can be decided; decisions are recorded in the
+    relationship itself and audited in error_log (stage 'decide').
+    A model verdict is never a decision: this command exists to be run
+    by a human (or under explicit human procedure), not by EvA."""
+    store = _open_store(args)
+    try:
+        row = store.con.execute(
+            "SELECT id, rel_type, src_entity, dst_entity, status, method"
+            " FROM relationship WHERE id=? AND enterprise_id=?",
+            (args.rel_id, args.enterprise)).fetchone()
+        if row is None:
+            raise UsageError("no such relationship in this enterprise")
+        if row["status"] != "candidate":
+            raise UsageError(
+                f"only candidate relationships can be decided (this one"
+                f" is {row['status']!r})")
+        new_status = {"confirm": "verified",
+                      "reject": "rejected"}[args.decision]
+        store.con.execute(
+            "UPDATE relationship SET status=?, method=?,"
+            " created_at=? WHERE id=?",
+            (new_status,
+             f"{row['method']}|human_{args.decision}",
+             store.now(), row["id"]))
+        store.con.execute(
+            "INSERT INTO error_log(enterprise_id,stage,rel_path,record_no,"
+            "error_type,message,created_at) VALUES(?,'decide',?,NULL,"
+            "'candidate_decision',?,datetime('now'))",
+            (args.enterprise,
+             f"rel:{row['id']}:{row['rel_type']}:"
+             f"{row['src_entity']}->{row['dst_entity']}",
+             f"{args.decision}ed by {args.by}: {args.note}"))
+        store.con.commit()
+        return ({"ok": True, "operation": "decide", "status": "ok",
+                 "data": {"relationship_id": row["id"],
+                          "new_status": new_status}}, EXIT_OK)
     finally:
         store.close()
 
@@ -466,6 +548,27 @@ def build_parser():
     sp.add_argument("--param", action="append", metavar="KEY=JSON_OR_STR")
     common(sp)
     sp.set_defaults(fn=cmd_query)
+
+    sp = sub.add_parser("docs", help="unstructured document layer "
+                                     "(ingest|status|reindex)")
+    sp.add_argument("docs_action", choices=["ingest", "status", "reindex"])
+    sp.add_argument("--dir", help="documents root (ingest)")
+    sp.add_argument("--full", action="store_true",
+                    help="authoritative export: absent current documents"
+                         " are marked missing (never deleted)")
+    common(sp)
+    sp.set_defaults(fn=cmd_docs)
+
+    sp = sub.add_parser("decide", help="explicit human decision on a"
+                                       " candidate relationship")
+    sp.add_argument("--rel-id", type=int, required=True)
+    sp.add_argument("--decision", choices=["confirm", "reject"],
+                    required=True)
+    sp.add_argument("--by", required=True,
+                    help="who made the decision (human identity/procedure)")
+    sp.add_argument("--note", default="")
+    common(sp)
+    sp.set_defaults(fn=cmd_decide)
 
     sp = sub.add_parser("evidence")
     sp.add_argument("--id", type=int, required=True)

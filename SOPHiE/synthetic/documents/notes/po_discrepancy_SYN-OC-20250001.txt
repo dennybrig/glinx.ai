@@ -1,0 +1,10 @@
+Nota interna (sintetica): discrepancia en SYN-OC-20250001
+
+El correo del proveedor afirma 120 unidades entregadas para la orden
+SYN-OC-20250001, pero el remito firma 100 unidades.
+
+La conciliacion quedo pendiente al cierre del mes. Esta nota es
+documental: la cantidad transaccional oficial es la del registro del
+ERP, no la de este texto.
+
+Referencias: SYN-OC-20250001, SYN-SUP-500.

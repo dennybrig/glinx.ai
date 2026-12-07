@@ -172,6 +172,51 @@ CREATE TABLE IF NOT EXISTS knowledge_generation (
   status TEXT NOT NULL,                     -- building | committed | abandoned
   started_at TEXT, committed_at TEXT, stats_json TEXT,
   UNIQUE(stage, generation));
+
+-- CD2-02 unstructured document layer -------------------------------------------------
+-- Documents are versioned by content hash; superseded versions and their
+-- passages are retained (historical provenance). status:
+--   current     the version currently backed by source
+--   superseded  replaced by a newer content hash
+--   missing     absent from a --full re-ingest (NOT deleted; a partial
+--               export never proves deletion)
+CREATE TABLE IF NOT EXISTS document (
+  id INTEGER PRIMARY KEY,
+  enterprise_id TEXT NOT NULL,
+  doc_key TEXT NOT NULL,                    -- path relative to ingest root
+  version INTEGER NOT NULL DEFAULT 1,
+  doc_type TEXT NOT NULL,                   -- txt|md|html|eml|json
+  mime TEXT, title TEXT, bytes INTEGER,
+  content_sha256 TEXT NOT NULL,
+  src_created TEXT, src_modified TEXT,
+  ingested_at TEXT NOT NULL,
+  extractor TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'current',   -- current|superseded|missing
+  meta_json TEXT,
+  limitations TEXT,
+  UNIQUE(enterprise_id, doc_key, version));
+CREATE INDEX IF NOT EXISTS ix_document_ent
+  ON document(enterprise_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_document_current
+  ON document(enterprise_id, doc_key) WHERE status='current';
+
+CREATE TABLE IF NOT EXISTS doc_passage (
+  id INTEGER PRIMARY KEY,
+  document_id INTEGER NOT NULL REFERENCES document(id),
+  enterprise_id TEXT NOT NULL,
+  ordinal INTEGER NOT NULL,
+  kind TEXT NOT NULL,          -- header|paragraph|email_header|email_body|json_node
+  section_path TEXT,
+  start_char INTEGER, end_char INTEGER,
+  text TEXT NOT NULL, text_sha256 TEXT NOT NULL,
+  UNIQUE(document_id, ordinal));
+CREATE INDEX IF NOT EXISTS ix_passage_ent ON doc_passage(enterprise_id);
+
+-- Lexical retrieval (FTS5, porter stemming, unicode61). This is an INDEX,
+-- fully rebuildable from doc_passage; never a source of truth.
+CREATE VIRTUAL TABLE IF NOT EXISTS passage_fts USING fts5(
+  passage_id UNINDEXED, enterprise_id UNINDEXED, document_id UNINDEXED,
+  text, tokenize='porter unicode61');
 """
 
 

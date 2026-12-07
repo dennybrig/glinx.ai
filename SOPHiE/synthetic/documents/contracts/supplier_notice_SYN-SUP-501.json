@@ -1,0 +1,14 @@
+{
+  "title": "Aviso de ajuste de precios SYN-SUP-501 (sintetico)",
+  "supplier": "SYN-SUP-501",
+  "effective_from": "2025-06-01",
+  "items": [
+    {
+      "product": "Botas dieléctricas c/punta composite",
+      "current_unit_price": 416.0,
+      "announced_unit_price": 449.0,
+      "currency": "MXN"
+    }
+  ],
+  "notes": "Aviso documental del proveedor. No constituye evidencia de precios vigentes en transacciones; los precios de hecho provienen del ERP."
+}
