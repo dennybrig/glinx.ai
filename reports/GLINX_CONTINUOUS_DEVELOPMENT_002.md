@@ -47,7 +47,7 @@ Fabric invariant reconciliation (unchanged throughout): 2614 observed
 entities; 5925 current facts; **2202 verified relationships**; 680
 reference gaps; 177 dirty-id candidates. Document layer adds 7
 `Document` entities (entity table 1811 rows — invariant clarified, not
-moved), 58 passages, 13 DOC_MENTIONS + 1 EMAIL_REPLIES_TO candidates
+moved), 42 passages, 13 DOC_MENTIONS + 1 EMAIL_REPLIES_TO candidates
 (191 total candidates), all CANDIDATE status; verified count untouched.
 
 ## 4. Implemented capabilities (all VERIFIED unless marked)
