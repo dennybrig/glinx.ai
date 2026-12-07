@@ -155,4 +155,17 @@ class SessionStore:
                 "ORDER BY seq LIMIT ?)", (sid, sid, excess))
 
     def close(self):
-        self.con.close()
+        con, self._con_closed = getattr(self, "con", None), True
+        if con is not None:
+            try:
+                con.close()
+            except Exception:      # already closed elsewhere: idempotent
+                pass
+
+    def __del__(self):
+        # deterministically release the sqlite handle when the store is
+        # collected (guards against ResourceWarning leaks in embedded use)
+        try:
+            self.close()
+        except Exception:
+            pass

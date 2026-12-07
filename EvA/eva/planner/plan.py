@@ -118,6 +118,26 @@ def build_plan(intent: str, args: dict) -> dict:
     elif intent == "capabilities":
         steps = [_s("s1", "sophie.capabilities", {}, [], "capabilities")]
         obj = "What can be asked"
+    elif intent == "document_search":
+        p = {"query": a["query"], "limit": 8}
+        if a.get("doc_type"):
+            p["doc_type"] = a["doc_type"]
+        steps = [_s("s1", "sophie.search_documents", p, [], "passages")]
+        obj = f"Document passages matching: {a['query']}"
+    elif intent == "order_documentary_context":
+        steps = [
+            _s("s1", "sophie.view_order_total",
+               {"sales_order_no": a["sales_order_no"]}, [], "total"),
+            _s("s2", "sophie.search_documents",
+               {"query": a["sales_order_no"], "limit": 8}, [],
+               "passages"),
+        ]
+        obj = (f"Transactional record and documentary mentions for sales "
+               f"order {a['sales_order_no']}")
+    elif intent == "candidate_relationships":
+        steps = [_s("s1", "sophie.view_candidates",
+                    {"limit": int(a.get("limit", 20))}, [], "candidates")]
+        obj = "Candidate (unverified) relationships and their evidence"
     else:
         raise PlanValidationError(f"no plan for intent {intent!r}")
 

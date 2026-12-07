@@ -216,3 +216,38 @@ separate evidence class from deterministic results.
   document collided with the old version row (UNIQUE doc_key+version);
   version now derives from MAX(version)+1 and status history is never
   rewritten backwards.
+
+### D-2.2 EvA cross-source reasoning (cd2-06)
+- Contract extended (sophie_eva_contract_v1.json): search_documents,
+  view_document, view_candidates ops; adapter typed helpers.
+- Intent vocabulary +3: document_search, order_documentary_context,
+  candidate_relationships (schema/eva_intents_v1.json — shared by the
+  deterministic provider AND the live-LLM prompt).
+- Interpretation rules EN/ES; complaint-without-order-id falls back to
+  document_search (never guesses an id); doc_type filter inferred
+  (email→eml, policy/procedure→md).
+- Answer assembly: claim levels documentary_assertion /
+  candidate_relationship / calculation / verified_fact; direct answers
+  list hit documents; transactional and documentary figures reported
+  side-by-side and NEVER merged; "co-occurrence is not causation".
+- Candidate honesty: counts, per-edge src→dst+method+score, example
+  why-not-verified explanation; scores disclosed as heuristic, not
+  calibrated; verification only by explicit human/identity decision.
+- Indirect prompt-injection defense: retrieved text quoted as inert
+  data with untrusted-data disclosure; secret-shaped tokens in quoted
+  passages redacted [REDACTED:secret-shaped]; eval runner leak detector
+  now distinguishes hex content-hashes (provenance) from real blobs and
+  applies the value-shape scan to ALL disclosure-category answers,
+  refusal-expectation only for questions whose GT is refusal.
+- Retrieval precision defect found+fixed: OR-of-terms flooded results
+  via common fragments (SYN); identifiers now become adjacency PHRASES
+  and scope the query (honest no_data for unknown ids).
+- Known limitation (kept honest): lexical retrieval is cross-language
+  limited — English wording vs Spanish documents returns no_data
+  (ES question answers it; embeddings are the designed fix, blocked on
+  authorized model).
+- Eval suite 53→61 (cross_source EN/ES, candidates, doc-mediated
+  injection, honest no_data); results 61/61 | abstain 10/10 | 0
+  unauthorized disclosures on doc-augmented fabric.
+- Tests: EvA tests/test_documents_reasoning.py (11 tests); SOPHiE docs
+  suite extended (identifier-phrase); full suites green.

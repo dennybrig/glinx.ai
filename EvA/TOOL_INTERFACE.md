@@ -25,17 +25,33 @@ Subprocess only:
 - limits: 30 s per call, 8 MB response, parameters fail-fast bounded
   before invocation.
 
-## Allowed operations (14)
+## Allowed operations (17)
 
 capabilities, list_entities, get_entity, resolve_source_identifier,
 traverse, evidence, freshness, coverage, view_unresolved_references,
 view_customer_orders, view_order_total, view_order_invoice_trace,
-view_supplier_orders, view_product_inventory.
+view_supplier_orders, view_product_inventory, and — since CD-002 —
+search_documents, view_document, view_candidates.
 
 Anything else — including `arbitrary_sql` (SOPHiE reports `false`),
 shell, file access — is rejected before invocation
 (ToolNotAllowed). Plans may only name `sophie.<op>` from this list or
 `calc.<op>` from the calculation engine.
+
+### Citation kinds (CD-002)
+
+Answers carry two distinct, disclosed citation kinds:
+
+- `evidence_id` — record-level rows in SOPHiE's evidence ledger
+  (transactional provenance). Re-fetched and verified by
+  `verify_answer_evidence`; a failed re-fetch downgrades the answer.
+- `passage_locator` — `doc:<id>:passage:<id>` + `text_sha256`
+  references into the document layer (documentary assertions).
+  Verified structurally (the retrieval envelope that produced them),
+  not by evidence-ledger re-fetch; content-hash equality is the
+  integrity check. Documentary claims are levelled
+  `documentary_assertion` and are never merged into transactional
+  figures.
 
 ## Documented quirks (contract `quirks` section)
 

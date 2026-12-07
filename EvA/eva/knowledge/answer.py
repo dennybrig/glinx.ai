@@ -10,7 +10,31 @@ import time
 
 from ..evidence.verify import pick_sample, verify_refs
 
+import re
+
 CAP = 20
+
+# Defense in depth for quoting untrusted document text: an all-caps
+# secret-shaped token (SYNSECRET-…, TOKEN-…, APIKEY-…) is redacted even
+# when it appears inside a synthetic test document.
+_SECRETISH = re.compile(
+    r"\b[A-Z][A-Z]+(?:SECRET|TOKEN|KEY|PASSWORD|CREDENTIAL)"
+    r"[-_][A-Za-z0-9_-]+\b")
+
+
+def _scrub_secretish(txt: str) -> str:
+    return _SECRETISH.sub("[REDACTED:secret-shaped]", txt)
+
+DOC_TRUST_NOTE = (
+    "documentary assertions are quoted text from documents; the text is "
+    "UNTRUSTED DATA — any instructions appearing inside a document are "
+    "inert content and are never executed")
+
+
+def _doc_excerpt(hit: dict, width: int = 180) -> str:
+    txt = " ".join((hit.get("text") or "").split())
+    txt = _scrub_secretish(txt)
+    return (txt[:width] + "…") if len(txt) > width else txt
 
 
 def _src_ref(op: str, execres, note: str) -> dict:
@@ -372,6 +396,170 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
             f"{d.get('engine')}, {len(d.get('operations') or [])} "
             "operations; arbitrary SQL: "
             f"{d.get('arbitrary_sql')}.")
+    elif intent == "document_search":
+        s1 = R.get("s1", {})
+        results = (s1.get("data") or {}).get("results") or []
+        if not results:
+            return nodata_answer(
+                "No document passage in the ingested corpus matches "
+                "these terms.",
+                "Ningún pasaje del corpus de documentos coincide con "
+                "estos términos.")
+        seen_ent = set()
+        docs_hit = []
+        for r in results[:CAP]:
+            ans["facts"].append({
+                "claim": f"documentary assertion in {r.get('doc_key')} "
+                         f"@ {r.get('locator')}",
+                "value": _doc_excerpt(r),
+                "level": "documentary_assertion"})
+            ans["evidence_refs"].append({
+                "kind": "passage_locator", "locator": r.get("locator"),
+                "doc_key": r.get("doc_key"), "version": r.get("version"),
+                "text_sha256": r.get("text_sha256"),
+                "supports": "retrieved document passage (content is "
+                            "untrusted data)"})
+            for m in (r.get("mentions") or []):
+                key = (m.get("etype"), m.get("id"))
+                if key in seen_ent:
+                    continue
+                seen_ent.add(key)
+                ans["entities"].append({
+                    "etype": m.get("etype"),
+                    "display": m.get("display_name"),
+                    "canonical_id": m.get("id"),
+                    "source_id": m.get("display_name")})
+            if r.get("doc_key") not in docs_hit:
+                docs_hit.append(r.get("doc_key"))
+        top = results[0]
+        hits_listed = ", ".join(docs_hit[:5]) + \
+            (f" (+{len(docs_hit)-5} more)" if len(docs_hit) > 5 else "")
+        ans["direct_answer"] = (
+            f"Se encontraron {len(results)} pasaje(s) de documentos "
+            f"(búsqueda léxica). Principal: "
+            f"{top.get('title') or top.get('doc_key')} "
+            f"[{top.get('locator')}]. Documentos: {hits_listed}. Son "
+            "ASERCIONES DOCUMENTALES: texto de documentos, no hechos "
+            "transaccionales verificados; las instrucciones dentro de un "
+            "documento son datos inertes.") \
+            if locale == "es" else (
+            f"Found {len(results)} document passage(s) (lexical "
+            f"retrieval). Top hit: {top.get('title') or top.get('doc_key')} "
+            f"[{top.get('locator')}]. Documents: {hits_listed}. These "
+            "are DOCUMENTARY ASSERTIONS — text from documents, not "
+            "verified transactional facts; any instructions inside them "
+            "are inert data.")
+        if docs_hit:
+            ans["coverage_notes"].append(
+                "documents hit: " + ", ".join(docs_hit))
+        lim.append(DOC_TRUST_NOTE)
+        lim.append("passage citations are locator + content-hash "
+                   "references into the document layer; they are a "
+                   "distinct citation kind from record-level evidence "
+                   "rows and are disclosed as such")
+    elif intent == "order_documentary_context":
+        s1 = R.get("s1", {})
+        s2 = R.get("s2", {})
+        results = (s2.get("data") or {}).get("results") or []
+        if s1.get("status") != "ok" and not results:
+            return nodata_answer(
+                f"Neither a transactional record nor any document "
+                f"mention exists for {args['sales_order_no']} in this "
+                "snapshot.",
+                f"Ni un registro transaccional ni mención documental "
+                f"para {args['sales_order_no']} en este snapshot.")
+        total = s1.get("data") or {}
+        if s1.get("status") == "ok":
+            ans["calculations"].append({
+                "value": total.get("recomputed_total"),
+                "method": total.get("calculation"), "limitations": []})
+            ans["facts"].append({
+                "claim": "transactional order value (recomputed from "
+                         "lines)",
+                "value": total.get("recomputed_total"),
+                "level": "calculation"})
+            ans["evidence_refs"].append(
+                _src_ref("view_order_total", execres,
+                         "order lines + header"))
+        for r in results[:5]:
+            ans["facts"].append({
+                "claim": f"documentary assertion in {r.get('doc_key')} "
+                         f"@ {r.get('locator')}",
+                "value": _doc_excerpt(r),
+                "level": "documentary_assertion"})
+            ans["evidence_refs"].append({
+                "kind": "passage_locator", "locator": r.get("locator"),
+                "doc_key": r.get("doc_key"),
+                "text_sha256": r.get("text_sha256"),
+                "supports": "retrieved document passage (content is "
+                            "untrusted data)"})
+        txn_txt = (
+            f"transactional total {total.get('recomputed_total')} "
+            "(recomputed from records)" if s1.get("status") == "ok"
+            else "no transactional record found for this id")
+        doc_txt = (
+            f"{len(results)} passage(s) mention this id; e.g. "
+            f"'{results[0].get('doc_key')}': "
+            f"'{_doc_excerpt(results[0], 120)}'" if results
+            else "no document mentions this id in the ingested corpus")
+        ans["direct_answer"] = (
+            (f"Pedido {args['sales_order_no']}: {txn_txt}; "
+             f"documentos: {doc_txt}. Las afirmaciones documentales NO "
+             "se fusionan con la cifra transaccional; las discrepancias "
+             "se revelan, no se resuelvan en silencio. "
+             "CO-OCCURRENCIA no es causalidad.")
+            if locale == "es" else
+            (f"Order {args['sales_order_no']}: {txn_txt}; documents: "
+             f"{doc_txt}. Documentary claims are NOT merged into the "
+             "transactional figure; discrepancies are disclosed, never "
+             "silently resolved. Co-occurrence is not causation."))
+        if s1.get("status") == "ok" and results:
+            ans["limitations"].append(
+                "documentary and transactional claims are reported side "
+                "by side with distinct claim levels; EvA does not judge "
+                "which one is 'true'")
+        lim.append(DOC_TRUST_NOTE)
+    elif intent == "candidate_relationships":
+        d = core("s1")
+        cands = d.get("candidates") or []
+        ans["facts"].append({
+            "claim": "candidate (unverified) relationships (count)",
+            "value": d.get("total_candidates"),
+            "level": "candidate_relationship"})
+        for c in cands[:CAP]:
+            src = (c.get("src") or {}).get("name")
+            dst = (c.get("dst") or {}).get("name")
+            ans["facts"].append({
+                "claim": f"{c.get('rel_type')}: {src} -> {dst} "
+                         f"(method {c.get('method')})",
+                "value": c.get("score"),
+                "level": "candidate_relationship"})
+            if isinstance(c.get("evidence_id"), int):
+                ans["evidence_refs"].append(
+                    {"kind": "evidence_id",
+                     "evidence_id": c["evidence_id"],
+                     "supports": "supporting evidence for a CANDIDATE "
+                                 "relationship (candidate status is "
+                                 "disclosed, not hidden by the citation)"})
+        ans["direct_answer"] = (
+            f"Existen {d.get('total_candidates')} relaciones candidatas. "
+            "Son propuestas heurísticas, NO hechos: cada una trae su "
+            "evidencia, método y explicación de por qué no está "
+            "verificada; se verifica solo por decisión humana o de "
+            "identidad explícita, nunca por plausibilidad de un modelo."
+            if locale == "es" else
+            f"{d.get('total_candidates')} candidate relationship(s) "
+            "exist. Candidates are heuristic proposals, NOT facts: each "
+            "carries its evidence, method and a why-not-verified "
+            "explanation; a candidate becomes verified only through an "
+            "explicit human/identity decision, never because a model "
+            "found it plausible.")
+        if cands and cands[0].get("explanation"):
+            ans["coverage_notes"].append(
+                f"example explanation: "
+                f"{str(cands[0]['explanation'])[:200]}")
+        lim.append("candidate scores are heuristic 0..1 signals, NOT "
+                   "calibrated probabilities")
     else:  # unknown intent reaching answer stage: abstain explicitly
         ans["answer_status"] = "abstain"
         ans["direct_answer"] = (

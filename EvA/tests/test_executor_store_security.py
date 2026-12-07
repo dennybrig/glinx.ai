@@ -257,6 +257,10 @@ class BuildPlanSafetyTests(unittest.TestCase):
             "entity_profile": {"source_system": "ERP-CSV",
                                "id_type": "Customer:ERP",
                                "raw_value": "SYN-CLI-1000"},
+            "document_search": {"query": "quality complaint"},
+            "order_documentary_context":
+                {"sales_order_no": "SYN-SO-30250011"},
+            "candidate_relationships": {"limit": 20},
         }
         for intent in vocab:
             args = sample_args.get(intent, {})

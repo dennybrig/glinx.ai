@@ -76,6 +76,14 @@ class ExtractorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             fts_match_expr("   !!! ")
 
+    def test_fts_expr_identifier_phrase(self):
+        expr = fts_match_expr("documents about SYN-ZZZ-999999")
+        # identifier becomes an adjacency phrase (no bare 'syn' flood)
+        self.assertIn('"syn zzz 999999"', expr)
+        self.assertNotIn('"syn" OR', expr)
+        e2 = fts_match_expr("mention SYN-SO-30250011 please")
+        self.assertIn('"syn so 30250011"', e2)
+
 
 class _DocsBuilt(unittest.TestCase):
     """Corpus + knowledge + documents built once."""

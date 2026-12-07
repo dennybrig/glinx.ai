@@ -104,6 +104,10 @@ class QwenLocalProvider(ModelProvider):
             with urllib.request.urlopen(req, timeout=self.timeout_s) as r:
                 body = json.loads(r.read().decode())
         except urllib.error.HTTPError as e:
+            try:
+                e.close()   # release the error body (no ResourceWarning)
+            except Exception:
+                pass
             return ModelResponse(provider=self.name, model=self.model,
                                  ok=False,
                                  limitations=[f"endpoint HTTP {e.code}; "

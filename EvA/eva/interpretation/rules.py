@@ -33,6 +33,7 @@ ID_PATTERNS = [
     ("sales_order_no", re.compile(r"\bSYN-SO-\d+\b", re.I)),
     ("invoice_no", re.compile(r"\bSYN-INV-\d+\b", re.I)),
     ("part_no", re.compile(r"\bSYN-PRT-\d+\b", re.I)),
+    ("purchase_order_no", re.compile(r"\bSYN-(?:OC|RV)-\d+\b", re.I)),
 ]
 
 _ES_MARKERS = re.compile(
@@ -58,9 +59,11 @@ _FUTURE = [
                             r"demanda futura|will (be|sell|demand))\b")),
     ("profit_margin", re.compile(r"\b(profit|ganancia|margen|utilidad "
                                  r"(neta|operativa)|margin)\b")),
-    ("email_document", re.compile(r"\b(email|correo electr[oó]nico|"
-                                  r"\bpdf\b|attachment|adjunto|drawing|"
-                                  r"plano)\b")),
+    ("email_document", re.compile(
+        # CD-002: plain email (.eml), text, markdown, html and json
+        # documents ARE now searchable (sophie.search_documents); only
+        # binary office/PDF extraction remains unimplemented.
+        r"\b(\bpdf\b|attachment|adjunto|drawing|plano|xlsx?|docx?)\b")),
     ("causal", re.compile(r"\b(why|por qu[eé])\b.*(increase|aument|drop|"
                           r"ca(?:y|í)|decrease)\b")),
     ("live_system", re.compile(
@@ -130,6 +133,36 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
                  r"(?:\s+(?:the|a|an|un|una|of|del|de|la|el|for|para))*\s+"
                  r"(customer|cliente|supplier|proveedor|product|producto)")],
      ["profile_id"], 25),
+    # ---- CD-002: unstructured-document + candidate-relationship intents
+    ("order_documentary_context",
+     [re.compile(r"(complaints?|quejas?|no conformidad|non.?conformity|"
+                 r"quality (issue|problem)|problema de calidad)"
+                 r"[^.?;]*\b(order|pedido)\b|"
+                 r"\b(order|pedido)\b[^.?;]*(complaint|queja|calidad|"
+                 r"conformity)")],
+     ["sales_order_no"], 32),
+    ("document_search",
+     [re.compile(r"(what|which|any|find|search|show|list|tell me|dime|"
+                 r"mu[eé]strame|qu[eé]|cu[aá]les|busca[rk]?|busquen|"
+                 r"encuentra|muestra[rk]?)\s+\w*[^.?;]*\b"
+                 r"(document\w*|documentos?|emails?|correos?|notas?\b|"
+                 r"notes?|avisos?|notices?|politicas?|policies?|"
+                 r"procedimientos?|procedures?)\b"),
+      re.compile(r"\b(document\w*|documentos?|emails?|correos?|notices?|"
+                 r"avisos?)\b[^.?;]*(mention|mentioning|containing|"
+                 r"contain|about|regarding|that|que|mencionan?|contienen|"
+                 r"sobre)"),
+      re.compile(r"what does the (email|policy|notice|note) say|"
+                 r"qu[eé] (dice|dicen) (el|la|los|las) "
+                 r"(correo|documento|aviso|politica|nota)")],
+     [], 26),
+    ("candidate_relationships",
+     [re.compile(r"(candidate|tentative|suspected|possible|unconfirmed|"
+                 r"unverified)[^.?;]*(relationship|relation|link|"
+                 r"connection|relaci[oó]n|v[ií]nculo)"),
+      re.compile(r"(relaciones?|v[ií]nculos?)\s+(candidatas?|probables?|"
+                 r"sin confirmar)|candidatas?\s+relaciones?")],
+     [], 28),
     ("unresolved_references",
      [re.compile(r"(unresolved|orphaned|sin resolver|huerf[aá]n[oa]s?|"
                  r"referencias?\s+(no resueltas|sin resolver)|broken|"
@@ -250,7 +283,8 @@ def interpret(question: str,
                        "business intent. Supported: orders per customer, "
                        "order totals, products purchased, supplier "
                        "purchase orders, invoice tracing, product "
-                       "inventory, unresolved references, conflicts, "
+                       "inventory, document search, candidate "
+                       "relationships, unresolved references, conflicts, "
                        "freshness and coverage.")
         return res
     scored.sort(key=lambda x: -x[0])
@@ -310,6 +344,25 @@ def interpret(question: str,
                        "(SYN-SO-…). I will not infer an order from an "
                        "invoice number. Which sales order?")
         return res
+    # CD-002: documentary-context intent needs a concrete sales order;
+    # without one the question is really a document lookup (the complaint
+    # itself may be how the order is identified). Never guess an order id.
+    if intent == "order_documentary_context" and "sales_order_no" not in args:
+        args = {}
+        if intent not in [s[1] for s in scored]:
+            res.matched.append("fallback:document_search")
+        intent = "document_search"
+        reqs = []
+    if intent == "document_search":
+        # The search query is the question text minus terminal
+        # punctuation; SOPHiE tokenizes and ranks by term rarity. The
+        # query is DATA — quoted per-term before it reaches FTS.
+        args = {"query": raw.strip().rstrip("?!.:")}
+        if re.search(r"\b(emails?|correos?)\b", t):
+            args["doc_type"] = "eml"
+        elif re.search(r"\b(polic(y|ies)|politicas?|procedures?|"
+                       r"procedimientos?|markdown)\b", t):
+            args["doc_type"] = "md"
     missing = [a for a in reqs if a not in args]
     if missing:
         res.clarify = (f"The question needs a concrete "

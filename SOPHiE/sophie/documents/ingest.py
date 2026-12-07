@@ -289,14 +289,25 @@ def rebuild_index(store, enterprise_id: str) -> int:
     return len(rows)
 
 
+_IDENT_RE = re.compile(r"\b[a-z]{2,}(?:-[a-z0-9]*)*\d[a-z0-9-]*\b", re.I)
+
+
 def fts_match_expr(query: str) -> str:
-    """Build a SAFE FTS5 match expression: plain terms, ORed (passage-level
-    AND is too strict for multi-section documents; bm25 ranks passages
-    matching more/rarer terms first), each term quoted so user
-    punctuation never reaches the FTS parser (syntax injection)."""
-    terms = re.findall(r"\w+", query, re.UNICODE)
-    if not terms:
+    """Build a SAFE FTS5 match expression. Plain terms are ORed
+    (passage-level AND is too strict for multi-section documents; bm25
+    ranks passages matching more/rarer terms first), each term quoted so
+    user punctuation never reaches the FTS parser (syntax injection).
+    Identifier-shaped tokens (SYN-OC-20250001) become PHRASES of their
+    tokens and, when present, SCOPE the query to those identifiers: an
+    identifier question is a lookup, so prose noise words ('documents',
+    'find') must not flood results when the identifier matches nothing
+    (that must surface as honest no_data)."""
+    q = query or ""
+    idents = [m.group(0) for m in _IDENT_RE.finditer(q) if "-" in m.group(0)]
+    if idents:
+        return " OR ".join(
+            f'"{" ".join(re.split(r"-+", i))}"'.lower() for i in idents)
+    words = [w for w in re.findall(r"\w+", q, re.UNICODE) if len(w) >= 3]
+    if not words:
         raise ValueError("query contains no searchable terms")
-    if len(terms) > 12:
-        terms = terms[:12]
-    return " OR ".join(f'"{t}"' for t in terms)
+    return " OR ".join(f'"{w}"' for w in words[:12])

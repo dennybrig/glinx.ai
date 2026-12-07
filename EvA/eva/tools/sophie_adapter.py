@@ -184,6 +184,31 @@ class SophieAdapter:
             "source_system": source_system, "id_type": id_type,
             "raw_value": raw_value})
 
+    def search_documents(self, query: str, doc_type: str | None = None,
+                         limit: int = 10):
+        p: dict[str, Any] = {"query": query, "limit": int(limit)}
+        if doc_type is not None:
+            p["doc_type"] = doc_type
+        return self.call("search_documents", p)
+
+    def view_document(self, document_id: int | None = None,
+                      doc_key: str | None = None):
+        p: dict[str, Any] = {}
+        if document_id is not None:
+            p["document_id"] = int(document_id)
+        if doc_key is not None:
+            p["doc_key"] = doc_key
+        return self.call("view_document", p)
+
+    def view_candidates(self, entity_id: int | None = None,
+                        rel_type: str | None = None, limit: int = 50):
+        p: dict[str, Any] = {"limit": int(limit)}
+        if entity_id is not None:
+            p["entity_id"] = int(entity_id)
+        if rel_type is not None:
+            p["rel_type"] = rel_type
+        return self.call("view_candidates", p)
+
     def traverse(self, entity_id: int, direction: str = "both",
                  rel_types: list[str] | None = None, depth: int = 1,
                  limit: int = 100, include_candidates: bool = False):

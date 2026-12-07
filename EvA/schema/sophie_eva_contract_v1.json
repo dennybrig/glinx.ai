@@ -193,6 +193,40 @@
     "conflicted_attributes": "int",
     "samples": "list"
    }
+  },
+  "search_documents": {
+   "params": {
+    "query": "string",
+    "doc_type": "string|null",
+    "entity_id": "int|null",
+    "limit": "int<=100"
+   },
+   "data": {
+    "query": "string",
+    "results": "list"
+   }
+  },
+  "view_document": {
+   "params": {
+    "document_id": "int|null",
+    "doc_key": "string|null"
+   },
+   "data": {
+    "document": "object",
+    "passages": "list",
+    "version_history": "list"
+   }
+  },
+  "view_candidates": {
+   "params": {
+    "entity_id": "int|null",
+    "rel_type": "string|null",
+    "limit": "int<=200"
+   },
+   "data": {
+    "total_candidates": "int",
+    "candidates": "list"
+   }
   }
  },
  "security_rules": [

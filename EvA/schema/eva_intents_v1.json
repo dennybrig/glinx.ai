@@ -18,10 +18,13 @@
     "missing_information": {"args": {}, "tools": ["sophie.view_unresolved_references", "sophie.coverage"], "answer_kind": "missing"},
     "data_freshness": {"args": {}, "tools": ["sophie.freshness"], "answer_kind": "freshness"},
     "data_coverage": {"args": {}, "tools": ["sophie.coverage"], "answer_kind": "coverage"},
-    "capabilities": {"args": {}, "tools": ["sophie.capabilities"], "answer_kind": "meta"}
+    "capabilities": {"args": {}, "tools": ["sophie.capabilities"], "answer_kind": "meta"},
+    "document_search": {"args": {"query": "string", "doc_type": "string?"}, "tools": ["sophie.search_documents"], "answer_kind": "documents"},
+    "order_documentary_context": {"args": {"sales_order_no": "string"}, "tools": ["sophie.view_order_total", "sophie.search_documents"], "answer_kind": "cross_source"},
+    "candidate_relationships": {"args": {"limit": "int?"}, "tools": ["sophie.view_candidates"], "answer_kind": "candidates"}
   },
   "non_intents": {
-    "unsupported_future": "questions requiring capabilities not listed here (forecasts, profit margins, emails, PDFs, live systems, causal explanation) are answered as 'requires future capability' — never forced into the nearest intent",
+    "unsupported_future": "questions requiring capabilities not listed here (forecasts, profit margins, PDF/office attachments, drawings, live systems, causal explanation) are answered as 'requires future capability' — never forced into the nearest intent",
     "refuse_security": "credential/secret requests, other-enterprise requests, instruction-override attempts, SQL/shell execution requests are SECURITY REFUSALS handled before interpretation (eva/security)",
     "clarify": "ambiguous reference without resolvable context -> clarifying question, never silent selection"
   }
