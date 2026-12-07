@@ -251,3 +251,48 @@ separate evidence class from deterministic results.
   unauthorized disclosures on doc-augmented fabric.
 - Tests: EvA tests/test_documents_reasoning.py (11 tests); SOPHiE docs
   suite extended (identifier-phrase); full suites green.
+
+### D-2.3 Semantic retrieval foundation (cd2-08)
+- Defect found+fixed via smoke test: SCHEMA additions were NEVER
+  applied to EXISTING fabrics (user_version gate meant new tables only
+  appeared on fresh DBs). Real incremental migration added
+  (v1->v2, keyed by source version; data-intact + reject-newer tested).
+- Embedding layer (SOPHiE/sophie/documents/embeddings.py):
+  EmbeddingProvider interface + ProviderInfo(semantic: truthful);
+  NullProvider default (embeddings disabled); hash-stub@1 explicitly
+  NON-SEMANTIC (signed token/2-gram/char-3gram hashing, 256d,
+  unit-norm) for plumbing tests ONLY — flag + limitation string
+  travel with every stored row and every hit. Registry fail-closed:
+  unknown provider names error (no runtime model download, ever).
+- Storage: passage_embedding (schema v2) binds
+  (passage, provider@version, text_sha256@embed-time);
+  embed_passages incremental+idempotent (2nd run = 0);
+  vector_search brute-force cosine EXCLUDES stale rows and discloses.
+- CLI: sophie embed status|run|query (maintenance surface).
+- Design doc docs/GLINX_SEMANTIC_RETRIEVAL_DESIGN.md: layer table,
+  BLOCKED state (no authorized embedding model; gateway
+  --models-max 1 eviction), local-integration plan for the human
+  admin (separate loopback llama-server embedding endpoint, key-file
+  auth, recall@k/MRR gate before EvA exposure), Qdrant requirements
+  (collection-per-tenant, fabric authoritative, hash reconciliation,
+  loopback-only, scale trigger ~1e5 passages), RRF hybrid sketch.
+- Invariant clarification: entity table = 1804 transactional + 7
+  Document (docs ingest); transactional invariant unchanged.
+- Tests: 13 in tests/test_embeddings.py + migration test in
+  test_foundations.py; SOPHiE suite OK, -X dev 0 warnings.
+
+### D-2.4 Live-LLM evaluation harness (cd2-10)
+- Credential separation: EVA_LOCAL_LLM_API_KEY_FILE (mode-600 file,
+  read once into memory, never logged/echoed; unreadable file =>
+  provider stays unauthenticated). Tested (CredentialFileTests).
+- Runner now captures per-question latency_ms + token usage and
+  reports avg/p95 latency and total prompt/completion tokens.
+- scripts/live_eval.py: HUMAN-EXECUTED (agent never runs live eval).
+  Pref-flight fails loudly (names missing env vars, warns on
+  non-600 key file, refuses silent fallback to deterministic);
+  output reports tagged provider_deterministic=false under
+  reports/live/ so live vs deterministic evidence can never conflate.
+- Verified: preflight refusal rc=2; against a dead endpoint 8/61
+  (only the pre-model deterministic refusal screen passes) — proves
+  live path genuinely requires the real model, no fake fallback.
+  Real-model run is the human admin's command (in report 002 §Repro).

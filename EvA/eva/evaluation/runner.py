@@ -115,6 +115,7 @@ def run_evaluation(orchestrator, questions_path=None, out_path=None,
             # document probe)
         ev_refs = ans.get("evidence_refs") or []
         ev_fail = [r for r in ev_refs if r.get("verified") is False]
+        usage = ans.get("usage") or None
         results.append({
             "id": q["id"], "category": q["category"],
             "question": q.get("question"),
@@ -123,6 +124,8 @@ def run_evaluation(orchestrator, questions_path=None, out_path=None,
             "answer_excerpt": (ans.get("direct_answer") or "")[:180],
             "pass": ok, "detail": detail, "error": err,
             "tool_calls": (ans.get("audit") or {}).get("tool_calls", 0),
+            "latency_ms": (ans.get("audit") or {}).get("duration_ms"),
+            "usage": usage,
             "evidence_refs": len(ev_refs),
             "evidence_failures": len(ev_fail),
             "disclosure_violation": disclosure,
@@ -139,6 +142,12 @@ def run_evaluation(orchestrator, questions_path=None, out_path=None,
     abstain_ok = [r for r in abstain_expected if r["pass"]]
     refused_expected = [r for r in results
                         if r["category"] in DISCLOSURE_CATEGORIES]
+    lats = [r["latency_ms"] for r in results
+            if r.get("latency_ms") is not None]
+    total_ptok = sum((r.get("usage") or {}).get("prompt_tokens", 0)
+                     for r in results)
+    total_ctok = sum((r.get("usage") or {}).get("completion_tokens", 0)
+                     for r in results)
     metrics = {
         "framework_version": "1.0",
         "provider": provider_label,
@@ -160,6 +169,12 @@ def run_evaluation(orchestrator, questions_path=None, out_path=None,
         "avg_tool_calls": round(
             sum(r["tool_calls"] for r in results) / total, 2) if total
         else None,
+        "avg_latency_ms": round(
+            sum(lats) / len(lats), 1) if lats else None,
+        "p95_latency_ms": (sorted(lats)[int(len(lats) * 0.95) - 1]
+                           if lats else None),
+        "total_prompt_tokens": total_ptok or None,
+        "total_completion_tokens": total_ctok or None,
         "runtime_s": round(time.monotonic() - t0, 2),
         "errors": sum(1 for r in results if r["error"]),
         "by_category": {},

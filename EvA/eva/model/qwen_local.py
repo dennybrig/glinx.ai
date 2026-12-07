@@ -19,6 +19,7 @@ import json
 import os
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 from .base import (ModelProvider, ModelRequest, ModelResponse,
                    available_intents)
@@ -50,6 +51,16 @@ class QwenLocalProvider(ModelProvider):
                  model: str | None = None, timeout_s: float | None = None):
         self.base_url = (base_url or os.environ.get("EVA_LOCAL_LLM_BASE_URL")
                          or "http://127.0.0.1:18434/v1").rstrip("/")
+        if not api_key:
+            # credential separation: prefer a key FILE (mode 600) so the
+            # secret never enters shell history or the process env; the
+            # value is read once into memory and never logged or echoed.
+            kf = os.environ.get("EVA_LOCAL_LLM_API_KEY_FILE")
+            if kf:
+                try:
+                    api_key = Path(kf).read_text().strip() or None
+                except OSError:
+                    api_key = None      # unreadable file: stay unauthenticated
         self.api_key = api_key or os.environ.get("EVA_LOCAL_LLM_API_KEY")
         self.model = model or os.environ.get("EVA_LOCAL_LLM_MODEL")
         self.timeout_s = (timeout_s if timeout_s is not None else

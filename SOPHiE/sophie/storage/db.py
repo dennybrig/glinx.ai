@@ -25,9 +25,9 @@ import sqlite3
 import time
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
-SCHEMA = """
+SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 CREATE TABLE IF NOT EXISTS enterprise (
@@ -219,6 +219,32 @@ CREATE VIRTUAL TABLE IF NOT EXISTS passage_fts USING fts5(
   text, tokenize='porter unicode61');
 """
 
+SCHEMA_V2 = """
+-- Dense vector layer (CD-002 §7). Stores provider OUTPUT, never truth:
+-- every row binds (passage, provider@version, text_sha256 at embed time)
+-- so stale embeddings are detectable, and `semantic=0` marks providers
+-- whose vectors are NOT semantic (structural stubs for interface tests).
+CREATE TABLE IF NOT EXISTS passage_embedding (
+  passage_id     INTEGER NOT NULL REFERENCES doc_passage(id),
+  enterprise_id  TEXT NOT NULL,
+  provider       TEXT NOT NULL,          -- provider@version id string
+  model          TEXT NOT NULL,          -- model id or 'nonsemantic-stub'
+  dim            INTEGER NOT NULL,
+  vector         BLOB NOT NULL,          -- float32 little-endian, dim*4 bytes
+  text_sha256    TEXT NOT NULL,          -- passage hash AT EMBED TIME
+  embedded_at    TEXT NOT NULL,
+  semantic       INTEGER NOT NULL DEFAULT 0,  -- 0 = NOT semantic (stub)
+  PRIMARY KEY (passage_id, provider));
+CREATE INDEX IF NOT EXISTS ix_embedding_ent
+  ON passage_embedding(enterprise_id, provider);
+"""
+
+SCHEMA = SCHEMA_V1 + SCHEMA_V2
+
+# Incremental migrations for EXISTING databases (a full SCHEMA script is
+# never replayed blindly: v1 databases must gain v2 objects in place).
+MIGRATIONS = {1: SCHEMA_V2}
+
 
 class Store:
     def __init__(self, path: str | Path):
@@ -235,12 +261,20 @@ class Store:
         if v == 0:
             with self.con:
                 self.con.executescript(SCHEMA)
-                self.con.execute("PRAGMA user_version=1")
-                self.set_meta("schema_version", "1")
+                self.con.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+                self.set_meta("schema_version", str(SCHEMA_VERSION))
         elif v > SCHEMA_VERSION:
             self.con.close()  # do not leak the handle on the reject path
             raise RuntimeError(f"database schema v{v} newer than software v{SCHEMA_VERSION}")
-        # v1: no migrations yet; future: elif v == 1: ...; PRAGMA user_version=2
+        else:
+            # incremental migrations for EXISTING databases: apply each
+            # step in order (IF-NOT-EXISTS objects; data never rewritten).
+            # MIGRATIONS is keyed by the SOURCE version it upgrades FROM.
+            for src in range(v, SCHEMA_VERSION):
+                with self.con:
+                    self.con.executescript(MIGRATIONS[src])
+                    self.con.execute(f"PRAGMA user_version={src + 1}")
+                self.set_meta("schema_version", str(src + 1))
 
     # ---- meta / generations -------------------------------------------------
     def set_meta(self, key: str, value):

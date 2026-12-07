@@ -402,6 +402,48 @@ def cmd_decide(args):
         store.close()
 
 
+def cmd_embed(args):
+    from .documents import embeddings as E
+    store = _open_store(args)
+    try:
+        if args.embed_action == "run":
+            try:
+                stats = E.embed_passages(store, args.enterprise,
+                                         args.provider)
+            except E.EmbeddingError as exc:
+                return ({"ok": False, "operation": "embed.run",
+                         "status": "error", "error": str(exc)}, EXIT_ERROR)
+            return ({"ok": True, "operation": "embed.run", "status": "ok",
+                     "data": stats}, EXIT_OK)
+        if args.embed_action == "query":
+            try:
+                res = E.vector_search(store, args.enterprise, args.provider,
+                                      args.text, k=args.k)
+            except E.EmbeddingError as exc:
+                return ({"ok": False, "operation": "embed.query",
+                         "status": "error", "error": str(exc)}, EXIT_ERROR)
+            return ({"ok": True, "operation": "embed.query", "status": "ok",
+                     "data": res}, EXIT_OK)
+        # status
+        cur = store.con
+        rows = cur.execute(
+            "SELECT provider, model, dim, semantic, COUNT(*) n,"
+            " SUM(CASE WHEN text_sha256 = ("
+            "   SELECT text_sha256 FROM doc_passage p WHERE p.id ="
+            "   passage_embedding.passage_id) THEN 0 ELSE 1 END) stale"
+            " FROM passage_embedding WHERE enterprise_id=?"
+            " GROUP BY provider, model, dim, semantic",
+            (args.enterprise,)).fetchall()
+        return ({"ok": True, "operation": "embed.status", "status": "ok",
+                 "data": {"providers": [dict(r) for r in rows],
+                          "registered": sorted(E._PROVIDERS),
+                          "note": "semantic=0 means NON-SEMANTIC stub "
+                                  "vectors (structural tests only)"}},
+                EXIT_OK)
+    finally:
+        store.close()
+
+
 def cmd_report(args):
     store = _open_store(args)
     try:
@@ -569,6 +611,16 @@ def build_parser():
     sp.add_argument("--note", default="")
     common(sp)
     sp.set_defaults(fn=cmd_decide)
+
+    sp = sub.add_parser("embed", help="vector layer (status|run|query); "
+                                      "no model is authorized: 'hash-stub' "
+                                      "is a NON-SEMANTIC test provider")
+    sp.add_argument("embed_action", choices=["status", "run", "query"])
+    sp.add_argument("--provider", default="null")
+    sp.add_argument("--text", default="", help="query text (query)")
+    sp.add_argument("--k", type=int, default=10)
+    common(sp)
+    sp.set_defaults(fn=cmd_embed)
 
     sp = sub.add_parser("evidence")
     sp.add_argument("--id", type=int, required=True)

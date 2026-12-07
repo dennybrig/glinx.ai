@@ -271,6 +271,54 @@ class QwenAdapterStubServerTests(unittest.TestCase):
         self.assertEqual(_StubHandler.received["temperature"], 0)
 
 
+class CredentialFileTests(unittest.TestCase):
+    """CD-002 §3 credential separation: key file preferred, never
+    guessed, unreadable file keeps the provider unauthenticated."""
+
+    def setUp(self):
+        import tempfile
+        self._patchers = []
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def _env(self, mapping):
+        from unittest import mock
+        base = {"EVA_LOCAL_LLM_MODEL": "M",
+                "EVA_LOCAL_LLM_BASE_URL": "http://127.0.0.1:1/v1"}
+        for k in ("EVA_LOCAL_LLM_API_KEY", "EVA_LOCAL_LLM_API_KEY_FILE"):
+            base.pop(k, None)
+            import os as _os
+            _os.environ.pop(k, None)
+        base.update(mapping)
+        p = mock.patch.dict("os.environ", base, clear=False)
+        p.start()
+        self._patchers.append(p)
+
+    def test_key_file_preferred_and_read(self):
+        kf = Path(self.tmp.name) / "k"
+        kf.write_text("secret-from-file\n")
+        self._env({"EVA_LOCAL_LLM_API_KEY_FILE": str(kf)})
+        p = QwenLocalProvider()
+        self.assertEqual(p.api_key, "secret-from-file")
+
+    def test_unreadable_file_stays_unauthenticated(self):
+        self._env({"EVA_LOCAL_LLM_API_KEY_FILE":
+                   self.tmp.name + "/does-not-exist"})
+        p = QwenLocalProvider()
+        self.assertIsNone(p.api_key)
+        ok, why = p.availability()
+        self.assertFalse(ok)
+        self.assertIn("API_KEY", why)
+
+    def tearDown(self):
+        import os as _os
+        for k in ("EVA_LOCAL_LLM_API_KEY", "EVA_LOCAL_LLM_API_KEY_FILE",
+                  "EVA_LOCAL_LLM_MODEL", "EVA_LOCAL_LLM_BASE_URL"):
+            _os.environ.pop(k, None)
+        for p in self._patchers:
+            p.stop()
+
+
 class ExtractJsonTests(unittest.TestCase):
     def test_fenced(self):
         self.assertEqual(_extract_json("```json\n{\"a\": 1}\n```"),

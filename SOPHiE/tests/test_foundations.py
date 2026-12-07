@@ -307,15 +307,40 @@ class StorageTests(SophieTestCase):
         st.close()
 
     def test_schema_version_guard(self):
+        from sophie.storage.db import SCHEMA_VERSION
         st = Store(self.ws / "g.db")
         st.con.close()
         st2 = Store(self.ws / "g.db")   # reopen fine
-        self.assertEqual(st2.get_meta("schema_version"), "1")
+        self.assertEqual(st2.get_meta("schema_version"),
+                         str(SCHEMA_VERSION))
         st2.con.execute("PRAGMA user_version=99")
         st2.con.commit()
         st2.con.close()
         with self.assertRaises(RuntimeError):
             Store(self.ws / "g.db")
+
+    def test_v1_database_migrates_and_keeps_data(self):
+        """Schema bumps must upgrade EXISTING fabrics in place (CD-002
+        regression: new tables were only created for fresh databases)."""
+        import sqlite3
+        from sophie.storage.db import SCHEMA_V1, SCHEMA_VERSION
+        p = self.ws / "v1.db"
+        con = sqlite3.connect(p)
+        con.executescript(SCHEMA_V1)
+        con.execute("PRAGMA user_version=1")
+        con.execute("INSERT INTO meta(key,value) VALUES('k','v1data')")
+        con.commit()
+        con.close()
+        st = Store(p)
+        try:
+            self.assertEqual(st.get_meta("schema_version"),
+                             str(SCHEMA_VERSION))
+            self.assertEqual(st.get_meta("k"), "v1data")
+            self.assertEqual(
+                st.con.execute("SELECT COUNT(*) FROM passage_embedding")
+                .fetchone()[0], 0)
+        finally:
+            st.close()
 
 
 if __name__ == "__main__":
