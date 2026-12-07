@@ -333,3 +333,21 @@ separate evidence class from deterministic results.
   run against a FRESH full-pipeline fabric; re-confirming on the same
   fabric legitimately fails ('candidate already decided'). Documented,
   not weakened.
+
+### D-2.6 Close-out (cd2-11)
+- Report 002 written: reports/GLINX_CONTINUOUS_DEVELOPMENT_002.md
+  (baseline, commits, capabilities, 7 defects found+fixed, gates,
+  security, measured perf, reproduction commands, blocked items,
+  human actions, CD-003 plan).
+- Skill capability acquisition (CD-002 mode: repo mirror only, active
+  library untouched pending human review):
+  NEW glinx-semantic-retrieval; IMPROVED glinx-sqlite-performance
+  (v1.1.0: migration-gate pitfall + subprocess-IPC batching pattern);
+  IMPROVED glinx-evidence-backed-qa (v1.1.0: claim typing, disclosure
+  precision, leak-pattern precision, credential-file separation,
+  handle hygiene, priority/FTS pitfalls).
+  NOTE: mirror now intentionally AHEAD of active library (2 modified,
+  1 added) — reconcile direction on acceptance, this is not drift.
+- Final gates at this commit: SOPHiE 153 OK, EvA 127 OK, EDDiE 312 OK
+  (sk=18), evaluate 61/61 | abstain 10/10 | 0 disclosures, probes
+  19/19 + 9/9, -X dev 0 warnings. Fabric invariants exact.

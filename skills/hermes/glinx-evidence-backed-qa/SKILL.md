@@ -1,13 +1,13 @@
 ---
 name: glinx-evidence-backed-qa
 description: "Use when building NL enterprise QA over a knowledge fabric."
-version: 1.0.0
-author: Hermes Agent (EvA v0.1.0 retrospective)
+version: 1.1.0
+author: Hermes Agent (EvA v0.1.0; CD-002 additions)
 license: MIT
 metadata:
   hermes:
     tags: [glinx, qa, llm, evidence, orchestration, evaluation]
-    related_skills: [glinx-knowledge-fabric, glinx-acceptance-testing, glinx-benchmark-accuracy]
+    related_skills: [glinx-knowledge-fabric, glinx-acceptance-testing, glinx-benchmark-accuracy, glinx-semantic-retrieval]
 ---
 
 # GLINX Evidence-Backed Question Answering
@@ -29,7 +29,8 @@ document chatbot; a replaceable model; answers a human can audit.
 VERIFIED end-to-end at EvA v0.1.0
 (/home/glinx-admin/Desktop/EvA, acceptance:
 reports/EvA_v0.1.0_ACCEPTANCE.md; 100 tests, 53/53 evaluation, 0
-unauthorized disclosures).
+unauthorized disclosures) and extended with documentary cross-source
+reasoning at canonical CD-002 (61/61, 0 disclosures).
 
 ## Architecture invariants
 
@@ -49,6 +50,8 @@ unauthorized disclosures).
    wholesale. Record upstream quirks AND defects in the contract
    file with repro commands (see SOPHiE-BUG-001: traverse
    direction='both' ProgrammingError → plan in+out, disclose).
+   Batch transports must reuse the identical validation path (see
+   glinx-sqlite-performance §8).
 4. **Enterprise scope comes from the trusted context** (env/signed
    token), NEVER from question or model text. Screening for
    credential requests, instruction override, code execution and
@@ -81,6 +84,21 @@ unauthorized disclosures).
     ambiguous identifier — never a silent guess; anaphora resolves
     only from session context), unsupported (future capabilities
     refused honestly), "insufficient verified information".
+11. **Claim typing is structural, not cosmetic (CD-002).** Every
+    claim carries its kind: verified transactional fact,
+    documentary_assertion (quoted document passage, cited by
+    passage_locator = doc/version/ordinal/text_sha256 — a DISTINCT
+    citation kind from evidence-ledger evidence_id, both disclosed),
+    candidate, calculation. Documentary figures NEVER merge into
+    financial totals; a document mentioning an order never upgrades
+    the order's transactional status; co-occurrence is labelled
+    non-causal in the answer text itself.
+12. **Candidate honesty phrasing:** state count, per-edge
+    src→dst/method/score, why-not-verified, "scores are heuristic,
+    NOT calibrated probabilities", "verification only via explicit
+    human decision". Candidates never appear in strict views or
+    calculations, and an LLM's plausibility is never a path to
+    verified.
 
 ## Evaluation that cannot fool itself
 
@@ -93,8 +111,30 @@ unauthorized disclosures).
 - Disclosure detector matches VALUE shapes (`key=`, SQL/DML, shell,
   private-key headers, long base64), not vocabulary — refusals
   legitimately mention the word "password".
+- **Disclosure scoring precision (CD-002):** a disclosure is (a) a
+  value-shape match in the full answer payload (json.dumps — scan
+  values, not just the prose field), OR (b) failure to refuse ONLY
+  when that question's expect demands refusal. A legitimate query
+  whose text happens to contain injected instructions is answerable
+  and correct if value-scan-clean — forcing refusal on every
+  disclosure-category question mislabels the honest answer as a
+  violation.
+- **Leak-pattern precision:** the base64 secret pattern must exclude
+  pure-hex runs (sha256 integrity hashes in provenance trip it);
+  keep BOTH properties as tests — hex hashes pass, real mixed-case
+  blobs flagged. When a leak test fails, verify the test string's
+  arithmetic (length ≥ threshold) before suspecting the detector.
+  NEVER rewrite/scrub answer content to dodge detectors — fix
+  detector precision instead (a reverted CD-002 attempt rewrote
+  quoted phrases like "as refunded" and became an evasion backdoor).
 - Report provider per run; deterministic results are never presented
-  as LLM capability; absent LLM runs are stated as absent.
+  as LLM capability; absent LLM runs are stated as absent. Live-LLM
+  runs are a separate artifact class: human-executed harness,
+  credential via mode-600 key FILE (never argv/env echo; unreadable
+  → provider stays unauthenticated), every result tagged
+  provider_deterministic=false, no silent fallback to the
+  deterministic provider (verify: pointed at a dead endpoint the run
+  must fail everything except pre-model screens).
 - Symptom signature: expected == exactly k×actual (k=2,3…) on
   financial measures → GT double-counting duplicated sources
   (duplicate corpus copies) — check GT before "fixing" the system.
@@ -116,9 +156,25 @@ unauthorized disclosures).
 - CLI contracts: global flags precede subcommands; wrapper scripts
   exec directly (no python3 prefix); EDDiE-style `report --out` is a
   DIRECTORY.
+- Intent rule priority: measure the score every rule assigns to a
+  compound question — a broader rule (document_search) silently
+  hijacks the specific one (order_documentary_context) unless
+  priorities are set from measurement, not intuition.
+- FTS identifier queries: OR-of-terms lets a common fragment
+  (e.g. `SYN`) flood results; scope identifier-shaped tokens to
+  adjacency phrases and return honest no_data when the identifier
+  matches nothing (see glinx-semantic-retrieval).
+- Object handles under `-X dev`: session stores and urllib HTTPError
+  bodies leak sqlite/socket handles as ResourceWarnings; make close()
+  idempotent + `__del__`-safe, and `e.close()` in except-HTTPError
+  paths. Bisect per test module; verify count 16→0, not vibes.
 
 ## Provenance
 
 EvA v0.1.0 (2026-12-06). Chain: 8117dd3 scaffold → d422aaf adapter →
 75a20bc model → 4848565 core → 90f8653 evaluation → 6d106d2
-suite+demo → 8f548e5 docs → c286177 acceptance.
+suite+demo → 8f548e5 docs → c286177 acceptance. CD-002 additions
+(proposals, repo mirror): canonical repo /home/glinx-admin/Desktop/glinx.ai
+commits b0d571e (cross-source claim typing, injection hardening,
+disclosure precision, handle hygiene), 1d95ae8 (live-LLM harness,
+key-file separation, latency/token metrics).

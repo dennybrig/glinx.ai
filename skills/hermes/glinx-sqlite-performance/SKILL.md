@@ -1,8 +1,8 @@
 ---
 name: glinx-sqlite-performance
 description: "Use when SQLite workloads scale badly or need tuning."
-version: 1.0.0
-author: Hermes Agent (SOPHiE v0.1.0)
+version: 1.1.0
+author: Hermes Agent (SOPHiE v0.1.0; CD-002 additions)
 license: MIT
 metadata:
   hermes:
@@ -58,6 +58,36 @@ Write-heavy SQLite workloads (ETL, knowledge builders) that must scale to
    (subprocess profiles show only `select.poll`); then time the suspect
    function against a realistic-size DB — `resolve_or_create` at 40k rows
    localized both quadratics to ms/call values.
+7. **Schema additions must reach EXISTING databases.** A
+   `if user_version < N: create_all` gate silently skips new
+   tables/indexes for every DB already at or above N — new objects then
+   exist only in fresh databases and the defect surfaces on first real
+   use. Migrations must be keyed by SOURCE version and run incremental
+   DDL (CREATE TABLE IF NOT EXISTS / ALTER) in place; the test suite
+   must include a data-intact migration from a populated older-version
+   file (version advanced, rows preserved, new objects present and
+   empty), plus a reject-newer-version case. Smoke-test against a
+   database built by the PREVIOUS release, never only fresh fixtures
+   (SOPHiE schema v1→v2: passage_embedding was missing on every
+   existing fabric until this test pattern was applied).
+8. **Subprocess IPC: when transport dominates, batch operations through
+   the IDENTICAL execution path.** Measure first: one SOPHiE CLI call
+   cost 42.6 ms median regardless of op cost — process spawn is the
+   budget. Add a batch endpoint (N ops in one process) where every op
+   reuses the same allowlist + envelope function as the single-op path
+   (never a second, lighter code path — a batch is not a side door),
+   isolates per-call (a bad op becomes an error child at its index,
+   rc=PARTIAL), and enforces count-match client-side (N requests, N
+   child envelopes, or TransportError). Client validates every op/param
+   BEFORE dispatch and every child envelope AFTER receipt, identically
+   to single calls; on batch transport failure fall back to per-op and
+   disclose it as a limitation. Coalesce only consecutive independent
+   literal-arg steps (≤20/run). Count each op honestly in tool-call
+   budgets. Measured (synthetic, DGX host): 11 subprocesses → 2 gave a
+   full 10-citation answer 577 → 174 ms median (3.3x); 2-op plan −45%;
+   61-question eval 14.2 → 7.9 s; verified-evidence outcome identical.
+   Do not reach for persistent daemons or network services before
+   batching removes the spawn floor.
 
 ## Known failure modes
 
@@ -67,12 +97,19 @@ Write-heavy SQLite workloads (ETL, knowledge builders) that must scale to
 - Optimizing CPU while fsync dominates, or vice versa.
 - `UPDATE t SET updated_at=?` per call is fine by PK but turns each hot
   call into a write — acceptable only inside a batched transaction.
+- Acceptance probes that MUTATE state (confirm/decide) legitimately fail
+  on their second run against the same database (e.g. "candidate
+  already decided", verified-count baseline +1). Before declaring a
+  regression, check for prior-mutation evidence (decision/log rows);
+  run mutating probes against freshly built fixtures only, and never
+  weaken the assertion to make a rerun pass.
 
 ## Validation
 
 Benchmarks at 3+ sizes with per-row cost reported; EXPLAIN-plan tests in
 CI for each hot path; before/after numbers recorded in the release
-(SOPHiE: 398s → 4.1s → 0.91s at 10k; 505s → 5.67s at 100k).
+(SOPHiE: 398s → 4.1s → 0.91s at 10k; 505s → 5.67s at 100k; CD-002 batch
+transport: see procedure 8 numbers).
 
 ## Provenance / reference implementation
 
@@ -80,4 +117,9 @@ SOPHiE v0.1.0, /home/glinx-admin/Desktop/SOPHiE commit c255efd:
 sophie/storage/db.py (ux_entity_key, ux_alias_active),
 sophie/identity/resolution.py (predicate fix + comment),
 tests/test_foundations.py IndexRegressionTests, scripts/bench_sophie.py.
-VERIFIED on this host (DGX Spark-class aarch64, Python 3.14).
+CD-002 additions (proposals, repo mirror): canonical repo
+/home/glinx-admin/Desktop/glinx.ai commits 1d95ae8 (schema v1→v2
+migration + tests), 407d3bb (sophie batch / SophieAdapter.call_batch /
+executor coalescing; SOPHiE tests/test_batch.py, EvA
+tests/test_batch_transport.py). VERIFIED on this host (DGX Spark-class
+aarch64, Python 3.14).
