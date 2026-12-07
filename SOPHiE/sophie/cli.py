@@ -285,29 +285,89 @@ def cmd_query(args):
     store = _open_store(args)
     try:
         api = QueryAPI(store, args.enterprise)
-        if not hasattr(api, args.op) or args.op.startswith("_"):
-            raise UsageError(f"unknown query operation {args.op!r}")
-        allowed = {"capabilities", "list_entities", "get_entity",
-                   "resolve_source_identifier", "traverse", "evidence",
-                   "freshness", "coverage", "view_customer_orders",
-                   "view_product_inventory", "view_supplier_orders",
-                   "view_order_invoice_trace", "view_order_total",
-                   "view_unresolved_references", "search_documents",
-                   "view_document", "view_candidates"}
-        if args.op not in allowed:
-            raise UsageError(f"operation {args.op!r} is not on the allowlist")
-        fn = getattr(api, args.op)
-        kwargs = {}
-        for kv in args.param or []:
-            if "=" not in kv:
-                raise UsageError(f"--param expects key=value, got {kv!r}")
-            k, v = kv.split("=", 1)
-            try:
-                kwargs[k] = json.loads(v)
-            except json.JSONDecodeError:
-                kwargs[k] = v
-        r = fn(**kwargs)
+        r = _run_query_op(api, args.op, _parse_params(args.param))
         return (r, EXIT_OK if r["ok"] else EXIT_ERROR)
+    finally:
+        store.close()
+
+
+ALLOWED_OPS = {"capabilities", "list_entities", "get_entity",
+               "resolve_source_identifier", "traverse", "evidence",
+               "freshness", "coverage", "view_customer_orders",
+               "view_product_inventory", "view_supplier_orders",
+               "view_order_invoice_trace", "view_order_total",
+               "view_unresolved_references", "search_documents",
+               "view_document", "view_candidates"}
+
+MAX_BATCH_CALLS = 20
+
+
+def _parse_params(pairs):
+    kwargs = {}
+    for kv in pairs or []:
+        if "=" not in kv:
+            raise UsageError(f"--param expects key=value, got {kv!r}")
+        k, v = kv.split("=", 1)
+        try:
+            kwargs[k] = json.loads(v)
+        except json.JSONDecodeError:
+            kwargs[k] = v
+    return kwargs
+
+
+def _run_query_op(api, op, kwargs):
+    """Single execution path shared by query and batch (identical
+    allowlist + envelope semantics; batch is never a side door)."""
+    if not hasattr(api, op) or op.startswith("_"):
+        raise UsageError(f"unknown query operation {op!r}")
+    if op not in ALLOWED_OPS:
+        raise UsageError(f"operation {op!r} is not on the allowlist")
+    return getattr(api, op)(**kwargs)
+
+
+def cmd_batch(args):
+    """CD-002 §10: multiple allowlisted ops in ONE process.
+
+    Every call goes through the exact same allowlist/validation as a
+    standalone `query`; each result is an independent envelope. A bad
+    call is recorded as an error envelope at its index; it never
+    aborts the batch and never becomes a side door."""
+    try:
+        calls = json.loads(args.calls)
+    except json.JSONDecodeError as e:
+        raise UsageError(f"--calls must be JSON: {e}") from e
+    if (not isinstance(calls, list) or not calls
+            or len(calls) > MAX_BATCH_CALLS):
+        raise UsageError(f"--calls must be a JSON array of 1.."
+                         f"{MAX_BATCH_CALLS} items")
+    store = _open_store(args)
+    try:
+        api = QueryAPI(store, args.enterprise)
+        results = []
+        any_err = False
+        for i, c in enumerate(calls):
+            if (not isinstance(c, dict) or "op" not in c
+                    or not isinstance(c.get("args", {}), dict)):
+                results.append({"ok": False, "operation": f"batch[{i}]",
+                                "status": "error",
+                                "error": "item must be {op, args{}}"})
+                any_err = True
+                continue
+            try:
+                r = _run_query_op(api, c["op"], c.get("args", {}))
+            except Exception as e:      # per-call isolation
+                r = {"ok": False, "operation": f"batch[{i}]:{c['op']}",
+                     "status": "error",
+                     "error": f"{type(e).__name__}: {e}"}
+                results.append(r)
+                any_err = True
+                continue
+            results.append(r)
+        env = {"ok": not any_err, "operation": "batch",
+               "status": "ok" if not any_err else "partial",
+               "enterprise": args.enterprise,
+               "data": {"results": results}}
+        return (env, EXIT_OK if not any_err else EXIT_PARTIAL)
     finally:
         store.close()
 
@@ -590,6 +650,13 @@ def build_parser():
     sp.add_argument("--param", action="append", metavar="KEY=JSON_OR_STR")
     common(sp)
     sp.set_defaults(fn=cmd_query)
+
+    sp = sub.add_parser("batch", help="multiple allowlisted ops, one "
+                                      "process (CD-002 §10 transport)")
+    sp.add_argument("--calls", required=True,
+                    help='JSON array: [{"op": "...", "args": {...}}, ...]')
+    common(sp)
+    sp.set_defaults(fn=cmd_batch)
 
     sp = sub.add_parser("docs", help="unstructured document layer "
                                      "(ingest|status|reindex)")

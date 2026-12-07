@@ -296,3 +296,40 @@ separate evidence class from deterministic results.
   (only the pre-model deterministic refusal screen passes) — proves
   live path genuinely requires the real model, no fake fallback.
   Real-model run is the human admin's command (in report 002 §Repro).
+
+### D-2.5 Batched transport (cd2-09)
+- Re-measured baseline honestly: ~40 ms median per SOPHiE subprocess
+  call (the old ~100 ms figure was cold-cache; reported both).
+- New `sophie batch --calls '[{op,args}...]'`: 1..20 allowlisted ops
+  ONE process; identical execution path as `query` (shared
+  _run_query_op: allowlist + envelope semantics; NOT a side door);
+  per-call isolation (bad op = error child at its index, rc=4 PARTIAL).
+- EvA SophieAdapter.call_batch(): per-op allowlist + param validation
+  BEFORE dispatch; per-child envelope validation AFTER receipt
+  (count-match enforced); rc 5 security, size cap, timeout — identical
+  guarantees to call().
+- Executor coalescing: consecutive independent sophie steps with
+  literal args -> one batch (groups >20 or spanning budget clamp
+  correctly; from-bound or depends_on steps never batched; adapters
+  without call_batch unaffected; batch transport failure -> per-call
+  fallback disclosed as limitation).
+- Evidence verifier batches its re-fetches (10 citations -> 1 batch),
+  per-id fallback preserved. tool_calls accounting unchanged (honest
+  per-op); audit budgets unaffected.
+- MEASURED (same host/fabric, warm): 2-op plan 88.9 -> 48.7 ms median
+  (-45%); 4-op batch 56 ms (vs ~178 est per-call, ~3.2x); full
+  10-citation customer-order answer 577 -> 174 ms median (3.3x,
+  11 subprocesses -> 2), verified refs 10/10 identical in both modes.
+  Eval suite runtime unchanged (14.2 s; avg 1.02 calls/question — the
+  suite rarely has multi-op plans; reported as-is, no cherry-picking).
+- Verified end-to-end with transport instrumentation: plan phase 1
+  batch (2 steps); evidence phase 1 batch (10 ids); 0 regressions.
+- Tests: SOPHiE tests/test_batch.py (4, real CLI subprocess incl.
+  allowlist isolation, caps, malformed input, tenant scoping); EvA
+  tests/test_batch_transport.py (10: argv/order, pre-dispatch deny,
+  child-envelope contract, count mismatch, coalescing rules, fallback,
+  legacy adapter, budget clamp).
+- Probe note: probe_cd2.py is stateful (performs one confirm) and must
+  run against a FRESH full-pipeline fabric; re-confirming on the same
+  fabric legitimately fails ('candidate already decided'). Documented,
+  not weakened.

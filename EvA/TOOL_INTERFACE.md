@@ -88,3 +88,20 @@ disclosed), `order_value_from_lines`, `average`, `min_max`,
 - args: literals or `{"from": "<step>.<path>"}` only.
 - no_data propagates: dependent steps skip, absence never becomes
   zero, and the answer says so.
+
+## Batched transport (CD-002 §10)
+
+`sophie batch --calls '[{"op":...,"args":{...}},...]'` runs 1..20
+allowlisted ops in ONE process; every call passes the identical
+allowlist and produces an independent child envelope (a bad call is
+an error child at its index, never a side door; partial batch → exit
+4). `SophieAdapter.call_batch()` validates every op/param before
+dispatch and every child envelope after receipt, exactly like `call()`.
+
+The executor coalesces consecutive independent sophie steps with
+literal args into one batch; the evidence verifier batches its
+re-fetches. Accounting is unchanged (each op counts as a tool call;
+audit and budgets honest). Any batch transport failure falls back to
+per-op calls, disclosed as a limitation. Measured on this host
+(synthetic fabric): 2-op plan 88.9→48.7 ms median; full 10-citation
+answer 577→174 ms median (11 subprocesses → 2); 4-op batch 56 ms.

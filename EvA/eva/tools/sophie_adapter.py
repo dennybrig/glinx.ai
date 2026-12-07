@@ -140,6 +140,64 @@ class SophieAdapter:
         env["_partial"] = (rc == EXIT_PARTIAL)
         return env
 
+    def call_batch(self, calls: list[tuple[str, dict]]) -> list[dict]:
+        """CD-002 §10: N allowlisted ops in ONE subprocess.
+
+        Per-op validation (allowlist, param bounds) is identical to
+        call() and happens BEFORE anything is spawned (no partial
+        dispatch). Child envelopes are validated per-op exactly as in
+        the single path. Returns envelopes in call order. On ANY
+        transport/contract failure raises (caller may retry per-op).
+        """
+        if not calls or len(calls) > 20:
+            raise UsageError("call_batch: 1..20 items required")
+        for op, params in calls:
+            if op not in self._ops:
+                raise ToolNotAllowed(
+                    f"operation not in contract allowlist: {op}")
+            self._check_params(op, dict(params or {}))
+        sophie_bin = self.cfg.sophie_root / "bin" / "sophie"
+        if not sophie_bin.is_file() or not os.access(sophie_bin, os.X_OK):
+            raise UsageError(f"sophie CLI not executable: {sophie_bin}")
+        payload = json.dumps(
+            [{"op": op, "args": params or {}} for op, params in calls],
+            ensure_ascii=False)
+        argv = [str(sophie_bin), "batch", "--db", str(self.cfg.db),
+                "--enterprise", self.cfg.enterprise, "--json", "--quiet",
+                "--calls", payload]
+        try:
+            rc, out, err = self._run(argv, str(self.cfg.sophie_root),
+                                     self.cfg.timeout_s)
+        except subprocess.TimeoutExpired as e:
+            raise TransportError(f"batch: timed out after "
+                                 f"{self.cfg.timeout_s}s") from e
+        if len(out.encode()) > self.cfg.max_response_bytes:
+            raise ContractViolation(f"batch: response exceeds "
+                                    f"{self.cfg.max_response_bytes} bytes")
+        if rc == 5:
+            raise SecurityRefusal("batch: SOPHiE security refusal (exit 5)")
+        if rc not in (EXIT_OK, EXIT_PARTIAL):
+            raise TransportError(f"batch: unexpected exit {rc}: "
+                                 f"{(err or '')[:200]}")
+        try:
+            env = json.loads(out)
+        except json.JSONDecodeError as e:
+            raise ContractViolation(f"batch: stdout is not JSON: {e}") from e
+        if not isinstance(env, dict) or env.get("operation") != "batch":
+            raise ContractViolation("batch: envelope operation mismatch")
+        children = (env.get("data") or {}).get("results")
+        if not isinstance(children, list) or len(children) != len(calls):
+            raise ContractViolation(
+                "batch: results count != calls count "
+                f"({len(children) if isinstance(children, list) else '?'})"
+                " != {len(calls)})")
+        out_envs = []
+        for (op, _), child in zip(calls, children):
+            child = self._validate_envelope(op, child)
+            child["_partial"] = (rc == EXIT_PARTIAL) or not child["ok"]
+            out_envs.append(child)
+        return out_envs
+
     def _check_params(self, op: str, params: dict) -> None:
         # Fail fast on bound violations before spawning anything.
         d = params.get("direction")
