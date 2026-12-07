@@ -62,8 +62,10 @@ class ContractDriftTests(unittest.TestCase):
 
     @unittest.skipUnless(SOPHIE_API.is_file(), "sibling SOPHiE not present")
     def test_contract_ops_exist_in_sophie_api_source(self):
-        src = SOPHIE_API.read_text(encoding="utf-8")
-        defined = set(re.findall(r"    def ([a-z_]+)\(", src))
+        defined = set()
+        for p in SOPHIE_API.parent.glob("*.py"):
+            defined |= set(re.findall(r"    def ([a-z_]+)\(",
+                                      p.read_text(encoding="utf-8")))
         missing = self.ops - defined
         self.assertFalse(missing,
                          f"contract declares ops SOPHiE does not define: "

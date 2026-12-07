@@ -297,7 +297,8 @@ ALLOWED_OPS = {"capabilities", "list_entities", "get_entity",
                "view_product_inventory", "view_supplier_orders",
                "view_order_invoice_trace", "view_order_total",
                "view_unresolved_references", "search_documents",
-               "view_document", "view_candidates"}
+               "view_document", "view_candidates", "metric_describe",
+               "metric_query", "metric_compare"}
 
 MAX_BATCH_CALLS = 20
 

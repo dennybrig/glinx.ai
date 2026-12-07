@@ -47,6 +47,9 @@ no Docker, no external services.
 # business queries vs independent ground truth (exit 0 = all reconcile)
 python3 scripts/business_queries_demo.py
 
+# governed metrics vs independent ground truth (exit 0 = all reconcile)
+python3 scripts/metrics_ground_truth.py /tmp/fabric.db
+
 # benchmarks (1k/10k/100k; accuracy + runtime + RSS)
 python3 scripts/bench_sophie.py
 
@@ -57,6 +60,27 @@ python3 -m unittest discover -s tests
 Exit codes: `0` ok · `1` error · `2` auth (reserved) · `3` usage ·
 `4` partial-truth (honest incomplete) · `5` security refusal (incl.
 corporate mode without authorization) · `6` interrupted (rollback intact).
+
+## Governed business metrics (CD3-006)
+
+`metric_describe`, `metric_query` and `metric_compare` (allowlisted ops,
+declared in the EvA contract) compute business numbers ONLY from
+definitions registered in `sophie/metrics/registry.py`: name, business
+meaning, formula, grain, unit, currency, required sources/evidence,
+completeness, limitations. Engine guarantees
+(`sophie/metrics/engine.py`): Decimal arithmetic (never float),
+aggregation over DISTINCT entity ids (fan-out cannot inflate totals),
+unsupported filters refused with the registry reason — a refusal
+returns `status=no_data` with `data.refusal`, NEVER a guessed or zero
+answer. Metrics that cannot be computed honestly are explicitly NOT
+registered with a public reason (cash_collections, gross_profit,
+outstanding_receivables): the registry refuses to invent business
+definitions. No source fact declares a currency, so monetary metrics
+carry `currency=None` plus a standing limitation instead of an assumed
+unit. Ground truth reconciles against the raw corpus via
+`scripts/metrics_ground_truth.py`; the selection rule it validates is
+SOPHiE's documented first-seen winner (recency-weighted selection is
+CD3-004/005 scope).
 
 ## Layout
 

@@ -22,9 +22,19 @@
   "one_param_flag_per_argument": true,
   "stdout_contract": "single JSON envelope object on stdout with --json",
   "batch": {
-   "command_template": ["<python>", "<sophie_root>/bin/sophie", "batch",
-    "--db", "<db>", "--calls", "<json_array_of_op_args>", "--enterprise",
-    "<enterprise>", "--json", "--quiet"],
+   "command_template": [
+    "<python>",
+    "<sophie_root>/bin/sophie",
+    "batch",
+    "--db",
+    "<db>",
+    "--calls",
+    "<json_array_of_op_args>",
+    "--enterprise",
+    "<enterprise>",
+    "--json",
+    "--quiet"
+   ],
    "max_calls_per_process": 20,
    "per_call_validation": "each call passes the identical allowlist and execution path as query; a bad call is an error child envelope at its index, never a side door",
    "stdout_contract": "single envelope with operation='batch'; data.results[i] is the child envelope for calls[i]; count MUST match",
@@ -237,6 +247,42 @@
     "total_candidates": "int",
     "candidates": "list"
    }
+  },
+  "metric_describe": {
+   "params": {
+    "metric": "string|null"
+   },
+   "data": {
+    "metrics": "list"
+   },
+   "semantics": "governed definitions; unregistered metrics are named in explicitly_not_registered with the reason they do not exist"
+  },
+  "metric_query": {
+   "params": {
+    "metric": "string",
+    "date_from": "string|null",
+    "date_to": "string|null",
+    "group_by": "string|null",
+    "top_n": "int|null"
+   },
+   "data": {
+    "metric": "string"
+   },
+   "semantics": "deterministic Decimal aggregation over DISTINCT entity ids; refusals (unknown metric, period filter on dateless metric, bad top_n) return status=no_data with data.refusal and NEVER a guessed or zero answer; values carry formula, completeness and evidence_ids"
+  },
+  "metric_compare": {
+   "params": {
+    "metric": "string",
+    "period_a_from": "string",
+    "period_a_to": "string",
+    "period_b_from": "string",
+    "period_b_to": "string"
+   },
+   "data": {
+    "metric": "string",
+    "delta": "string"
+   },
+   "semantics": "period-over-period Decimal difference; percent_change null when baseline zero or period empty (disclosed)"
   }
  },
  "security_rules": [

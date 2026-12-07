@@ -385,3 +385,42 @@ separate evidence class from deterministic results.
   0 disclosures on fresh fabric cd3b_aNN2.
 - Note for all CD-003 scripted runs: sophie build exits 4 (PARTIAL,
   known 3 adapter errors) — never chain && after build; use ';'.
+
+### D-3.2 Governed business metrics (cd3-02, CD3-006)
+- New package `sophie/metrics/`: `registry.py` (9 frozen MetricDef
+  entries — order_count, sales_order_value, invoiced_value,
+  purchase_order_value, avg_order_value, order_invoice_coverage,
+  inventory_available_qty, inventory_valuation,
+  nonconformance_count; plus NOT_REGISTERED reasons for
+  cash_collections / gross_profit / outstanding_receivables — the
+  registry refuses to invent business definitions) and `engine.py`
+  (Decimal-only arithmetic, DISTINCT-id aggregation, refusal-not-zero
+  semantics, evidence ids on every result, top-N grouping).
+- New ops `metric_describe` / `metric_query` / `metric_compare` wired
+  through the SAME governance path as everything else: `ALLOWED_OPS`
+  (now 20) + contract v1.1 + both drift suites. `QueryAPI` gains
+  `MetricsApiBase` mixin (`query/metrics_api.py`).
+- GT tool `scripts/metrics_ground_truth.py` recomputes all 9 metrics +
+  period slices + comparison + refusals INDEPENDENTLY from the raw
+  corpus: **ALL MATCH** on fabric cd3b_aNN2 (16/16 checks).
+- Defects found by GT and fixed with regression tests
+  (`tests/test_metrics.py`, 19 tests): (1) period filters compared raw
+  quoted JSON against bare params — every date slice returned 0 rows;
+  (2) date-bound params bound out of order — silent zero-row filter;
+  (3) `order_invoice_coverage` used wrong relationship endpoint
+  (INVOICE_FOR_ORDER is Invoice->SalesOrder; covered orders are DST);
+  (4) `group_by` join unanchored — Cartesian fan-out (sum-of-groups was
+  260x grand total; caught by the sum==total invariant test).
+- SQLite build quirk documented: `json_extract` on a top-level scalar
+  returns NULL here — date comparison uses exact quote-stripping
+  instead (ISO dates contain no quotes).
+- Governance finding for CD3-004/005: current-value selection is
+  first-seen in dataset order (ERP before Inventario CSV; 19 CSV
+  updates preserved as `conflicted`), NOT recency-weighted. GT follows
+  the documented rule; recency/evidence-weighted selection is the
+  conflict-framework scope.
+- Currency honesty: 0 currency/unit tags exist in the corpus, so
+  monetary metrics declare currency=None + standing limitation;
+  mixing or assuming MZN/USD is refused at registry level.
+- Gates: SOPHiE 177 OK (158+19), EvA 134 OK, evaluate 61/61 |
+  abstain 10/10 | 0 disclosures, -X dev 0 warnings.

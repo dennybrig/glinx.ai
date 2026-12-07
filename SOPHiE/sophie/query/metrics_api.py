@@ -1,0 +1,87 @@
+"""CD3-006: governed-metric operations exposed through QueryAPI.
+
+Envelope semantics note: a REFUSED query (unknown metric, period filter
+on a dateless metric, non-comparable metric) returns status="no_data"
+with data.refusal set and the reason from the registry — the governed
+system honestly cannot answer as posed. It never degrades to a
+guessed/zero answer and never exits as an engine error.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from ..metrics import METRICS, NOT_REGISTERED, describe
+from ..metrics.engine import MetricError, compare, compute
+
+
+class MetricsApiBase:
+    """Mixin for QueryAPI: self.store, self.ent, self._env and
+    self._snapshot_limitations are provided by the host class
+    (declared below for static checkers only)."""
+
+    store: Any
+    ent: str
+
+    def _env(self, operation: str, data: Any, status: str = "ok",
+             limitations: list[str] | None = None) -> dict:
+        raise NotImplementedError
+
+    def _snapshot_limitations(self) -> list[str]:
+        raise NotImplementedError
+
+    def metric_describe(self, metric: str | None = None) -> dict:
+        op = "metric_describe"
+        if metric and metric not in METRICS:
+            near = {k: v for k, v in NOT_REGISTERED.items()
+                    if metric.lower() in k}
+            return self._env(op, {
+                "refusal": f"metric {metric!r} is not registered",
+                "registered": sorted(METRICS),
+                "explicitly_not_registered": near or NOT_REGISTERED,
+            }, status="no_data",
+                limitations=["do not invent metrics: only registered "
+                             "definitions may be computed"])
+        return self._env(op, {
+            "metrics": describe(metric),
+            "explicitly_not_registered": NOT_REGISTERED
+            if metric is None else None,
+        })
+
+    def metric_query(self, metric: str, date_from: str | None = None,
+                     date_to: str | None = None,
+                     group_by: str | None = None,
+                     top_n: int | None = None) -> dict:
+        op = "metric_query"
+        try:
+            res = compute(self.store.con, self.ent, metric,
+                          date_from=date_from, date_to=date_to,
+                          group_by=group_by, top_n=top_n)
+        except MetricError as e:
+            return self._env(op, {"refusal": str(e),
+                                  "registered": sorted(METRICS)},
+                             status="no_data",
+                             limitations=["governed refusal: query is "
+                                          "answerable only as defined"])
+        lim = list(res["limitations"]) + self._snapshot_limitations()
+        return self._env(op, {**res["data"],
+                              "evidence_ids": res["evidence_ids"]},
+                         status=res["status"], limitations=lim)
+
+    def metric_compare(self, metric: str, period_a_from: str,
+                       period_a_to: str, period_b_from: str,
+                       period_b_to: str) -> dict:
+        op = "metric_compare"
+        try:
+            res = compare(self.store.con, self.ent, metric,
+                          a_from=period_a_from, a_to=period_a_to,
+                          b_from=period_b_from, b_to=period_b_to)
+        except MetricError as e:
+            return self._env(op, {"refusal": str(e),
+                                  "registered": sorted(METRICS)},
+                             status="no_data",
+                             limitations=["governed refusal: query is "
+                                          "answerable only as defined"])
+        lim = list(res["limitations"]) + self._snapshot_limitations()
+        return self._env(op, {**res["data"],
+                              "evidence_ids": res["evidence_ids"]},
+                         status=res["status"], limitations=lim)

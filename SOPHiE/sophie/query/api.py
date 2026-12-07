@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import json
 
+from .metrics_api import MetricsApiBase
+
 MAX_LIMIT = 1000
 MAX_DEPTH = 3
 
@@ -42,7 +44,7 @@ def _evid(*ids):
     return out
 
 
-class QueryAPI:
+class QueryAPI(MetricsApiBase):
     def __init__(self, store, enterprise_id: str):
         self.store = store
         self.ent = enterprise_id
