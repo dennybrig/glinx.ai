@@ -136,3 +136,46 @@ Post-fix verification (canonical tree):
 - Next: CD-02 — SOPHiE views expose per-row evidence ids so EvA
   citations become row-level verifiable (currently operation-level with
   disclosed limitation in verify path).
+
+---
+
+# CD-002 (started 2026-12-06) — Enterprise semantic intelligence vertical slice
+
+## CD2-01 baseline reconciliation
+
+- Baseline commit: `4f67a5b`, working tree clean. Previous report:
+  `reports/GLINX_CONTINUOUS_DEVELOPMENT_001.md` (reviewed).
+- Skill mirrors reconciled: the "10 vs 11" discrepancy is resolved —
+  both live (`~/.hermes/skills`) and repo (`skills/hermes/`) now show
+  **11** skills; the 10-count predates `glinx-evidence-backed-qa`
+  (added at EvA v0.1.0 close-out). Content drift found and fixed:
+  repo mirrors of `glinx-knowledge-fabric` (corrupt-id candidate
+  discipline + candidate-squatting/upgrade rule) and
+  `glinx-sqlite-performance` (dst-leading index rule, measured 1000x)
+  were stale; mirrors synced from live. Mirror was also missing
+  `autonomous-project-build/references/progress-md-template.md`;
+  added.
+- Regression suites re-run at baseline (see background proc
+  a6bd4d7850c4): SOPHiE / EvA / EDDiE.
+
+## Externally supplied acceptance evidence (human-operated, NOT agent-executed)
+
+The human administrator independently reconstructed the synthetic
+SOPHiE fabric and ran EvA against the REAL local Qwen model
+(`qwen-local` provider, endpoint http://127.0.0.1:18434/v1, model
+Qwen3.8-Flash-Next-UD-IQ4_XS) under a temporary supervised
+authorization. Reported results, recorded as external evidence:
+
+- Fabric: 1,804 entities / 5,925 current facts / 2,202 verified
+  relationships / 2,593 extracted records (matches agent-rebuilt
+  invariants exactly).
+- EvA: 13 supported analytical operations.
+- EN customer-order question: 29 orders, 10/10 evidence references
+  verified, 3 tool calls, exit 0.
+- ES customer-order question: 29 orders, 10/10 evidence references
+  verified, 3 tool calls, exit 0.
+- Both runs used the qwen-local provider.
+
+The agent did NOT execute these live tests, does NOT hold and will NOT
+retrieve the inference credential, and keeps live-LLM results in a
+separate evidence class from deterministic results.

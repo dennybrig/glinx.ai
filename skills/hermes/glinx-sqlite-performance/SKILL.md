@@ -29,6 +29,13 @@ Write-heavy SQLite workloads (ETL, knowledge builders) that must scale to
    - upsert-style `SELECT ... WHERE enterprise_id=? AND etype=? AND
      canonical_key=?` with no composite index → full scan per record.
      Fix: `CREATE UNIQUE INDEX ON t(a,b,c)`.
+   - **Edge tables traversed both ways need an index leading EACH
+     endpoint column.** A unique/covering index leading with `src`
+     does not serve `WHERE enterprise_id=? AND dst_entity=?` (inbound
+     traversal) — plan shows `SCAN`. Add the dst-leading companion
+     `(a, dst, status)` and EXPLAIN both directions. Invisible at
+     2k rows; at 150k edge rows the scan cost 2.2 s per 200 lookups
+     vs 2 ms indexed (~1000x).
    - **Partial unique indexes require the query to IMPLY the index
      predicate.** `CREATE UNIQUE INDEX ... WHERE revoked_at IS NULL AND
      decision='confirmed'` is invisible to a SELECT that omits

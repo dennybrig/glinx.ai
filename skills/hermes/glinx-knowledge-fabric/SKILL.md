@@ -38,8 +38,14 @@ invented. Verified building SOPHiE v0.1.0 (EDDiE→fabric→query vertical,
 4. **Two-pass relationship build.** Pass 1 creates all entities from their
    own rows; pass 2 applies join rules from record-identifier columns.
    Unresolved target → `reference_gap` event in an error ledger; NEVER
-   invent the target entity. Corrupt ids stay corrupt — fuzzy joins are
-   prohibited; the gap view is a first-class query surface.
+   invent the target entity. Never join a corrupt id directly — but
+   probe the gap population first: where a near-match is
+   deterministically resolvable (e.g. stripping a noise suffix finds a
+   real alias for 100% of variants), emit a **scored CANDIDATE
+   relationship** carrying method + evidence provenance, and still log
+   the gap (the raw value stays unresolved). Candidates surface only
+   via an explicit `include_candidates` view — never in strict views or
+   totals. Confirmation stays an explicit decision.
 5. **Atomic generations.** One build = one transaction; a generation is
    committed or abandoned (readers only see committed). Idempotence check:
    rebuild of unchanged input = 0 new facts. Fault injection
@@ -95,6 +101,19 @@ invented. Verified building SOPHiE v0.1.0 (EDDiE→fabric→query vertical,
 - Response-envelope key names are not guessable (`order_count` vs
   `orders`) — print one live response before writing any assertion or
   consumer against it.
+- A weaker-status row must not squat on a stronger status's
+  partial-unique slot: a `candidate` inserted earlier in dataset order
+  silently swallows the later `verified` `INSERT OR IGNORE` (verified
+  count drops, no error raised). Make the stronger insert an explicit
+  UPGRADE (UPDATE the candidate to verified on conflict, never the
+  reverse) and keep an exact verified-count invariant assertion as the
+  tripwire.
+- Variant answer shapes without a data fixture ship latent crashes: a
+  conflict branch returning bare strings broke every consumer calling
+  `.get()`. Retain losing conflict assertions as status-tagged rows
+  with their own provenance and return them structured
+  (`{attr, value, evidence_id, …}`); include at least one entity that
+  actually carries a conflict in the fixture set.
 
 ## Consumer side (EvA-class engines)
 
@@ -104,9 +123,15 @@ invented. Verified building SOPHiE v0.1.0 (EDDiE→fabric→query vertical,
   open the fabric DB from the consumer process.
 - Record upstream quirks AND defects verbatim in the consumer-side
   contract file with repro commands (SOPHiE-BUG-001: traverse
-  direction='both' -> ProgrammingError; consumer plans in+out as
-  two steps and discloses the workaround inside answers).
-- Frozen upstream: never patch it; work around, document, disclose.
+  direction='both' -> ProgrammingError). When the defect is later
+  fixed, rewrite the quirk as FIXED but KEEP the original repro —
+  release builds still carry it — and DELETE the consumer workaround
+  (frozen upstream: never patch it; work around, document, disclose —
+  and stop working around once authorized to fix at source).
+- Prefer row-level evidence over operation-level: require every view
+  row to carry `evidence_ids`, harvest them recursively into citations
+  the verifier re-fetches, and fall back to an operation-level citation
+  only when a row exposes none — always disclosed, never silent.
 
 ## Validation
 
