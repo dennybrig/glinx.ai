@@ -351,3 +351,37 @@ separate evidence class from deterministic results.
 - Final gates at this commit: SOPHiE 153 OK, EvA 127 OK, EDDiE 312 OK
   (sk=18), evaluate 61/61 | abstain 10/10 | 0 disclosures, probes
   19/19 + 9/9, -X dev 0 warnings. Fabric invariants exact.
+
+---
+## CD-003 — Persistent Enterprise Intelligence (started 2026-12-07, baseline 41872db)
+
+### D-3.1 Contract reconciliation + drift detection (cd3-01)
+- Baseline REPRODUCED exactly: SOPHiE 153 OK, EvA 127 OK, EDDiE 312 OK
+  (sk=18); reported CD-002 numbers reconcile.
+- Contract audit: EvA contract v1.0 already declared the same 17 ops as
+  SOPHiE ALLOWED_OPS (the "14 vs 17" report predated 046df93); EvA code
+  references a 14-op subset; no strays; exit-code mapping complete.
+- GAPS CLOSED: contract v1.1 now declares the batch transport (command
+  template, cap 20, per-call validation, count-match, fallback) and
+  links the drift tests; adapter batch cap made a named constant
+  MAX_BATCH_ITEMS (was magic 20 in an error string).
+- NEW automated drift detection BOTH sides:
+  SOPHiE/tests/test_contract_sync.py (5): ALLOWED_OPS == contract ops;
+  every op is a public QueryAPI method; contract params ⊆ signatures
+  and required params declared; batch cap == cli.MAX_BATCH_CALLS ==
+  contract; exit codes documented.
+  EvA/tests/test_contract_drift.py (7): op shape; every sophie.<op>
+  mentioned in EvA source is contracted; engine allowlist == contract
+  (source-text parse — no sophie.* import, contract invariant kept);
+  contract ops exist in SOPHiE api source; batch cap consistent
+  3-ways; adapter rc literals mapped; envelope required fields match
+  validator.
+- FAULT-INJECTION PROOF: ghost_op (contract) + phantom_op (engine) ->
+  2 failures per side with exact set diffs; restored -> green.
+- Docs: TOOL_INTERFACE.md contract-drift section; no stale op counts
+  in READMEs (the historical "13" lives only in the v0.1.0 acceptance
+  report, which is correct as history).
+- Gates: SOPHiE 158 OK, EvA 134 OK, evaluate 61/61 | abstain 10/10 |
+  0 disclosures on fresh fabric cd3b_aNN2.
+- Note for all CD-003 scripted runs: sophie build exits 4 (PARTIAL,
+  known 3 adapter errors) — never chain && after build; use ';'.

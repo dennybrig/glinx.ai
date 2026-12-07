@@ -24,6 +24,11 @@ CONTRACT_PATH = ROOT / "schema" / "sophie_eva_contract_v1.json"
 
 _STATUS_ENUM = {"ok", "no_data", "error"}
 
+# Batch transport cap. Kept in sync with the contract's
+# transport.batch.max_calls_per_process and SOPHiE cli.MAX_BATCH_CALLS by
+# tests/test_contract_drift.py — drift is a test failure, not a surprise.
+MAX_BATCH_ITEMS = 20
+
 
 @dataclass
 class SophieConfig:
@@ -149,8 +154,9 @@ class SophieAdapter:
         the single path. Returns envelopes in call order. On ANY
         transport/contract failure raises (caller may retry per-op).
         """
-        if not calls or len(calls) > 20:
-            raise UsageError("call_batch: 1..20 items required")
+        if not calls or len(calls) > MAX_BATCH_ITEMS:
+            raise UsageError(f"call_batch: 1..{MAX_BATCH_ITEMS} items "
+                             "required")
         for op, params in calls:
             if op not in self._ops:
                 raise ToolNotAllowed(

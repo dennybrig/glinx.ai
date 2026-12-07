@@ -1,7 +1,7 @@
 {
  "name": "sophie_eva_contract",
- "version": "1.0",
- "description": "How EvA consumes SOPHiE v0.1.0 through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All transport is subprocess invocation of `bin/sophie query` with --json; envelopes are validated against this contract before any consumer sees them.",
+ "version": "1.1",
+ "description": "How EvA consumes SOPHiE through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All runtime transport is subprocess invocation of `bin/sophie query` (or `bin/sophie batch`) with --json; envelopes are validated against this contract before any consumer sees them. Contract↔implementation drift is checked automatically by EvA/tests/test_contract_drift.py and SOPHiE/tests/test_contract_sync.py.",
  "transport": {
   "kind": "subprocess-cli",
   "command_template": [
@@ -21,6 +21,16 @@
   ],
   "one_param_flag_per_argument": true,
   "stdout_contract": "single JSON envelope object on stdout with --json",
+  "batch": {
+   "command_template": ["<python>", "<sophie_root>/bin/sophie", "batch",
+    "--db", "<db>", "--calls", "<json_array_of_op_args>", "--enterprise",
+    "<enterprise>", "--json", "--quiet"],
+   "max_calls_per_process": 20,
+   "per_call_validation": "each call passes the identical allowlist and execution path as query; a bad call is an error child envelope at its index, never a side door",
+   "stdout_contract": "single envelope with operation='batch'; data.results[i] is the child envelope for calls[i]; count MUST match",
+   "exit_code_semantics": "same as query; 4 when any child failed",
+   "client_guarantees": "SophieAdapter.call_batch validates every op/param before dispatch and every child envelope after receipt; falls back to per-call on transport failure"
+  },
   "resource_limits": {
    "timeout_seconds_default": 30,
    "max_response_bytes_default": 8000000

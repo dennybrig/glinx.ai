@@ -98,6 +98,7 @@ an error child at its index, never a side door; partial batch → exit
 4). `SophieAdapter.call_batch()` validates every op/param before
 dispatch and every child envelope after receipt, exactly like `call()`.
 
+Declared in the contract as `transport.batch` (contract v1.1).
 The executor coalesces consecutive independent sophie steps with
 literal args into one batch; the evidence verifier batches its
 re-fetches. Accounting is unchanged (each op counts as a tool call;
@@ -105,3 +106,17 @@ audit and budgets honest). Any batch transport failure falls back to
 per-op calls, disclosed as a limitation. Measured on this host
 (synthetic fabric): 2-op plan 88.9→48.7 ms median; full 10-citation
 answer 577→174 ms median (11 subprocesses → 2); 4-op batch 56 ms.
+
+## Contract drift detection (CD3-001)
+
+The 17-operation allowlist, per-op params/data shapes, batch cap and
+exit-code mapping are machine-checked on BOTH engines:
+`SOPHiE/tests/test_contract_sync.py` (engine side: ALLOWED_OPS ==
+contract, signatures vs declared params, batch cap, exit codes) and
+`EvA/tests/test_contract_drift.py` (consumer side: source scan for
+`sophie.<op>` strays, engine-vs-contract set equality via source text
+— no sophie.* import, validator/contract consistency). Adding,
+renaming or re-typing an operation on one engine without a matching
+contract update fails a test on both sides. Proven live by fault
+injection (ghost_op in contract / phantom_op in engine allowlist →
+both suites fail with exact set diffs; restore → green).
