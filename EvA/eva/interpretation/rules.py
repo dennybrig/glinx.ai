@@ -222,12 +222,35 @@ def extract_ids(text: str) -> dict[str, str]:
     return found
 
 
+_AMBIG_ARG_KIND = {
+    "customer_id": "entity:customer",
+    "supplier_id": "entity:supplier",
+    "part_no": "entity:part",
+    "sales_order_no": "entity:order",
+}
+_AMBIG_LABELS = {
+    "entity:customer": "customer", "entity:supplier": "supplier",
+    "entity:part": "product", "entity:order": "sales order",
+}
+
+
 def _context_lookup(context: dict[str, Any] | None, arg: str,
                     intent: str) -> str | None:
     """Resolve a missing argument from conversation state by type."""
     if not context:
         return None
     ref = context.get("referenced") or {}
+    kind = _AMBIG_ARG_KIND.get(arg)
+    ws = context.get("working_set") or {}
+    # CD3-002: prefer the SALIENCE winner (mentions x recency) over the
+    # merely-last-mentioned entity; the caller has already ruled out an
+    # ambiguous tie. sales_order_no keeps the stricter single-order rule
+    # below (a listed set of orders is not 'one order').
+    if kind and kind != "entity:order" and not ws.get("ambiguous",
+                                                      {}).get(kind):
+        for it in ws.get("entities", []):
+            if it["kind"] == kind:
+                return it["key"]
     if arg == "customer_id":
         return ref.get("customer_id")
     if arg == "supplier_id":
@@ -310,6 +333,20 @@ def interpret(question: str,
         elif a in ids:
             args[a] = ids[a]
         else:
+            # CD3-002 ambiguous-reference gate: if more than one
+            # candidate of this kind was recently discussed and the
+            # question does not name one explicitly, the reference is
+            # NOT resolved silently — clarify instead.
+            kind = _AMBIG_ARG_KIND.get(a)
+            amb = (context or {}).get("ambiguous") or {}
+            if kind and amb.get(kind):
+                cands = ", ".join(amb[kind][:4])
+                res.clarify = (
+                    f"More than one {_AMBIG_LABELS.get(kind, kind)} was "
+                    f"discussed recently ({cands}); refusing to guess "
+                    "which one you mean - name it explicitly.")
+                res.matched.append("ambiguous_context:" + kind)
+                return res
             ctx_v = _context_lookup(context, a, intent)
             if ctx_v is not None and _ANAPHORA.search(t):
                 args[a] = ctx_v

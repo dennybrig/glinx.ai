@@ -424,3 +424,39 @@ separate evidence class from deterministic results.
   mixing or assuming MZN/USD is refused at registry level.
 - Gates: SOPHiE 177 OK (158+19), EvA 134 OK, evaluate 61/61 |
   abstain 10/10 | 0 disclosures, -X dev 0 warnings.
+
+### D-3.3 Persistent conversational memory (cd3-04, CD3-002)
+- Session store v2 (`eva/conversation/store.py`), additive migration
+  (memory_items table + sessions.generation via guarded ALTER): typed
+  working set — entities discussed, active objective, applied filters,
+  metrics used — scored deterministically by
+  mentions x 0.5^(age_turns/6) (turn-unit decay, reproducible).
+- Ambiguous-reference gate (interpretation/rules.py): when the top two
+  candidates of a kind are within TIE_RATIO=0.75, follow-up pronouns
+  are NOT resolved silently — EvA clarifies and lists the candidates.
+  Unambiguous resolution now prefers the salience winner over
+  merely-last-mentioned; single-order anaphora keeps the stricter rule.
+- Staleness: sessions record the fabric knowledge generation; on
+  generation change ingest() reports fabric_changed and the answer
+  discloses "fabric advanced ... re-read against current fabric"
+  (verified by an actual mid-session fabric rebuild in the test).
+- Memory is non-authoritative by construction: only validated plan
+  arguments enter memory (never prose); every answer's evidence refs
+  are re-verified from the fabric each turn (test asserts tool_calls>0
+  and all evidence_id refs verified on a memory-routed follow-up).
+- Budgets: working set capped (12 entities), rendered context capped
+  (1200 chars) and labeled NON-AUTHORITATIVE for provider prompts.
+- Isolation: enterprise+user scope enforced on every operation
+  (context/transcript return nothing foreign; ingest/append_turn raise
+  PermissionError); a foreign user resuming a session is silently
+  re-seated in a fresh session (cross-user leakage test at store and
+  orchestrator level).
+- Lifecycle: forget() = explicit invalidation; chat gains /context and
+  /forget; retention unchanged (200 turns).
+- Tests: tests/test_memory.py 15 tests (salience, tie->clarify,
+  dominant mention resolves, objective/filters/metrics, budgets,
+  restoration across processes, forget, generation staleness,
+  cross-user/enterprise isolation, secret scrub, v1 migration, live
+  follow-up with fresh evidence).
+- Gates: EvA 149 OK (134+15), evaluate still 61/61 | abstain 10/10 |
+  0 disclosures.

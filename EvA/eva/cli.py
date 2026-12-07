@@ -191,7 +191,8 @@ def cmd_chat(args, ctx, out) -> int:
     print(f"snapshot   : {json.dumps(d.get('snapshot'))[:110]}")
     for l in fresh.get("limitations", []):
         print(f"limitation : {l}")
-    print("commands   : /new (new session)  /session <id>  /exit")
+    print("commands   : /new (new session)  /session <id>  "
+          "/context (memory)  /forget  /exit")
     sid = args.session
     while True:
         try:
@@ -213,6 +214,22 @@ def cmd_chat(args, ctx, out) -> int:
         if line.startswith("/session "):
             sid = line.split(" ", 1)[1].strip()
             print(f"(session {sid[:8]}…)")
+            continue
+        if line == "/context":
+            if sid and orch.store is not None:
+                cx = orch.store.context(sid, ctx.enterprise, ctx.user)
+                print(json.dumps(cx or {}, indent=2, ensure_ascii=False))
+            else:
+                print("(no active session)")
+            continue
+        if line == "/forget":
+            if sid and orch.store is not None:
+                ok = orch.store.forget(sid, ctx.enterprise, ctx.user)
+                print("(session and its working set forgotten)"
+                      if ok else "(nothing to forget)")
+                sid = None
+            else:
+                print("(no active session)")
             continue
         ans = orch.ask(line, session_id=sid,
                        new_session=sid is None)

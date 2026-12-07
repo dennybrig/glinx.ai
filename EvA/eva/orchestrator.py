@@ -120,6 +120,26 @@ class EvaOrchestrator:
         # 6) evidence verification (existence re-check)
         verify_answer_evidence(ans, self.adapter)
         ans["limitations"].extend(mres.limitations)
+        # CD3-002: update the typed working set from VALIDATED plan args
+        # only (never free text), and disclose if the fabric advanced
+        # since this session's last turn (memory is entity-selection
+        # hint only; facts were just re-read from the fabric).
+        if self.store is not None and sid is not None:
+            gen = (fresh.get("provenance") or {}).get("generation")
+            try:
+                ing = self.store.ingest(
+                    sid, self.ctx.enterprise, self.ctx.user,
+                    intent=ans.get("intent"),
+                    args=ans.get("intent_args") or {},
+                    generation=gen)
+                if ing["fabric_changed"]:
+                    ans["limitations"].append(
+                        "the knowledge fabric advanced (new generation) "
+                        "since this conversation's previous turn; "
+                        "entities recalled from memory were re-read "
+                        "against the current fabric")
+            except PermissionError:
+                pass
         self._audit("answered", qd, status=ans["answer_status"],
                     intent=mres.intent, tool_calls=execres.tool_calls,
                     session=sid)
