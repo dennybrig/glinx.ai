@@ -291,9 +291,20 @@ RULES: dict = {
 
 
 # ------------------------------------------------------------ exceptions
-def _exceptions(store) -> list[dict]:
+def _exceptions(store, ent: str) -> list[dict]:
+    """Enterprise-scoped view. Entries written before enterprise
+    scoping existed carry no 'ent' field; they are NEVER applied to
+    any enterprise (cross-tenant suppression would be a governance
+    failure) and their presence is disclosed by scan()."""
     raw = store.get_meta(EXC_META)
-    return json.loads(raw) if raw else []
+    items = json.loads(raw) if raw else []
+    return [e for e in items if e.get("ent") == ent]
+
+
+def _legacy_exception_count(store) -> int:
+    raw = store.get_meta(EXC_META)
+    items = json.loads(raw) if raw else []
+    return sum(1 for e in items if not e.get("ent"))
 
 
 def add_exception(store, ent: str, rule: str, record: str, *,
@@ -303,39 +314,53 @@ def add_exception(store, ent: str, rule: str, record: str, *,
     if not (reason or "").strip() or not (approved_by or "").strip():
         raise ValueError("legitimate exceptions require a reason and"
                          " an accountable approver")
-    exc = _exceptions(store)
-    item = {"rule": rule, "record": record, "reason": reason.strip(),
+    raw = store.get_meta(EXC_META)
+    exc = json.loads(raw) if raw else []
+    item = {"ent": ent, "rule": rule, "record": record,
+            "reason": reason.strip(),
             "approved_by": approved_by.strip(),
             "approved_at": _now()}
     exc = [e for e in exc
-           if not (e["rule"] == rule and e["record"] == record)]
+           if not (e.get("ent") == ent and e["rule"] == rule
+                   and e["record"] == record)]
     exc.append(item)
     with store.con:
         store.set_meta(EXC_META, json.dumps(exc))
     return {"ok": True, "exception": item}
 
 
-def remove_exception(store, rule: str, record: str) -> dict:
-    exc = _exceptions(store)
+def remove_exception(store, ent: str, rule: str, record: str) -> dict:
+    raw = store.get_meta(EXC_META)
+    exc = json.loads(raw) if raw else []
     keep = [e for e in exc
-            if not (e["rule"] == rule and e["record"] == record)]
+            if not (e.get("ent") == ent and e["rule"] == rule
+                    and e["record"] == record)]
     with store.con:
         store.set_meta(EXC_META, json.dumps(keep))
     return {"ok": True, "removed": len(exc) - len(keep)}
 
 
-def list_exceptions(store) -> dict:
-    return {"exceptions": _exceptions(store),
-            "note": "legitimate business exceptions approved for"
-                    " suppression; every suppression is explicit,"
-                    " reasoned and attributable"}
+def list_exceptions(store, ent: str) -> dict:
+    legacy = _legacy_exception_count(store)
+    out = {"exceptions": _exceptions(store, ent),
+           "note": "legitimate business exceptions approved for"
+                   " suppression; every suppression is explicit,"
+                   " reasoned and attributable; scoped to this"
+                   " enterprise"}
+    if legacy:
+        out["limitations"] = [
+            f"{legacy} legacy exception record(s) predate enterprise"
+            " scoping and are applied to NO enterprise (disclosed,"
+            " not silently honored)"]
+    return out
 
 
 # ------------------------------------------------------------ scan
 def scan(store, ent: str, *, rule: str | None = None) -> dict:
-    exc = {(e["rule"], e["record"]) for e in _exceptions(store)}
-    exc_items = {(e["rule"], e["record"]): e for e in
-                 _exceptions(store)}
+    exc = {(e["rule"], e["record"]) for e in _exceptions(store, ent)}
+    exc_items = {(e["rule"], e["record"]): e
+                 for e in _exceptions(store, ent)}
+    n_legacy = _legacy_exception_count(store)
     gen = store.con.execute(
         "SELECT COALESCE(MAX(generation),0) FROM knowledge_generation"
         " WHERE stage='build' AND status='committed'").fetchone()[0]
@@ -381,6 +406,11 @@ def scan(store, ent: str, *, rule: str | None = None) -> dict:
         by_rule[a["rule"]] = by_rule.get(a["rule"], 0) + 1
     caps = sorted(f"{r} (population hit CAP={CAP}; may be larger)"
                   for r, n in by_rule.items() if n >= CAP)
+    if n_legacy:
+        caps.append(
+            f"{n_legacy} legacy exception record(s) predate"
+            " enterprise scoping and suppress NOTHING (disclosed,"
+            " not silently honored)")
     return {"anomalies_total": len(anomalies), "anomalies_new": new,
             "by_category": by_cat, "by_rule": by_rule,
             "legitimate_exceptions_suppressed": suppressed,

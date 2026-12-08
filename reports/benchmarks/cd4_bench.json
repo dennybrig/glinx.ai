@@ -1,0 +1,27 @@
+{
+  "source_register_100_ms": 1004.5,
+  "sync_full_d1_ms": 687.92,
+  "sync_full_d1_storage_growth_kb": 1180,
+  "sync_d2_one_file_ms": 553.44,
+  "sync_d3_status": "no_change",
+  "sync_d3_no_change_ms": 10.4,
+  "dq_assess_ms": 14.19,
+  "anomaly_scan_ms": 31.76,
+  "anomaly_scan_signals": 182,
+  "workflow_register_ms": 11.99,
+  "workflow_run_ms": 31.64,
+  "generations_compare_ms": 5.89,
+  "memory_propose_approve_ms": 21.09,
+  "ops_status_ms": {
+    "median": 0.47,
+    "p95": 0.5
+  },
+  "evidence_lookup_ms": {
+    "n": 500,
+    "median": 0.018,
+    "p95": 0.018
+  },
+  "peak_rss_delta_mb": 7.7,
+  "final_fabric_mb": 2.06,
+  "schema_version": "11"
+}

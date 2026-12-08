@@ -1252,3 +1252,47 @@ Architectural decisions:
   CD4-015 benchmarks for sync/dq/anomaly/workflow/generations/
   ops_status + CD4-016 security expansion: memory governance abuse,
   workflow param injection into new ops, status-leak checks).
+
+## D-4.9 CD4-014+015+016 recovery, benchmarks, security (2026-12-08)
+- CD4-016 defect found by review: anomaly exception registry was
+  GLOBAL (meta key), so a suppression approved for one enterprise
+  could suppress another tenant's signal. Fixed: exceptions carry
+  "ent"; add/remove/list/scan all enterprise-scoped; legacy unscoped
+  records suppress NOTHING and are disclosed in every scan + listing
+  (cross-tenant suppression = governance failure, decision 9).
+- test_cd4_hardening.py (8 tests): interrupted sync apply via
+  SOPHIE_FAULT_AT=build:commit -> status failed + op_event
+  sync_failed + prior committed generation intact + retry with
+  force_retry succeeds (abandoned generation never surfaces in
+  compare); malformed generation params ("1; DROP TABLE" etc.) are
+  error envelopes, tables intact; oversized limits bounded (events
+  <=500, deliveries <=200); workflow evil plan refused at register;
+  memory: prompt-injection body stored inert, cross-tenant approve/
+  get refused, 50k body cap, supersession chain may not extend a
+  rejected proposal (fresh proposal required).
+- CD4-014 API robustness fixes found by those tests:
+  generations_compare int() ValueError escaped -> validated
+  conversion, error envelope; workflow_register with a JSON string
+  or non-dict crashed (AttributeError) -> normalizes/parses, error
+  envelope; memory_list API default realigned to governance default
+  include_nonapproved=True (decision 8).
+- CD4-016 test_cd4_security.py (10 tests): ops_status/ops_events
+  carry no secrets/paths, event details bounded; sync deliveries,
+  memory, generations, anomaly scans all enterprise-isolated (other
+  tenant: empty/no_data, never error); evidence probing uniform
+  (no_data for hostile ids, table intact); workflow param injection
+  bounded; os.system op impossible (allowlist); ops_status deflects
+  model-provider question honestly (no simulated status).
+- CD4-015 scripts/bench_cd4.py + reports/benchmarks/cd4_bench.json
+  (measured this run, synthetic, bounded; full-1M scale stays under
+  CD-003 bench_scale.py): source_register x100 1005ms; full sync
+  D1 688ms (+1.18MB fabric); D2 delivery 553ms; no-change D3 10.4ms
+  (status no_change); dq_assess 14.2ms; anomaly_scan 31.8ms (182
+  signals); workflow register 12.0ms / run 31.6ms;
+  generations_compare 5.9ms; memory propose+approve 21.1ms;
+  ops_status median 0.47ms p95 0.50ms; evidence point lookup
+  median/p95 0.018ms (n=500); peak RSS +7.7MB; fabric 2.06MB.
+- SOPHiE 350 OK (+19); EvA 229 OK; evaluate 110/110 | 15/15 | 0
+  disclosures; gate-fabric anomaly scan unchanged (177 signals).
+- NEXT: cd4-13 CD4-017 integrated A/B/C multi-generation acceptance
+  scenario with independent expected outcomes per step.

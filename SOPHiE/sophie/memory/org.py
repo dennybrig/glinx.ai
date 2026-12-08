@@ -91,6 +91,11 @@ def propose(store, ent: str, *, kind: str, key: str, title: str,
         raise MemoryError("title required (<=300 chars)")
     if not isinstance(body, dict) or not body:
         raise MemoryError("body must be a non-empty JSON object")
+    if len(json.dumps(body, ensure_ascii=False)) > 50_000:
+        raise MemoryError(
+            "memory body exceeds 50k chars: organizational memory is"
+            " for governed definitions and decisions, not document"
+            " payloads (store documents in the document layer)")
     _require_human(proposed_by, "proposing organizational memory")
     if evidence is not None and not isinstance(evidence, list):
         raise MemoryError("evidence must be a JSON array of refs")
@@ -101,6 +106,12 @@ def propose(store, ent: str, *, kind: str, key: str, title: str,
                 raise MemoryError(
                     "superseding entry must carry the same kind and "
                     "key as the entry it replaces")
+            if old["status"] not in ("approved", "superseded"):
+                raise MemoryError(
+                    f"cannot supersede a '{old['status']}' entry:"
+                    " revision chains run over approved knowledge only;"
+                    " a rejected proposal is superseded by a fresh"
+                    " proposal, not by revision")
             version = old["version"] + 1
         else:
             row = store.con.execute(

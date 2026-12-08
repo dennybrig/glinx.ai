@@ -121,7 +121,7 @@ class AnomalyTests(unittest.TestCase):
                           "X", reason="r", approved_by="  ")
 
     def test_05_exception_suppresses_without_deleting(self):
-        remove_exception(self.store, "anom.negative_value",
+        remove_exception(self.store, ENT, "anom.negative_value",
                          "SYN-SO-30999003|SYN-PRT-9008")
         add_exception(self.store, ENT, "anom.negative_value",
                       "SYN-SO-30999003|SYN-PRT-9008",
@@ -142,8 +142,47 @@ class AnomalyTests(unittest.TestCase):
             "'SYN-SO-30999003|SYN-PRT-9008' AND f.attr='quantity'"
         ).fetchone()[0]
         self.assertEqual(n, 1)
-        lst = list_exceptions(self.store)["exceptions"]
+        lst = list_exceptions(self.store, ENT)["exceptions"]
         self.assertTrue(lst)
+
+    # ---- CD4-016: exceptions are enterprise-scoped (cross-tenant
+    #      suppression would be a governance failure) ----
+    def test_05b_exceptions_are_enterprise_scoped(self):
+        from sophie.anomalies.detectors import (_exceptions,
+                                                _legacy_exception_count)
+        add_exception(self.store, ENT, "anom.negative_value",
+                      "SHARED-REC", reason="ent A return",
+                      approved_by="human:a")
+        # the same rule+record must NOT apply to another enterprise
+        self.assertEqual(
+            len(_exceptions(self.store, "SYN-OTHER")), 0)
+        self.assertEqual(
+            len([e for e in _exceptions(self.store, ENT)
+                 if e["record"] == "SHARED-REC"]), 1)
+        # removing under the wrong enterprise removes nothing
+        r = remove_exception(self.store, "SYN-OTHER",
+                             "anom.negative_value", "SHARED-REC")
+        self.assertEqual(r["removed"], 0)
+        # legacy entries without 'ent' suppress nothing and are counted
+        import json as _j
+        raw = _j.loads(self.store.get_meta("anomaly_exceptions"))
+        raw.append({"rule": "anom.negative_value",
+                    "record": "LEGACY-REC", "reason": "old",
+                    "approved_by": "human:old"})
+        self.store.set_meta("anomaly_exceptions", _j.dumps(raw))
+        self.assertEqual(_legacy_exception_count(self.store), 1)
+        self.assertEqual(
+            [e for e in _exceptions(self.store, ENT)
+             if e["record"] == "LEGACY-REC"], [])
+        res = scan(self.store, ENT)
+        self.assertTrue(any("legacy exception" in x
+                            for x in res["limitations"]),
+                        "legacy exceptions must be disclosed")
+        # and list_exceptions discloses too
+        lst = list_exceptions(self.store, ENT)
+        self.assertTrue(lst.get("limitations"))
+        remove_exception(self.store, ENT, "anom.negative_value",
+                         "SHARED-REC")
 
     # ---- ledger/candidate fixtures ----
     def test_06_conflicting_value_from_ledger(self):

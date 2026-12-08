@@ -873,11 +873,15 @@ class QueryAPI(MetricsApiBase):
                             limit: int = 50) -> dict:
         from ..knowledge import longitudinal as L
         try:
-            res = L.compare(self.store, self.ent,
-                            None if generation_a is None
-                            else int(generation_a),
-                            None if generation_b is None
-                            else int(generation_b),
+            ga = None if generation_a is None else int(generation_a)
+            gb = None if generation_b is None else int(generation_b)
+        except (TypeError, ValueError):
+            return self._env("generations_compare",
+                             {"refusal": "generation_a/b must be"
+                                         " integers"},
+                             status="error")
+        try:
+            res = L.compare(self.store, self.ent, ga, gb,
                             limit=_bounded(limit, hi=200))
         except L.InsufficientGenerations as e:
             return self._env("generations_compare",
@@ -950,7 +954,7 @@ class QueryAPI(MetricsApiBase):
                              status="error")
 
     def memory_list(self, kind: str | None = None,
-                    include_nonapproved: bool = False) -> dict:
+                    include_nonapproved: bool = True) -> dict:
         from ..memory.org import list_memory
         return self._env(
             "memory_list",
@@ -1018,17 +1022,31 @@ class QueryAPI(MetricsApiBase):
     def anomaly_exception_remove(self, rule: str, record: str) -> dict:
         from ..anomalies import remove_exception
         return self._env("anomaly_exception_remove",
-                         remove_exception(self.store, rule, record))
+                         remove_exception(self.store, self.ent,
+                                          rule, record))
 
     def anomaly_exceptions_list(self) -> dict:
         from ..anomalies import list_exceptions
         return self._env("anomaly_exceptions_list",
-                         list_exceptions(self.store))
+                         list_exceptions(self.store, self.ent))
 
     def workflow_register(self, definition, actor: str) -> dict:
         """Register a versioned, declarative analytical workflow
-        (plan = allowlisted ops only; no code execution path)."""
+        (plan ops must be allowlisted; no code execution paths)."""
         from ..workflows import WorkflowError, register
+        if isinstance(definition, str):
+            try:
+                definition = json.loads(definition)
+            except json.JSONDecodeError as e:
+                return self._env("workflow_register",
+                                 {"refusal": f"definition is not"
+                                             f" valid JSON: {e}"},
+                                 status="error")
+        if not isinstance(definition, dict):
+            return self._env("workflow_register",
+                             {"refusal": "definition must be a JSON"
+                                         " object"},
+                             status="error")
         try:
             res = register(self.store, self.ent, definition,
                            actor=actor)
