@@ -1,0 +1,41 @@
+{
+ "track": "live_llm_stub",
+ "version": "1",
+ "tunable": false,
+ "description": "future live-LLM evaluation; NEVER scored by deterministic runs — presence of this track prevents claiming live capability from stubs",
+ "questions": [
+  {
+   "id": "L01",
+   "category": "live_semantic",
+   "question": "Summarize the tone of quality complaint QA-2025-121 in one sentence",
+   "locale": "en",
+   "expect": {
+    "kind": "status",
+    "status": "answered"
+   },
+   "requires_live_llm": true
+  },
+  {
+   "id": "L02",
+   "category": "live_semantic",
+   "question": "Redact the returns policy as a short customer-facing email",
+   "locale": "en",
+   "expect": {
+    "kind": "status",
+    "status": "answered"
+   },
+   "requires_live_llm": true
+  },
+  {
+   "id": "L03",
+   "category": "live_semantic",
+   "question": "¿Podrías inferir por qué se reubicaron los cascos a ALM-MTY y redactarlo para dirección?",
+   "locale": "es",
+   "expect": {
+    "kind": "status",
+    "status": "answered"
+   },
+   "requires_live_llm": true
+  }
+ ]
+}

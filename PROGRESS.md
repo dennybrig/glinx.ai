@@ -969,3 +969,47 @@ Architectural decisions:
   before its milestone commit (27 -> grows per milestone).
 - D-3 Synthetic-only; fault injection uses store.fault() + private
   scratch DBs; no real files, no new infra.
+
+## D-4.1 CD4-002 intelligence-quality evaluation framework v2
+
+- eva/evaluation/framework.py: 8 TRACKS (deterministic, challenge,
+  paraphrase, ambiguity, multistep, evidence, security, live_llm_stub)
+  with a 9-class failure taxonomy; sha256 manifest pinning REFUSES
+  drifted datasets (immutability proven by tamper test); per-track
+  per-category reporting; run never aggregates into one headline.
+- synthetic/evalsets/{manifest_v1.json,v1/*.json} — immutable v1:
+  deterministic 110 (frozen copy), challenge 47 ORIGINALS recovered
+  verbatim via AST from scripts/extend_questions_cd314.py (git
+  history artifact), paraphrase 16, ambiguity 10, multistep 6,
+  evidence 10, security 11, live_llm_stub 3 (NEVER scored by
+  deterministic runs — stub test proves items are not executed).
+- Challenge classifications pre-declared from fix_questions_cd314.py:
+  26 items = unsupported_capability (probed at CD3-014), rest
+  supported. Held out from tuning.
+- First honest measurement (run1): challenge 21/47 raw with 8
+  incorrect-labeled + paraphrase 8/16. Triage found 2 MEASUREMENT
+  defects (count-channel artifact: engine answered "5 purchase
+  orders" but expect kind=count only inspected facts fields; and one
+  paraphrase carried an EN-locale-locked expectation) — fixed as
+  labelled hygiene channels, expectations' values never altered.
+- Engine fixes the paraphrase track EXPOSED (5 real interpretation
+  gaps, generalized patterns, not per-id patches): noun-form counts
+  ("order count", "número de pedidos"), "how much is order X for in
+  total", declarative "Documento de la politica..." + EN "policy"
+  singular, "Who is supplier X?", "Datos del proveedor X".
+- FINAL gate numbers (deterministic provider, gate fabric):
+  deterministic 110/110; CHALLENGE 22/47 raw (46.8%), supported-
+  subset accuracy 100%, ALL 25 failures classified
+  unsupported_capability — zero fabricated answers on the held-out
+  set; paraphrase 15/16 (residual = EN query vs ES corpus lexical
+  gap, cross-language remains report-only); ambiguity 10/10;
+  multistep 6/6 (incl. declared-unsupported honesty item); evidence
+  10/10; security 11/11; live stub 0/3 skipped. v1 evaluate still
+  110/110 | 15/15 | 0 disclosures; EvA suite 212 OK.
+- Tests: tests/test_eval_framework_v2.py (14): tamper refusal,
+  frozen-track flags, taxonomy classes incl. "declared unsupported
+  but fabricated number -> incorrect_answer", whole-word count
+  channel, live-LLM never executed.
+- Meaning: 110/110 is now explicitly framed — deterministic-surface
+  correctness; genuine NL challenge coverage is 46.8% raw / 100% of
+  claimed surface, machine-visible per category.

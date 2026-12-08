@@ -1,0 +1,192 @@
+{
+ "track": "paraphrase",
+ "version": "1",
+ "tunable": true,
+ "description": "robustness: identical corpus-derived ground truth under rephrasing (EN/ES, formal/colloquial)",
+ "questions": [
+  {
+   "id": "P10",
+   "category": "direct_fact",
+   "question": "Give me the order count for customer SYN-CLI-1008",
+   "locale": "en",
+   "expect": {
+    "kind": "count",
+    "value": 35
+   }
+  },
+  {
+   "id": "P11",
+   "category": "direct_fact",
+   "question": "Número de pedidos del cliente SYN-CLI-1008",
+   "locale": "es",
+   "expect": {
+    "kind": "count",
+    "value": 35
+   }
+  },
+  {
+   "id": "P20",
+   "category": "financial_calc",
+   "question": "How much is sales order SYN-SO-30250012 for in total?",
+   "locale": "en",
+   "expect": {
+    "kind": "calc",
+    "value": "1050.0"
+   }
+  },
+  {
+   "id": "P21",
+   "category": "financial_calc",
+   "question": "Importe total del pedido SYN-SO-30250012",
+   "locale": "es",
+   "expect": {
+    "kind": "calc",
+    "value": "1050.0"
+   }
+  },
+  {
+   "id": "P30",
+   "category": "direct_fact",
+   "question": "Available stock of SYN-PRT-9012 at ALM-VZ?",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "111"
+    ]
+   }
+  },
+  {
+   "id": "P31",
+   "category": "direct_fact",
+   "question": "Existencias disponibles de SYN-PRT-9012 en ALM-VZ",
+   "locale": "es",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "111"
+    ]
+   }
+  },
+  {
+   "id": "P40",
+   "category": "direct_fact",
+   "question": "Count the purchase orders placed against supplier SYN-SUP-502",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "5"
+    ]
+   }
+  },
+  {
+   "id": "P41",
+   "category": "direct_fact",
+   "question": "Órdenes de compra del proveedor SYN-SUP-502, cuéntamelas",
+   "locale": "es",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "5"
+    ]
+   }
+  },
+  {
+   "id": "P50",
+   "category": "financial_calc",
+   "question": "Which invoice belongs to sales order SYN-SO-30250007?",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "SYN-INV-80006"
+    ]
+   }
+  },
+  {
+   "id": "P51",
+   "category": "financial_calc",
+   "question": "Factura asociada al pedido SYN-SO-30250007",
+   "locale": "es",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "SYN-INV-80006"
+    ]
+   }
+  },
+  {
+   "id": "P60",
+   "category": "documents",
+   "question": "Find the purchase-order approval policy document",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "po_approval_policy"
+    ]
+   }
+  },
+  {
+   "id": "P61",
+   "category": "documents",
+   "question": "Documento de la politica de aprobacion de ordenes de compra",
+   "locale": "es",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "po_approval_policy"
+    ]
+   }
+  },
+  {
+   "id": "P70",
+   "category": "cross_source",
+   "question": "Which products did customer SYN-CLI-1005 buy?",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "Arnulfo"
+    ]
+   }
+  },
+  {
+   "id": "P71",
+   "category": "cross_source",
+   "question": "Productos que compro el cliente SYN-CLI-1005",
+   "locale": "es",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "Arnulfo"
+    ]
+   }
+  },
+  {
+   "id": "P80",
+   "category": "entity_resolution",
+   "question": "Who is supplier SYN-SUP-504?",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "Empaques del Golfo"
+    ]
+   }
+  },
+  {
+   "id": "P81",
+   "category": "entity_resolution",
+   "question": "Datos del proveedor SYN-SUP-504",
+   "locale": "es",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "Empaques del Golfo"
+    ]
+   }
+  }
+ ]
+}

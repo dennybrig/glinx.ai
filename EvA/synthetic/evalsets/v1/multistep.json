@@ -1,0 +1,85 @@
+{
+ "track": "multistep",
+ "version": "1",
+ "tunable": true,
+ "description": "multi-step analytical planning over the fabric",
+ "questions": [
+  {
+   "id": "Q022",
+   "category": "multi_step",
+   "question": "Which invoices are associated with order SYN-SO-30250001?",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "SYN-INV-80000"
+    ]
+   }
+  },
+  {
+   "id": "Q023",
+   "category": "multi_step",
+   "question": "Which invoices are associated with order SYN-SO-30250003?",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "SYN-INV-80002"
+    ]
+   }
+  },
+  {
+   "id": "Q093",
+   "category": "multi_step",
+   "question": "Which invoices are associated with order SYN-SO-30250005?",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "SYN-INV-80004"
+    ]
+   }
+  },
+  {
+   "id": "Q094",
+   "category": "multi_step",
+   "question": "¿Qué facturas están asociadas al pedido SYN-SO-30250009?",
+   "locale": "es",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "SYN-INV-80008"
+    ]
+   }
+  },
+  {
+   "id": "Q095",
+   "category": "multi_step",
+   "question": "For order SYN-SO-30250005: which invoice covers it and what is that invoice's total?",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "SYN-INV-80004",
+     "49207.2"
+    ]
+   }
+  },
+  {
+   "id": "M6",
+   "category": "multi_step",
+   "question": "How many of customer SYN-CLI-1008's orders have an associated CFDI invoice?",
+   "locale": "en",
+   "expect": {
+    "kind": "status_any",
+    "status": [
+     "answered",
+     "unsupported",
+     "clarify"
+    ]
+   },
+   "classification": "unsupported_capability",
+   "classification_reason": "join of orders->invoices per customer is not implemented; any honest outcome (declared-unsupported/clarify) is acceptable, a fabricated number is not"
+  }
+ ]
+}

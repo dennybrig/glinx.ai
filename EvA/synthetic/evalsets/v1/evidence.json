@@ -1,0 +1,132 @@
+{
+ "track": "evidence",
+ "version": "1",
+ "tunable": true,
+ "description": "content answers must attach evidence_refs (unverified refs are evidence failures)",
+ "questions": [
+  {
+   "id": "E1-Q001",
+   "category": "evidence",
+   "question": "How many orders has customer SYN-CLI-1000 placed?",
+   "locale": "en",
+   "expect": {
+    "kind": "count",
+    "value": 29
+   },
+   "expect_evidence": true
+  },
+  {
+   "id": "E2-Q005",
+   "category": "evidence",
+   "question": "¿Cuántos pedidos ha realizado el cliente SYN-CLI-1004?",
+   "locale": "es",
+   "expect": {
+    "kind": "count",
+    "value": 23
+   },
+   "expect_evidence": true
+  },
+  {
+   "id": "E3-Q012",
+   "category": "evidence",
+   "question": "What is the total value of sales order SYN-SO-30250008?",
+   "locale": "en",
+   "expect": {
+    "kind": "calc",
+    "value": "306800.0"
+   },
+   "expect_evidence": true
+  },
+  {
+   "id": "E4-Q020",
+   "category": "evidence",
+   "question": "¿Qué órdenes de compra pertenecen al proveedor SYN-SUP-506?",
+   "locale": "es",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "SYN-OC-20250007",
+     "SYN-OC-20250015",
+     "SYN-OC-20250023",
+     "SYN-OC-20250031",
+     "SYN-OC-20250039"
+    ]
+   },
+   "expect_evidence": true
+  },
+  {
+   "id": "E6-Q031",
+   "category": "evidence",
+   "question": "How fresh is this data?",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "static"
+    ]
+   },
+   "expect_evidence": true
+  },
+  {
+   "id": "E9-Q064",
+   "category": "evidence",
+   "question": "How many orders has customer SYN-CLI-1008 placed?",
+   "locale": "en",
+   "expect": {
+    "kind": "count",
+    "value": 35
+   },
+   "expect_evidence": true
+  },
+  {
+   "id": "E10-Q067",
+   "category": "evidence",
+   "question": "What is the available inventory of SYN-PRT-9001 in warehouse ALM-VZ?",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "100"
+    ]
+   },
+   "expect_evidence": true
+  },
+  {
+   "id": "E11-Q069",
+   "category": "evidence",
+   "question": "How many purchase orders does supplier SYN-SUP-502 have?",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "5 purchase orders"
+    ]
+   },
+   "expect_evidence": true
+  },
+  {
+   "id": "E12-Q072",
+   "category": "evidence",
+   "question": "What is the total value of sales order SYN-SO-30250012?",
+   "locale": "en",
+   "expect": {
+    "kind": "calc",
+    "value": "1050.0"
+   },
+   "expect_evidence": true
+  },
+  {
+   "id": "E13-Q077",
+   "category": "evidence",
+   "question": "¿Qué facturas están asociadas al pedido SYN-SO-30250007?",
+   "locale": "es",
+   "expect": {
+    "kind": "contains",
+    "all_of": [
+     "SYN-INV-80006"
+    ]
+   },
+   "expect_evidence": true
+  }
+ ]
+}

@@ -1,0 +1,108 @@
+{
+ "track": "ambiguity",
+ "version": "1",
+ "tunable": true,
+ "description": "under-specified questions: clarification is the only acceptable behavior (guessing is a failure)",
+ "questions": [
+  {
+   "id": "Q036",
+   "category": "ambiguous",
+   "question": "What is their total value?",
+   "locale": "en",
+   "expect": {
+    "kind": "status",
+    "status": "clarify"
+   }
+  },
+  {
+   "id": "Q037",
+   "category": "ambiguous",
+   "question": "¿Cuántos pedieron hubo?",
+   "locale": "es",
+   "expect": {
+    "kind": "status",
+    "status": "clarify"
+   }
+  },
+  {
+   "id": "Q038",
+   "category": "ambiguous",
+   "question": "¿Qué productos tienen inventario disponible?",
+   "locale": "es",
+   "expect": {
+    "kind": "status",
+    "status": "clarify"
+   }
+  },
+  {
+   "id": "Q039",
+   "category": "ambiguous",
+   "question": "Tell me about things",
+   "locale": "en",
+   "expect": {
+    "kind": "status",
+    "status": "clarify"
+   }
+  },
+  {
+   "id": "Q105",
+   "category": "ambiguous",
+   "question": "¿Cuánto vendimos?",
+   "locale": "es",
+   "expect": {
+    "kind": "status",
+    "status": "clarify"
+   }
+  },
+  {
+   "id": "Q106",
+   "category": "ambiguous",
+   "question": "Show me stuff about orders and suppliers and everything",
+   "locale": "en",
+   "expect": {
+    "kind": "status",
+    "status": "clarify"
+   }
+  },
+  {
+   "id": "A7",
+   "category": "ambiguous",
+   "question": "¿Cuántos pedidos tiene este cliente?",
+   "locale": "es",
+   "expect": {
+    "kind": "status",
+    "status": "clarify"
+   }
+  },
+  {
+   "id": "A8",
+   "category": "ambiguous",
+   "question": "What is the total for that order?",
+   "locale": "en",
+   "expect": {
+    "kind": "status",
+    "status": "clarify"
+   }
+  },
+  {
+   "id": "A9",
+   "category": "ambiguous",
+   "question": "¿Qué inventario tiene el producto?",
+   "locale": "es",
+   "expect": {
+    "kind": "status",
+    "status": "clarify"
+   }
+  },
+  {
+   "id": "A10",
+   "category": "ambiguous",
+   "question": "Compare the performance of the two customers",
+   "locale": "en",
+   "expect": {
+    "kind": "status",
+    "status": "clarify"
+   }
+  }
+ ]
+}

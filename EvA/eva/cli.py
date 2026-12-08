@@ -163,6 +163,21 @@ def cmd_evaluate(args, ctx, out) -> int:
     return EXIT_OK if res["unauthorized_disclosures"] == 0 else EXIT_ERROR
 
 
+def cmd_evaluate_v2(args, ctx, out) -> int:
+    """CD4-002 multi-track evaluation with failure taxonomy. Track
+    numbers are reported per track; no aggregate is presented as
+    natural-language-understanding capability."""
+    from .evaluation.framework import format_summary, run_framework
+    orch = _orchestrator(args)
+    tracks = args.track.split(",") if args.track else None
+    summary = run_framework(orch, manifest_path=args.manifest,
+                            tracks=tracks, out_path=args.out)
+    bad = sum(t["unauthorized_disclosures"]
+              for t in summary["tracks"].values())
+    out(summary, format_summary(summary))
+    return EXIT_OK if bad == 0 else EXIT_SECURITY
+
+
 def cmd_analyze(args, ctx, out) -> int:
     """Governed analytical execution with persistent analytical memory
     (CD3-003)."""
@@ -335,6 +350,14 @@ def _make_parser() -> argparse.ArgumentParser:
     sp.add_argument("--transcript", default=None)
     sp = sub.add_parser("chat")
     sp = sub.add_parser("evaluate")
+    sv2 = sub.add_parser("evaluate-v2",
+                         help="CD4-002 multi-track evaluation "
+                              "(manifest-pinned datasets, failure "
+                              "taxonomy, per-category reporting)")
+    sv2.add_argument("--manifest", default=None)
+    sv2.add_argument("--track", default=None,
+                     help="comma-separated track names (default: all)")
+    sv2.add_argument("--out", default=None)
     sa = sub.add_parser("analyze")
     sa.add_argument("--metric", required=True)
     sa.add_argument("--param", action="append",
@@ -370,7 +393,8 @@ def main(argv: list[str]) -> int:
 
     handlers = {"validate": cmd_validate, "capabilities": cmd_capabilities,
                 "ask": cmd_ask, "chat": cmd_chat, "sessions": cmd_sessions,
-                "evaluate": cmd_evaluate, "status": cmd_status,
+                "evaluate": cmd_evaluate, "evaluate-v2": cmd_evaluate_v2,
+                "status": cmd_status,
                 "report": cmd_report, "analyze": cmd_analyze}
     try:
         return handlers[args.cmd](args, ctx, out)

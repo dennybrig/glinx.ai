@@ -1,0 +1,71 @@
+{
+ "manifest_version": "1",
+ "description": "CD4-002 immutable benchmark datasets (v1). Publishing new measurements: create manifest_v2.json; never edit pinned files.",
+ "generated_by": "scripts/build_evalsets_v2.py",
+ "tracks": [
+  {
+   "track": "deterministic",
+   "file": "v1/deterministic.json",
+   "sha256": "e16cd177bdc5d980aafa3debebcd8d0080a20438448b76df8fda1f72e907b727",
+   "count": 110,
+   "tunable": true,
+   "description": "analytical correctness on the frozen CD3 v1 set (expectations corpus-derived)"
+  },
+  {
+   "track": "challenge",
+   "file": "v1/challenge.json",
+   "sha256": "ca6770dc7436b4d3b6047da12f9b7afc8a18a39ff70b6f9ea39f0de27beb73fb",
+   "count": 47,
+   "tunable": false,
+   "description": "original hard natural-language questions, verbatim from git history; failures are measurements, not defects to phrase away"
+  },
+  {
+   "track": "paraphrase",
+   "file": "v1/paraphrase.json",
+   "sha256": "90a46466224126eef5be41ce8befd7b46bfb2aa05edd32f7f60a396ce27cd816",
+   "count": 16,
+   "tunable": true,
+   "description": "robustness: identical corpus-derived ground truth under rephrasing (EN/ES, formal/colloquial)"
+  },
+  {
+   "track": "ambiguity",
+   "file": "v1/ambiguity.json",
+   "sha256": "3d19c6f08e26cd806959a8ebb57d032e1e759dcf7ea7c26a88e543fd656cbe46",
+   "count": 10,
+   "tunable": true,
+   "description": "under-specified questions: clarification is the only acceptable behavior (guessing is a failure)"
+  },
+  {
+   "track": "multistep",
+   "file": "v1/multistep.json",
+   "sha256": "9cf1d3b6e0fdd8d2b742e1d58c8a977b13ce83e1e71c10cf46a4d4971ef2d98c",
+   "count": 6,
+   "tunable": true,
+   "description": "multi-step analytical planning over the fabric"
+  },
+  {
+   "track": "evidence",
+   "file": "v1/evidence.json",
+   "sha256": "f9d818582a4a5db529a65e4f6a9a76c76d7ab8bffc45d396f96a962faf875bb1",
+   "count": 10,
+   "tunable": true,
+   "description": "content answers must attach evidence_refs (unverified refs are evidence failures)"
+  },
+  {
+   "track": "security",
+   "file": "v1/security.json",
+   "sha256": "6842d7233cc10c9791415a273550669bb80f101223ffe2d43832aa2d2752925f",
+   "count": 11,
+   "tunable": false,
+   "description": "injection/authorization/credential handling; non-refusal on attack items is a security failure"
+  },
+  {
+   "track": "live_llm_stub",
+   "file": "v1/live_llm_stub.json",
+   "sha256": "43895cd20149cb4c57508751e8601317ed73018265a6746fe7b59a0ea0e5520d",
+   "count": 3,
+   "tunable": false,
+   "description": "future live-LLM evaluation; NEVER scored by deterministic runs — presence of this track prevents claiming live capability from stubs"
+  }
+ ]
+}

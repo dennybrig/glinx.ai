@@ -131,7 +131,10 @@ def _period_bounds(token: str) -> tuple[str, str]:
 _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
     ("count_orders_for_customer",
      [re.compile(r"(how many|cu[aá]ntos|number of|cu[aá]ntas)\s+\w*\s*"
-                 r"(orders?|pedidos?|ventas?)")],
+                 r"(orders?|pedidos?|ventas?)"),
+      # CD4-002 (paraphrase track): noun-form counts
+      re.compile(r"(order|pedido)s?\s+count\b|\bnumero de pedidos\b|"
+                 r"\bcantidad de pedidos\b")],
      ["customer_id"], 10),
     ("total_order_value_for_customer",
      [re.compile(r"(total|sum|value|importe|monto|valor)\s+\w*\s*"
@@ -152,7 +155,10 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
      ["customer_id"], 9),
     ("order_total",
      [re.compile(r"(total|value|amount|importe|monto|valor)"
-                 r"[^.;?]*\b(sales order|pedido|orden)\b")],
+                 r"[^.;?]*\b(sales order|pedido|orden)\b"),
+      # CD4-002 (paraphrase track): "how much is sales order X for in
+      # total?" — total arrives AFTER the order noun
+      re.compile(r"how much\b[^.;?]*\b(sales order|order|pedido)\b")],
      ["sales_order_no"], 15),
     ("list_products_for_customer",
      [re.compile(r"(which|what|list|show|tell me|dime|mu[eé]strame|"
@@ -183,7 +189,14 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
      [re.compile(r"(tell me about|profile|details? of|dime (sobre|acerca)|"
                  r"perfil|informaci[oó]n (sobre|de))"
                  r"(?:\s+(?:the|a|an|un|una|of|del|de|la|el|for|para))*\s+"
-                 r"(customer|cliente|supplier|proveedor|product|producto)")],
+                 r"(customer|cliente|supplier|proveedor|product|producto)"),
+      # CD4-002 (paraphrase track): identity-form and ES noun-form
+      re.compile(r"who is\b[^.;?]*\b(customer|cliente|supplier|"
+                 r"proveedor|product|producto)\b"),
+      re.compile(r"quien (es|son)\b[^.;?]*(customer|cliente|supplier|"
+                 r"proveedor|producto|product)"),
+      re.compile(r"datos (del|de la|de)\s*(customer|cliente|supplier|"
+                 r"proveedor|producto|product)")],
      ["profile_id"], 25),
     # ---- CD-002: unstructured-document + candidate-relationship intents
     ("order_documentary_context",
@@ -198,7 +211,7 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
                  r"mu[eé]strame|qu[eé]|cu[aá]les|busca[rk]?|busquen|"
                  r"encuentra|muestra[rk]?)\s+\w*[^.?;]*\b"
                  r"(document\w*|documentos?|emails?|correos?|notas?\b|"
-                 r"notes?|avisos?|notices?|politicas?|policies?|"
+                 r"notes?|avisos?|notices?|polic(?:y|ies)|politicas?|"
                  r"procedimientos?|procedures?)\b"),
       re.compile(r"\b(document\w*|documentos?|emails?|correos?|notices?|"
                  r"avisos?)\b[^.?;]*(mention|mentioning|containing|"
@@ -206,7 +219,9 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
                  r"sobre)"),
       re.compile(r"what does the (email|policy|notice|note) say|"
                  r"qu[eé] (dice|dicen) (el|la|los|las) "
-                 r"(correo|documento|aviso|politica|nota)")],
+                 r"(correo|documento|aviso|politica|nota)"),
+      # CD4-002 (paraphrase track): declarative noun-phrase lookups
+      re.compile(r"^\s*(document\w*|documentos?)\s+(de|of|on|sobre)\b")],
      [], 26),
     ("complaint_inventory_research",
      [re.compile(r"(complaint|queja|non.?conformity|no conformidad|"
