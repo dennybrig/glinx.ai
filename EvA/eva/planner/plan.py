@@ -153,6 +153,21 @@ def build_plan(intent: str, args: dict) -> dict:
         steps = [_s("s1", "sophie.dq_findings",
                     {"limit": int(a.get("limit", 50))}, [], "dqf")]
         obj = "Data-quality findings detail"
+    elif intent == "anomaly_report":
+        # CD4-007: deterministic anomaly scan; the scan's own envelope
+        # carries the investigation-only limitation into the answer.
+        steps = [_s("s1", "sophie.anomaly_scan", {}, [], "anom")]
+        obj = "Business anomaly and discrepancy signals"
+    elif intent == "knowledge_generation_comparison":
+        # CD4-009: compare the two latest committed knowledge
+        # generations (or explicit generation_a/generation_b args).
+        p: dict = {}
+        if a.get("generation_a") is not None:
+            p["generation_a"] = int(a["generation_a"])
+        if a.get("generation_b") is not None:
+            p["generation_b"] = int(a["generation_b"])
+        steps = [_s("s1", "sophie.generations_compare", p, [], "gc")]
+        obj = "What changed between committed knowledge generations"
     elif intent == "capabilities":
         steps = [_s("s1", "sophie.capabilities", {}, [], "capabilities")]
         obj = "What can be asked"

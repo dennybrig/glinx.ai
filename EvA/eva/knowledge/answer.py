@@ -472,6 +472,101 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
             + "; ".join(f"{x['rule_id']} → "
                         f"{x.get('record_ref') or x.get('source_dataset')}"
                         for x in items[:10]) + ("…" if len(items) > 10 else ""))
+    elif intent == "anomaly_report":
+        # CD4-007: report anomaly SIGNALS with category, rule and
+        # evidence-bearing counts; the scan-level limitations (never a
+        # fraud conclusion; suppression-never-deletes) are mandatory.
+        d = core("s1")
+        total = d.get("anomalies_total", 0)
+        by_rule = d.get("by_rule") or {}
+        by_cat = d.get("by_category") or {}
+        rule_txt = ", ".join(f"{k}: {v}"
+                             for k, v in sorted(by_rule.items()))
+        for k, v in sorted(by_cat.items()):
+            ans["missing"].append(f"{k}: {v}")
+        if not total:
+            ans["direct_answer"] = (
+                "The deterministic anomaly scan found no unexplained "
+                f"anomalies on generation {d.get('generation')}; "
+                "absence from the report does not prove absence of "
+                "anomalies." if locale != "es" else
+                "El análisis determinista de anomalías no encontró "
+                f"anomalías sin explicación en la generación "
+                f"{d.get('generation')}; la ausencia del informe no "
+                "prueba la ausencia de anomalías.")
+        else:
+            ans["direct_answer"] = (
+                f"{total} anomaly signal(s) for human investigation "
+                f"({rule_txt}); categories: "
+                + ", ".join(f"{k}: {v}"
+                            for k, v in sorted(by_cat.items()))
+                + ". These are signals, never conclusions of fraud or "
+                "misconduct; ask for the findings detail for "
+                "per-record evidence." if locale != "es" else
+                f"{total} señal(es) de anomalía para investigación "
+                f"humana ({rule_txt}); categorías: "
+                + ", ".join(f"{k}: {v}"
+                            for k, v in sorted(by_cat.items()))
+                + ". Son señales, nunca conclusiones de fraude o "
+                "conducta indebida; pida el detalle de hallazgos para "
+                "evidencia por registro.")
+        n_sup = len(d.get(
+            "legitimate_exceptions_suppressed") or [])
+        if n_sup:
+            ans["limitations"].append(
+                f"{n_sup} signal(s) matched approved legitimate-"
+                "exception annotations and were suppressed from this "
+                "report only; the underlying observations are retained")
+    elif intent == "knowledge_generation_comparison":
+        # CD4-009: what changed between committed knowledge
+        # generations, with activity-vs-coverage-vs-discovery honesty.
+        d = core("s1")
+        if d.get("no_comparison") or not d:
+            return nodata_answer(
+                "No knowledge-generation comparison is possible yet: "
+                + (d.get("no_comparison") or
+                   "no comparable committed generations were found"),
+                "Aún no es posible comparar generaciones de "
+                "conocimiento: "
+                + (d.get("no_comparison") or
+                   "no se encontraron generaciones comparables"))
+        f = d.get("facts") or {}
+        cls = d.get("classification") or {}
+        vc = d.get("value_changes") or []
+        rem = d.get("removed_detail") or []
+        ans["facts"].append(
+            {"claim": "generation delta",
+             "value": {"generation_a": d.get("generation_a"),
+                       "generation_b": d.get("generation_b"),
+                       "facts_added": f.get("added"),
+                       "facts_changed": f.get("changed"),
+                       "facts_retracted": f.get("removed_retracted")},
+             "level": "verified_fact"})
+        for r in vc[:CAP]:
+            ans["missing"].append(
+                f"value change {r.get('record')}.{r.get('attr')}: "
+                f"{r.get('value_at_a')!r} -> {r.get('value_at_b')!r}")
+        for r in rem[:CAP]:
+            ans["missing"].append(
+                f"retracted {r.get('record')}.{r.get('attr')}")
+        ans["direct_answer"] = (
+            f"Between knowledge generations {d.get('generation_a')} "
+            f"and {d.get('generation_b')}: {f.get('added', 0)} fact(s) "
+            f"added ({cls.get('new_business_activity', 0)} new business "
+            f"activity, {cls.get('late_arriving_history', 0)} "
+            "late-arriving history = newly discovered, not newly "
+            f"occurring), {f.get('changed', 0)} changed, "
+            f"{f.get('removed_retracted', 0)} retracted."
+            if locale != "es" else
+            f"Entre generaciones de conocimiento "
+            f"{d.get('generation_a')} y {d.get('generation_b')}: "
+            f"{f.get('added', 0)} hecho(s) añadidos "
+            f"({cls.get('new_business_activity', 0)} actividad "
+            "empresarial nueva, "
+            f"{cls.get('late_arriving_history', 0)} historia de "
+            "llegada tardía = recién descubierta, no recién ocurrida), "
+            f"{f.get('changed', 0)} cambiados, "
+            f"{f.get('removed_retracted', 0)} retractados.")
     elif intent == "data_freshness":
         ans["direct_answer"] = ("Data freshness: " + fresh_text + ".")
         ans["limitations"].extend(

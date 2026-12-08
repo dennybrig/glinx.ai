@@ -298,11 +298,34 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
                  r"data|is (our|the) data (good|clean|reliable)|"
                  r"qu[eé] problemas (hay|existen)|problemas? (en|con) "
                  r"(nuestros|los|el) datos|calidad de (los|nuestros|la) "
-                 r"datos|defectos? en (los|nuestros) datos|"
-                 r"anomal(?:y|ies)|anomal[ií]as|discrepanc"
-                 r"(?:y|ies)|discrepancias?|unusual "
-                 r"(?:records|transactions|activity))")],
+                 r"datos|defectos? en (los|nuestros) datos)")],
      [], 31),
+    # CD4-007: anomaly & discrepancy signals (routes to anomaly_scan,
+    # which carries the never-a-fraud-conclusion limitation).
+    ("anomaly_report",
+     [re.compile(r"(anomal(?:y|ies)|discrepanc(?:y|ies)|unusual "
+                 r"(?:records|transactions|activity))"),
+      re.compile(r"(anomal[ií]as|discrepancias?|actividad inusual|"
+                 r"registros inusuales)")],
+     [], 34),
+    # CD4-009: knowledge-generation comparison ("what changed since",
+    # "compare generations"). Distinct from metric_period_comparison
+    # (metric values between business periods): this is about the
+    # KNOWLEDGE fabric changing between committed generations.
+    ("knowledge_generation_comparison",
+     [re.compile(r"(what|everything)[^?.;]{0,25}(changed|differ)"
+                 r"[^?.;]*(since|desde|between the (last|previous)|"
+                 r"generation)"),
+      re.compile(r"(changed|differences?)[^?.;]*(generation|sync|"
+                 r"ingest|build)"),
+      re.compile(r"(compare|comparison of|compar\w*)[^?.;]*"
+                 r"(generation|generaci[oó]n)"),
+      re.compile(r"(generaci[oó]n|generation)[^?.;]*"
+                 r"(compare|comparison|changed|diff|diferencia|"
+                 r"cambi)"),
+      re.compile(r"(qu[eé]|what)[^?.;]{0,25}(ha cambiado|cambi[oó]|"
+                 r"is new|nuevo|novedad)[^?.;]*(desde|since)")],
+     [], 37),
     ("dq_findings_detail",
      [re.compile(r"(which|what) (specific )?(purchasing |sales |business "
                  r"|enterprise )?(records|rows|sources?|fuentes)"

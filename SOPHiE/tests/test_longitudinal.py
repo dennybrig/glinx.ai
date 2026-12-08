@@ -145,6 +145,7 @@ class LongitudinalTests(unittest.TestCase):
             compare(self.store, ENT, 1, 99)
 
     def test_41_single_generation_refuses(self):
+        from sophie.query.api import QueryAPI
         tmp = tempfile.mkdtemp(prefix="sophie-long1-")
         try:
             st = Store(os.path.join(tmp, "f.db"))
@@ -156,6 +157,12 @@ class LongitudinalTests(unittest.TestCase):
             st.con.commit()
             with self.assertRaises(LongitudinalError):
                 compare(st, ENT)
+            # API surface: absence of a comparable pair is no_data
+            # (complete answer), not a hard error.
+            env = QueryAPI(st, ENT).generations_compare()
+            self.assertEqual(env["status"], "no_data")
+            self.assertIn("no_comparison", env["data"])
+            self.assertEqual(env["data"]["committed_generations"], [1])
             st.con.close()
         finally:
             shutil.rmtree(tmp, ignore_errors=True)

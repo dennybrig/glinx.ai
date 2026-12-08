@@ -38,6 +38,11 @@ class LongitudinalError(ValueError):
     pass
 
 
+class InsufficientGenerations(LongitudinalError):
+    """Fewer than two committed generations: absence of a comparable
+    pair is a complete answer (no_data), not a caller error."""
+
+
 def _committed(store):
     return [r["generation"] for r in store.con.execute(
         "SELECT generation FROM knowledge_generation WHERE"
@@ -112,9 +117,10 @@ def compare(store, ent: str, generation_a: int | None = None,
             limit: int = VALUE_CHANGE_CAP) -> dict:
     gens = _committed(store)
     if len(gens) < 2:
-        raise LongitudinalError(
+        raise InsufficientGenerations(
             "at least two committed knowledge generations are"
-            " required to compare; synchronize a new delivery first")
+            " required to compare; synchronize a new delivery first"
+            f" (committed: {gens})")
     a = generation_a if generation_a is not None else gens[-2]
     b = generation_b if generation_b is not None else gens[-1]
     for g in (a, b):

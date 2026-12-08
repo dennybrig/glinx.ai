@@ -876,6 +876,12 @@ class QueryAPI(MetricsApiBase):
                             None if generation_b is None
                             else int(generation_b),
                             limit=_bounded(limit, hi=200))
+        except L.InsufficientGenerations as e:
+            return self._env("generations_compare",
+                             {"no_comparison": str(e),
+                              "committed_generations":
+                              L._committed(self.store)},
+                             status="no_data")
         except L.LongitudinalError as e:
             return self._env("generations_compare",
                              {"refusal": str(e)}, status="error")

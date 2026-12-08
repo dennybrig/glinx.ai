@@ -1,6 +1,6 @@
 {
   "name": "eva_intents",
-  "version": "1.1",
+  "version": "1.2",
   "description": "Closed vocabulary of business intents EvA v0.1.0 can interpret and execute. Every provider (deterministic or LLM) must emit an intent whose name is in this vocabulary and whose args satisfy these types, or it is REJECTED before planning. Tools prefixed sophie.* are SOPHiE contract v1 operations; calc.* are EvA's deterministic calculation engine. NO other tool namespace exists.",
   "locales": [
     "en",
@@ -244,6 +244,25 @@
         "sophie.dq_findings"
       ],
       "answer_kind": "dq_findings"
+    },
+    "anomaly_report": {
+      "args": {},
+      "tools": [
+        "sophie.anomaly_scan"
+      ],
+      "answer_kind": "report",
+      "notes": "CD4-007: deterministic anomaly signals for human investigation; never conclusions of fraud or misconduct"
+    },
+    "knowledge_generation_comparison": {
+      "args": {
+        "generation_a": "int (optional, default previous committed)",
+        "generation_b": "int (optional, default latest committed)"
+      },
+      "tools": [
+        "sophie.generations_compare"
+      ],
+      "answer_kind": "report",
+      "notes": "CD4-009: delta between committed knowledge generations; distinguishes new business activity from late-arriving history and coverage changes"
     }
   },
   "non_intents": {
