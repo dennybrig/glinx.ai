@@ -1048,3 +1048,30 @@ Architectural decisions:
   optionality in the type string (drift test enforces
   params ⊆ signature — it caught my first draft; that is the
   machinery working).
+
+## D-4.4 CD4-004 knowledge synchronization (2026-12-08)
+- Schema v6: sync_delivery ledger (UNIQUE enterprise+source+delivery_id —
+  duplicate deliveries REPLAY, never re-apply) + sync_file_state mirror
+  (per-file sha256, present|absent). v5→v6 in-place migration covered by
+  chained-migration test (v4→current).
+- sophie/sync/engine.py: register_delivery (gates: registered source,
+  not suspended/retired/unavailable, seq must advance → else rejected with
+  reason; measures new/modified/unchanged/missing by digest — changed=False
+  ⇒ no_change, NO new generation) + apply_delivery (EDDiE CLI full pipeline
+  over merged candidate corpus → import_snapshot → run_extraction →
+  build_knowledge; mirror swapped ONLY after commit, so interrupted apply
+  leaves previous generation + mirror fully intact, retry via force_retry;
+  full-kind may retract missing, partial NEVER infers deletion).
+- CLI: sophie sync plan|apply|status (--source --delivery --seq --kind
+  --staging --actor). Verified end-to-end: plan 4-new → apply gen=1
+  facts_new=2156 extraction=completed → replay returns gen=1.
+- Tests: tests/test_sync.py 12 tests (plan measured, generation published,
+  duplicate=replay, unchanged=no generation, modified=only-that-file+new
+  generation, partial≠deletion, full missing→absent+retract, out-of-order
+  rejected, unregistered rejected, suspended/unavailable rejected,
+  interrupted apply recovers, status contract). SOPHiE 275 OK.
+- Gates: EvA 215 OK; evaluate 110/110 | abstain 15/15 | 0 disclosures on
+  gate fabric after in-place v5→v6 migration (v5 backup preserved).
+- EDU: EDDiE `--source` belongs AFTER the subcommand; `report --out` is a
+  DIRECTORY (glob newest eddie_report_*.json); source_register requires an
+  existing enterprise row (FK by design).

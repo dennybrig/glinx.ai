@@ -191,13 +191,18 @@ class RegistryTests(unittest.TestCase):
         con.commit()
         con.close()
         st = Store(v4)                       # opens -> migrates
+        from sophie.storage.db import SCHEMA_VERSION
         v = st.con.execute("PRAGMA user_version").fetchone()[0]
-        self.assertEqual(v, 5)
+        self.assertEqual(v, SCHEMA_VERSION)  # chained 4->5->6
         self.assertEqual(st.get_meta("keep"), "me")   # data untouched
         st.con.execute("INSERT INTO source_registration(enterprise_id,"
                        "source_key,name,source_type,registered_by,"
                        "registered_at) VALUES('SYN-MR','x','x',"
                        "'csv_dataset','human:a','2026-01-01')")  # new table works
+        st.con.execute("INSERT INTO sync_file_state(enterprise_id,"
+                       "source_key,rel_path,sha256,status,updated_at)"
+                       " VALUES('SYN-MR','x','a.csv','f','present',"
+                       "'2026-01-01')")      # v6 table works too
         st.con.close()
 
 

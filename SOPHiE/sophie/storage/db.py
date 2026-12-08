@@ -25,7 +25,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -343,12 +343,52 @@ CREATE INDEX IF NOT EXISTS ix_sourcereg_audit
   ON source_registry_audit(enterprise_id, source_key);
 """
 
-SCHEMA = SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4 + SCHEMA_V5
+SCHEMA_V6 = """
+-- CD4-004: knowledge synchronization. Deliveries are the unit of sync:
+-- an ordered (seq), identified (delivery_id), typed (full|partial)
+-- handoff of files for ONE registered source. The ledger makes sync
+-- idempotent (duplicate delivery_id -> replay, never re-apply),
+-- order-aware (seq must advance), and honest about what actually
+-- changed (digests vs last observed state). sync_file_state is the
+-- engine's mirror of 'what the source last delivered per file'.
+CREATE TABLE IF NOT EXISTS sync_delivery (
+  id INTEGER PRIMARY KEY,
+  enterprise_id TEXT NOT NULL,
+  source_key TEXT NOT NULL,
+  delivery_id TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('full','partial')),
+  status TEXT NOT NULL CHECK (status IN
+    ('planned','no_change','applied','failed','rejected')),
+  plan_json TEXT,
+  report_json TEXT,
+  generation INTEGER,
+  error TEXT,
+  created_at TEXT NOT NULL,
+  completed_at TEXT,
+  UNIQUE(enterprise_id, source_key, delivery_id)
+);
+CREATE TABLE IF NOT EXISTS sync_file_state (
+  enterprise_id TEXT NOT NULL,
+  source_key TEXT NOT NULL,
+  rel_path TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  size INTEGER,
+  status TEXT NOT NULL CHECK (status IN ('present','absent')),
+  first_delivery_id TEXT,
+  last_delivery_id TEXT,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY(enterprise_id, source_key, rel_path)
+);
+"""
+
+SCHEMA = SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4 + SCHEMA_V5 + SCHEMA_V6
 
 # Incremental migrations for EXISTING databases (a full SCHEMA script is
 # never replayed blindly: v1 databases must gain v2 objects in place).
 # MIGRATIONS is keyed by the SOURCE version it upgrades FROM.
-MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3, 3: SCHEMA_V4, 4: SCHEMA_V5}
+MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3, 3: SCHEMA_V4, 4: SCHEMA_V5,
+              5: SCHEMA_V6}
 
 
 class Store:

@@ -229,6 +229,36 @@ def cmd_build(args):
         store.close()
 
 
+def cmd_sync(args):
+    from .sync import SyncEngine
+    store = _open_store(args)
+    try:
+        eddie_bin = getattr(args, "eddie_bin", None) or str(
+            Path(__file__).resolve().parents[2] / "EDDiE" / "bin" / "eddie")
+        work_root = getattr(args, "work_root", None) or \
+            (Path(args.db).resolve().parent / "sync")
+        eng = SyncEngine(store, args.enterprise, eddie_bin=eddie_bin,
+                         mapping_path=Path(args.mapping
+                                          if hasattr(args, "mapping")
+                                          else DEFAULT_MAPPING),
+                         work_root=work_root)
+        if args.sync_cmd == "plan":
+            out = eng.register_delivery(
+                args.source, args.delivery, seq=args.seq, kind=args.kind,
+                staging_root=Path(args.staging), actor=args.actor)
+        elif args.sync_cmd == "apply":
+            out = eng.apply_delivery(args.source, args.delivery,
+                                     staging_root=Path(args.staging),
+                                     force_retry=args.force_retry)
+        else:  # status
+            out = eng.status(args.source)
+        bad = isinstance(out, dict) and out.get("status") in ("rejected",
+                                                              "failed")
+        return {"sync": out}, (4 if bad else 0)
+    finally:
+        store.con.close()
+
+
 def cmd_status(args):
     store = _open_store(args)
     try:
@@ -628,6 +658,36 @@ def build_parser():
                     help="extract files up to this size; larger → partial")
     common(sp)
     sp.set_defaults(fn=cmd_build)
+
+    sp = sub.add_parser("sync", help="knowledge synchronization (CD4-004):"
+                                     " plan|apply|status for registered"
+                                     " sources")
+    sync_sub = sp.add_subparsers(dest="sync_cmd", required=True)
+    sp_plan = sync_sub.add_parser("plan", help="register + diff a delivery")
+    sp_apply = sync_sub.add_parser("apply", help="apply a planned delivery")
+    sp_stat = sync_sub.add_parser("status", help="sync ledger status")
+    for x in (sp_plan, sp_apply):
+        x.add_argument("--source", required=True,
+                       help="registered source_key")
+        x.add_argument("--delivery", required=True,
+                       help="stable delivery id (idempotency key)")
+        x.add_argument("--staging", required=True,
+                       help="directory with the delivered files")
+        x.add_argument("--mapping", default=str(DEFAULT_MAPPING))
+        x.add_argument("--eddie-bin", default=None,
+                       help="path to the eddie CLI (default: sibling EDDiE)")
+        x.add_argument("--work-root", default=None,
+                       help="sync mirror root (default: <db-dir>/sync)")
+    sp_plan.add_argument("--seq", type=int, required=True,
+                         help="per-source delivery sequence (must advance)")
+    sp_plan.add_argument("--kind", choices=("full", "partial"),
+                         default="full")
+    sp_plan.add_argument("--actor", required=True,
+                         help="accountable principal registering delivery")
+    sp_apply.add_argument("--force-retry", action="store_true")
+    sp_stat.add_argument("--source", default=None)
+    common(sp)
+    sp.set_defaults(fn=cmd_sync)
 
     sp = sub.add_parser("status")
     common(sp)
