@@ -25,13 +25,28 @@ Subprocess only:
 - limits: 30 s per call, 8 MB response, parameters fail-fast bounded
   before invocation.
 
-## Allowed operations (17)
+## Allowed operations (22)
 
 capabilities, list_entities, get_entity, resolve_source_identifier,
 traverse, evidence, freshness, coverage, view_unresolved_references,
 view_customer_orders, view_order_total, view_order_invoice_trace,
-view_supplier_orders, view_product_inventory, and — since CD-002 —
-search_documents, view_document, view_candidates.
+view_supplier_orders, view_product_inventory, — since CD-002 —
+search_documents, view_document, view_candidates, — since CD-003 —
+metric_describe, metric_query, metric_compare, metric_snapshot,
+view_conflicts.
+
+`view_conflicts` (CD3-004) returns every key whose sources disagreed,
+with all competing claims, their systems and evidence rows, whether a
+configured enterprise rule decided the winner (`resolved: true`) or the
+conflict is open, and the machine-readable rationale. EvA renders these
+as "System A reports X. System B reports Y. A is preferred under the
+configured source-authority rule, but both assertions remain preserved."
+
+The authoritative list is `sophie.cli.ALLOWED_OPS` mirrored by
+`schema/sophie_eva_contract_v1.json`; the two are kept in lockstep by
+`tests/test_contract_drift.py` (EvA side) and
+`SOPHiE/tests/test_contract_sync.py` (SOPHiE side). A count in prose is
+never authoritative.
 
 Anything else — including `arbitrary_sql` (SOPHiE reports `false`),
 shell, file access — is rejected before invocation

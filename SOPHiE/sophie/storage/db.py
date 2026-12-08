@@ -25,7 +25,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -239,11 +239,37 @@ CREATE INDEX IF NOT EXISTS ix_embedding_ent
   ON passage_embedding(enterprise_id, provider);
 """
 
-SCHEMA = SCHEMA_V1 + SCHEMA_V2
+SCHEMA_V3 = """
+-- Evidence-weighted conflict management (CD3-004). Every (entity,attr)
+-- key whose usable assertions disagreed gets ONE resolution row per
+-- generation: the selected value, whether a configured rule actually
+-- decided it (resolved=0 means only source-order fell back — the
+-- conflict is OPEN), and the full machine-readable rationale with every
+-- competing claim and its provenance. Losing claims also persist as
+-- status='conflicted' fact rows; nothing is silently reconciled.
+CREATE TABLE IF NOT EXISTS conflict_resolution (
+  id                 INTEGER PRIMARY KEY,
+  enterprise_id      TEXT NOT NULL,
+  entity_id          INTEGER NOT NULL REFERENCES entity(id),
+  attr               TEXT NOT NULL,
+  winner_value_json  TEXT NOT NULL,
+  winner_evidence_id INTEGER,
+  resolved           INTEGER NOT NULL,
+  rationale_json     TEXT NOT NULL,
+  policy_digest      TEXT NOT NULL,
+  generation         INTEGER NOT NULL,
+  created_at         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_conflictres_scope
+  ON conflict_resolution(enterprise_id, entity_id, generation);
+"""
+
+SCHEMA = SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3
 
 # Incremental migrations for EXISTING databases (a full SCHEMA script is
 # never replayed blindly: v1 databases must gain v2 objects in place).
-MIGRATIONS = {1: SCHEMA_V2}
+# MIGRATIONS is keyed by the SOURCE version it upgrades FROM.
+MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3}
 
 
 class Store:

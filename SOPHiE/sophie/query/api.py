@@ -122,13 +122,16 @@ class QueryAPI(MetricsApiBase):
     # ---------- basic operations ------------------------------------------
     def capabilities(self) -> dict:
         return self._env("capabilities", {
-            "engine": "sophie", "operations": [
+            "engine": "sophie",            "operations": [
                 "list_entities", "get_entity", "resolve_source_identifier",
                 "traverse", "evidence", "freshness", "coverage",
                 "view_customer_orders", "view_product_inventory",
                 "view_supplier_orders", "view_order_invoice_trace",
                 "view_order_total", "view_unresolved_references",
-                "search_documents", "view_document", "view_candidates"],
+                "search_documents", "view_document", "view_candidates",
+                "view_conflicts",
+                "metric_describe", "metric_query", "metric_compare",
+                "metric_snapshot"],
             "limits": {"max_limit": MAX_LIMIT, "max_depth": MAX_DEPTH},
             "contract": "sophie_tool_spec_v1",
             "arbitrary_sql": False})
@@ -736,6 +739,95 @@ class QueryAPI(MetricsApiBase):
                           "no candidate is verified because a model found"
                           " it plausible; confirmation is an explicit"
                           " human decision (sophie decide)"])
+
+    def view_conflicts(self, entity_id: int | None = None,
+                       attr: str | None = None,
+                       limit: int = 50) -> dict:
+        """CD3-004 evidence-preserving conflict view: for every key whose
+        sources disagreed (latest build generation), show ALL competing
+        claims with provenance, the selected value, and either the rule
+        that decided it or an explicit UNRESOLVED verdict. Nothing here
+        is silently reconciled; conflicted claims never affect strict
+        calculations."""
+        limit = _bounded(limit, hi=200)
+        gen = self.store.con.execute(
+            "SELECT MAX(generation) g FROM conflict_resolution"
+            " WHERE enterprise_id=?", (self.ent,)).fetchone()["g"]
+        if gen is None:
+            return self._env("view_conflicts",
+                             {"total_conflicts": 0, "conflicts": []},
+                             "no_data",
+                             ["no conflicting assertions were observed in"
+                              " any build"])
+        where = " WHERE cr.enterprise_id=? AND cr.generation=?"
+        params: list = [self.ent, gen]
+        if entity_id is not None:
+            where += " AND cr.entity_id=?"
+            params.append(int(entity_id))
+        if attr:
+            where += " AND cr.attr=?"
+            params.append(attr)
+        total = self.store.con.execute(
+            f"SELECT COUNT(*) FROM conflict_resolution cr{where}",
+            params).fetchone()[0]
+        rows = self.store.con.execute(
+            "SELECT cr.*, e.etype, e.canonical_key, e.display_name"
+            f" FROM conflict_resolution cr JOIN entity e ON e.id=cr.entity_id"
+            f"{where} ORDER BY cr.entity_id, cr.attr LIMIT ?",
+            params + [limit]).fetchall()
+        out = []
+        for r in rows:
+            try:
+                rat = json.loads(r["rationale_json"])
+            except json.JSONDecodeError:
+                rat = {"steps": [], "claims": []}
+            claims = []
+            for c in rat.get("claims", []):
+                ev = self.store.con.execute(
+                    "SELECT rel_path, record_no FROM evidence WHERE id=?",
+                    (c.get("evidence_id"),)).fetchone() if c.get(
+                    "evidence_id") else None
+                claims.append({
+                    "value": json.loads(c["value_json"]),
+                    "system": c.get("system") or "unknown",
+                    "evidence_id": c.get("evidence_id"),
+                    "source": f"{ev['rel_path']}#row{ev['record_no']}"
+                    if ev else None,
+                    "effective_from": c.get("effective_from"),
+                    "selected": bool(c.get("selected"))})
+            cur = self.store.con.execute(
+                "SELECT value_json FROM fact WHERE entity_id=?"
+                " AND attr=? AND status='current'",
+                (r["entity_id"], r["attr"])).fetchone()
+            out.append({
+                "entity_id": r["entity_id"], "etype": r["etype"],
+                "canonical_key": r["canonical_key"],
+                "display_name": r["display_name"],
+                "attr": r["attr"],
+                "current_value": json.loads(cur["value_json"])
+                if cur else None,
+                "resolved": bool(r["resolved"]),
+                "policy_digest": r["policy_digest"],
+                "generation": r["generation"],
+                "verdict": ("preferred under a configured enterprise rule"
+                            if r["resolved"] else
+                            "UNRESOLVED: first-seen value retained for"
+                            " stability; every claim preserved"),
+                "rationale": rat.get("steps", []),
+                "claims": claims})
+        return self._env("view_conflicts",
+                         {"total_conflicts": total, "conflicts": out},
+                         "ok" if out else "no_data",
+                         ["resolved=1 only when a configured enterprise"
+                          " rule decided; resolved=0 means the conflict"
+                          " is open and the retained value is a"
+                          " determinism fallback, not a judgement",
+                          "conflicted (non-selected) claims are preserved"
+                          " with provenance but never used in strict"
+                          " calculations",
+                          "resolution reflects the conflict policy in"
+                          " effect at build time (policy_digest"
+                          " identifies it)"])
 
 
 def _bounded(v: int, lo: int = 1, hi: int = MAX_LIMIT) -> int:

@@ -23,6 +23,38 @@ from ..identity.resolution import IdentityService
 from ..normalization.rules import load_rules, normalize_field
 from ..ontology.loader import load_ontology, register_ontology
 
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _persist_resolution(store, enterprise_id, ent_id, attr, winner,
+                        winner_ev, decision, policy, gen):
+    """Persist the full machine-readable resolution for one conflicted
+    (entity,attr) key: selected value, whether a configured rule decided
+    it, the ordered rationale and EVERY competing claim with provenance.
+    Idempotent on (entity,attr,generation): a replay cannot duplicate."""
+    claims = []
+    for c in decision.claims:
+        claims.append({
+            "index": c.index,
+            "value_json": c.value_json,
+            "system": c.system,
+            "evidence_id": c.evidence_id,
+            "effective_from": c.effective_from,
+            "selected": c.index == decision.winner.index,
+        })
+    payload = {"steps": list(decision.rationale), "claims": claims}
+    store.con.execute(
+        "INSERT INTO conflict_resolution(enterprise_id,entity_id,attr,"
+        "winner_value_json,winner_evidence_id,resolved,rationale_json,"
+        "policy_digest,generation,created_at)"
+        " SELECT ?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM"
+        " conflict_resolution WHERE entity_id=? AND attr=? AND generation=?)",
+        (enterprise_id, ent_id, attr,
+         json.dumps(winner.value, ensure_ascii=False, default=str),
+         winner_ev, 1 if decision.resolved else 0,
+         json.dumps(payload, ensure_ascii=False),
+         policy.digest(), gen, store.now(), ent_id, attr, gen))
+
 
 def _get(payload: dict, col: str):
     """Resolve logical column: exact, or table./sheet. prefixed."""
@@ -112,6 +144,9 @@ def _do_build(store, snap, mapping, rules, ids, gen, stats, seen_facts, seen_rel
     sha_first: dict[str, str] = {}
     row_ctx: list = []
     asserts: dict[tuple[int, str], list] = {}
+    # CD3-004: per-evidence attribution for conflict assessment
+    system_of: dict[int, str] = {}
+    eff_at: dict[int, str | None] = {}
 
     for ds in datasets:
         rel = ds["rel_path"]
@@ -137,6 +172,10 @@ def _do_build(store, snap, mapping, rules, ids, gen, stats, seen_facts, seen_rel
         built_paths.add(rel)
         stats["datasets_built"] += 1
         system = dspec["system"]
+        # CD3-004: optional business-effective-date column for conflict
+        # assessment (comparable ISO dates ONLY; anything else stays
+        # UNKNOWN and is never silently ordered).
+        eff_col = dspec.get("effective_date_column")
         table_specs = dspec.get("table_entities") or [dict(dspec, table=None)]
         exclude = set(dspec.get("exclude_columns", []))
         for ts in table_specs:
@@ -165,6 +204,14 @@ def _do_build(store, snap, mapping, rules, ids, gen, stats, seen_facts, seen_rel
                 " VALUES(?,?,?,?,?,?,?,?, 'source_record')",
                 (ds["id"], rel, row["record_no"], f"{rel}#row{row['record_no']}",
                  ds["sha256"], "sophie-build/1.0", "build", store.now())).lastrowid
+            system_of[ev_id] = system
+            if eff_col:
+                raw_eff = _get(payload, eff_col)
+                eff_at[ev_id] = (
+                    raw_eff[:10] if isinstance(raw_eff, str)
+                    and _ISO_DATE.match(raw_eff.strip()) else None)
+            else:
+                eff_at[ev_id] = None
             row_ent: dict[tuple[str, str], int] = {}
             for ts_table, ts_system, especs in espec_lists:
                 if ts_table and not any(k.startswith(ts_table + ".")
@@ -215,29 +262,55 @@ def _do_build(store, snap, mapping, rules, ids, gen, stats, seen_facts, seen_rel
 
     # Resolve fact assertions deterministically BEFORE writing: within one
     # build, all sources for (entity,attr) are aggregated, a stable winner is
-    # chosen (first USABLE assertion in dataset/record order), and genuine
-    # disagreements are logged once per key — so identical inputs produce
-    # identical knowledge on every rebuild (no flip-flop supersessions).
+    # chosen and genuine disagreements are logged once per key — so identical
+    # inputs produce identical knowledge on every rebuild (no flip-flop
+    # supersessions). CD3-004: the winner is chosen by the evidence-weighted
+    # assessor under the ENTERPRISE-DECLARED conflict policy; with no policy
+    # configured the fallback is exactly the legacy rule (first usable
+    # assertion in source order) and the conflict is flagged UNRESOLVED.
+    from .conflicts import Claim, ConflictPolicy, assess
+    conflict_policy = ConflictPolicy.from_mapping(
+        mapping.get("conflict_policy"))
+    etype_of = {r["id"]: r["etype"] for r in store.con.execute(
+        "SELECT id, etype FROM entity")}
     for (ent_id, attr), vals in asserts.items():
         usable = [(v, e) for (v, e) in vals if v.status not in ("null", "empty")]
         distinct = {json.dumps(v.value, ensure_ascii=False, default=str)
                     for (v, _e) in usable}
         winner, winner_ev = usable[0] if usable else vals[0]
+        decision = None
+        if usable and len(distinct) > 1:
+            claims = [
+                Claim(i, json.dumps(v.value, ensure_ascii=False,
+                                    default=str), e,
+                      system_of.get(e), eff_at.get(e))
+                for i, (v, e) in enumerate(usable)]
+            decision = assess(claims, conflict_policy,
+                              f"{etype_of.get(ent_id, '?')}.{attr}")
+            winner, winner_ev = usable[decision.winner.index]
         if len(distinct) > 1:
             stats["facts_conflicted"] += 1
+            resolved = bool(decision and decision.resolved)
             store.con.execute(
                 "INSERT INTO error_log(enterprise_id,stage,rel_path,error_type,"
                 "message,created_at)"
                 " VALUES(?,'build',?,'fact_conflict',?,datetime('now'))",
                 (mapping["enterprise_id"], f"entity:{ent_id}:{attr}",
                  f"{len(usable)} assertions with {len(distinct)} distinct usable "
-                 f"values; first in source order retained: "
+                 f"values; {'resolved by configured rule' if resolved else 'UNRESOLVED - first in source order retained'}: "
                  f"{json.dumps(winner.value, ensure_ascii=False, default=str)[:80]!r}"))
+            if decision is not None:
+                _persist_resolution(store, mapping["enterprise_id"], ent_id,
+                                    attr, winner, winner_ev, decision,
+                                    conflict_policy, gen)
             # CD-03 record-level conflict traceability: persist the LOSING
             # assertions as status='conflicted' fact rows (with their own
             # provenance) so consumers can show BOTH competing claims and
-            # cite each — never silently discard a disagreement.
-            for lv, lev in usable[1:]:
+            # cite each — never silently discard a disagreement. Iterates
+            # ALL usable assertions (the policy winner need not be first
+            # in source order); same-value claims are agreement, not
+            # conflict.
+            for lv, lev in usable:
                 if json.dumps(lv.value, ensure_ascii=False,
                               default=str) == json.dumps(
                                   winner.value, ensure_ascii=False,

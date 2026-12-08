@@ -14,7 +14,7 @@
     "suppliers_for_product": {"args": {"part_no": "string"}, "tools": ["sophie.view_product_inventory"], "answer_kind": "list"},
     "entity_profile": {"args": {"source_system": "string", "id_type": "string", "raw_value": "string"}, "tools": ["sophie.resolve_source_identifier", "sophie.get_entity"], "answer_kind": "entity"},
     "unresolved_references": {"args": {"limit": "int?"}, "arg_defaults": {"limit": 50}, "tools": ["sophie.view_unresolved_references"], "answer_kind": "gaps"},
-    "conflicts_report": {"args": {}, "tools": ["sophie.view_unresolved_references"], "answer_kind": "conflicts"},
+    "conflicts_report": {"args": {}, "tools": ["sophie.view_conflicts", "sophie.view_unresolved_references"], "answer_kind": "conflicts"},
     "missing_information": {"args": {}, "tools": ["sophie.view_unresolved_references", "sophie.coverage"], "answer_kind": "missing"},
     "data_freshness": {"args": {}, "tools": ["sophie.freshness"], "answer_kind": "freshness"},
     "data_coverage": {"args": {}, "tools": ["sophie.coverage"], "answer_kind": "coverage"},

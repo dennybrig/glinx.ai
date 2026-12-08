@@ -79,8 +79,38 @@ definitions. No source fact declares a currency, so monetary metrics
 carry `currency=None` plus a standing limitation instead of an assumed
 unit. Ground truth reconciles against the raw corpus via
 `scripts/metrics_ground_truth.py`; the selection rule it validates is
-SOPHiE's documented first-seen winner (recency-weighted selection is
-CD3-004/005 scope).
+SOPHiE's documented default (first usable assertion in source order —
+recency- or authority-weighted selection now exists, but only under an
+explicitly configured `conflict_policy`, never by default).
+
+## Evidence-weighted conflict management (CD3-004)
+
+When sources disagree about `(entity, attr)`, SOPHiE preserves EVERY
+claim: the selected value becomes `status='current'`, every competing
+value persists as a `status='conflicted'` fact row with its own
+evidence, and one `conflict_resolution` row per key records the winner,
+the policy digest, a machine-readable rationale, and whether a
+configured rule actually decided it (`resolved`) or the conflict is
+OPEN (first-seen retained purely for determinism).
+
+Winner selection (`sophie/knowledge/conflicts.py`) runs ONLY under
+enterprise-declared policy — `conflict_policy` in the mapping file:
+
+- `attr_rules` — designate an authoritative system for `Etype.attr`
+- `system_authority` — per-system integer tiers
+- `order` — the precedence sequence itself is enterprise-configurable
+- built-in rules: `explicit_rule`, `source_authority`, `corroboration`
+  (independent-source support), `effective_date` (business dates only;
+  UNKNOWN is never assumed oldest), `observation_time`, and the final
+  `source_order` fallback which resolves NOTHING.
+
+Hard guarantees: no probabilities, no implicit authority (equal before
+the law unless configured), every step explained, and with NO policy
+configured the behavior is byte-identical to the legacy rule — so
+governance changes are always visible configuration, never silent code
+drift. Consumers read conflicts through the allowlisted
+`view_conflicts` op (EvA renders the mandated "System A reports X.
+System B reports Y. …both remain preserved." explanation from it).
 
 ## Layout
 

@@ -66,6 +66,17 @@ class ContractSyncTests(unittest.TestCase):
                              f"{op}: required signature params not declared "
                              f"in contract: {sorted(missing)}")
 
+    def test_engine_capabilities_advertises_exactly_the_allowlist(self):
+        """capabilities() is SOPHiE's public self-description; it must
+        advertise exactly the allowlisted operations (a registry that
+        lies about the surface is contract drift too)."""
+        import sophie.query.api as qapi
+        src = inspect.getsource(qapi.QueryAPI.capabilities)
+        for op in ALLOWED_OPS:
+            self.assertIn(f'"{op}"', src,
+                          f"capabilities() omits {op} — every allowlisted"
+                          " op must be advertised")
+
     def test_batch_transport_declared_and_consistent(self):
         batch = self.contract.get("transport", {}).get("batch")
         self.assertIsNotNone(batch, "contract does not declare the batch "

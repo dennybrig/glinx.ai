@@ -334,21 +334,59 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
             _src_ref("view_unresolved_references", execres, "gap ledger"))
     elif intent == "conflicts_report":
         d = core("s1")
-        n = d.get("conflicted_attributes")
-        ans["facts"].append({"claim": "conflicted attributes (count)",
-                             "value": n, "level": "verified_fact"})
-        ans["direct_answer"] = (
-            f"Hay {n} atributos con afirmaciones en conflicto. EvA no "
-            "elige un valor 'verdadero'; los conflictos se reportan por "
-            "entidad bajo consulta.") if locale == "es" else (
-            f"There are {n} conflicted attributes. EvA does not pick a "
-            "'true' value; conflicts are reported per entity on query "
-            "(get_entity.conflicting_facts).")
-        ans["limitations"].append(
-            "the current SOPHiE view exposes the conflicts COUNT and "
-            "gap samples; record-level competing assertions are visible "
-            "via entity_profile (interface limitation documented in "
-            "SECURITY/TOOL docs)")
+        conflicts = d.get("conflicts") or []
+        total = d.get("total_conflicts") or 0
+        if conflicts:
+            resolved_n = sum(1 for k in conflicts if k.get("resolved"))
+            ans["direct_answer"] = (
+                f"There are {total} keys with competing enterprise "
+                f"assertions ({resolved_n} preferred under a configured "
+                "rule; the rest UNRESOLVED). No value is proved truer: "
+                "every claim stays preserved with its provenance."
+            ) if locale == "en" else (
+                f"Hay {total} claves con afirmaciones empresariales en "
+                f"conflicto ({resolved_n} preferidas bajo una regla "
+                "configurada; las demás NO RESUELTAS). Ningún valor es "
+                "más verdadero: cada afirmación se conserva con su "
+                "procedencia."
+            )
+            for k in conflicts[:CAP]:
+                parts = []
+                for cl in k.get("claims", []):
+                    parts.append(
+                        f"{cl.get('system', '?')} reports "
+                        f"{cl.get('value')!r}"
+                        + (" [selected]" if cl.get("selected") else ""))
+                ent_label = (k.get('display_name')
+                             or k.get('canonical_key') or k.get('id'))
+                ans["conflicts"].append(
+                    f"{k.get('etype')} '{ent_label}' · {k.get('attr')}: "
+                    + "; ".join(parts) + f". {k.get('verdict', '')}")
+                for cl in k.get("claims", []):
+                    if isinstance(cl.get("evidence_id"), int):
+                        ans["evidence_refs"].append(
+                            {"kind": "evidence_id",
+                             "evidence_id": cl["evidence_id"],
+                             "supports": f"{k.get('etype')}:"
+                                         f"{k.get('attr')} claim by "
+                                         f"{cl.get('system')}"})
+            for lim in (R.get("s1") or {}).get("limitations") or []:
+                if lim not in ans["limitations"]:
+                    ans["limitations"].append(lim)
+        else:
+            n = (core("s2") or {}).get("conflicted_attributes")
+            ans["facts"].append({"claim": "conflicted attributes (count)",
+                                 "value": n, "level": "verified_fact"})
+            ans["direct_answer"] = (
+                f"There are {n} conflicted attributes on record, but no "
+                "conflict resolutions were recorded: this fabric "
+                "generation predates conflict tracking — rebuild it to "
+                "persist resolutions and rationales.") if locale == "en" \
+                else (
+                f"Hay {n} atributos en conflicto registrados, pero sin "
+                "resoluciones persistidas: esta generación de la malla "
+                "precede al seguimiento de conflictos; reconstrúyala "
+                "para registrarlas.")
     elif intent == "missing_information":
         gaps = core("s1").get("gaps_by_target_type") or {}
         rows = core("s2").get("rows") or []

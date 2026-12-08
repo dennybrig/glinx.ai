@@ -493,3 +493,46 @@ separate evidence class from deterministic results.
   ("fact surface SalesOrder.amount_total changed") → recomputed.
 - Gates: SOPHiE 182 OK, EvA 155 OK, evaluate 61/61 | abstain 10/10 |
   0 disclosures, metrics ground truth ALL MATCH, -X dev 0 warnings.
+
+### D-3.5 Evidence-weighted conflict management (cd3-06, CD3-004)
+- `sophie/knowledge/conflicts.py`: ordinal, explainable assessor. Rules:
+  explicit_rule (Etype.attr -> authoritative system), source_authority
+  (integer tiers), corroboration (independent-source support),
+  effective_date (UNKNOWN never assumed oldest — undated claims are
+  never ordered by date), observation_time, source_order (fallback that
+  resolves NOTHING). No probabilities anywhere. Policy strictly
+  validated (unknown rule/key/type -> PolicyError, fail fast).
+  NO policy configured == legacy first-seen byte-for-byte: governance
+  is visible configuration, never silent code drift.
+- Resolution is about VALUES, not claim rows: surviving claims agreeing
+  on one value = resolved; otherwise conflict stays OPEN and the
+  retained value is labeled a determinism fallback.
+- Schema v2->v3 (real migration): conflict_resolution table (winner,
+  winner evidence, resolved flag, full machine-readable rationale +
+  every claim with system/evidence/effective_from, policy digest,
+  generation). Losing claims keep persisting as status='conflicted'
+  fact rows (loop now covers ALL claims since policy winners need not
+  be first). error_log messages distinguish "resolved by configured
+  rule" from "UNRESOLVED".
+- New allowlisted op view_conflicts (allowlist/contract v1.3 == 22
+  ops; new drift test: capabilities() must advertise exactly the
+  allowlist — it had silently omitted the 4 metric ops).
+- EvA: conflicts_report intent now runs view_conflicts (was the v0
+  placeholder pointing at the gap ledger); answers render the mandated
+  explanation — "ERP-CSV reports 'DE' [selected]; ERP-SQLITE reports
+  'MX'. UNRESOLVED: … every claim preserved" — with per-claim
+  evidence_id citations (46 on the gate fabric) and governance
+  limitations carried from the envelope.
+- Tests +19 SOPHiE (assessor scenarios incl. conflicting timestamps,
+  equal tiers, missing effective dates, conflicting precedence orders
+  deciding differently, corroboration, explicit-rule inapplicability,
+  policy validation; two real builds proving default=unresolved-every-
+  thing and ERP-SQLITE authority policy flips+resolves country values
+  while strict inventory 32665 is untouched; no-invented-values audit)
+  +3 EvA e2e (EN+ES explanation, evidence citations, limitations).
+- Live proof on fresh fabric cd3c_svLU (schema v3): 40 resolutions all
+  resolved=0 under default policy; evaluate 61/61 | abstain 10/10 |
+  0 disclosures; metrics ground truth ALL MATCH; view_conflicts + EvA
+  ask demo above.
+- Gates: SOPHiE 202 OK, EvA 158 OK, -X dev 0 warnings. EDDiE untouched
+  this milestone (312 OK sk=18 at baseline; no EDDiE path changed).

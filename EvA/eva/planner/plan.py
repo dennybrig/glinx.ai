@@ -106,9 +106,16 @@ def build_plan(intent: str, args: dict) -> dict:
                     {"limit": int(a.get("limit", 50))}, [], "gaps")]
         obj = "Unresolved business references"
     elif intent == "conflicts_report":
-        steps = [_s("s1", "sophie.view_unresolved_references",
-                    {"limit": 50}, [], "conflicts")]
-        obj = "Conflicting facts in the knowledge fabric"
+        # CD3-004: SOPHiE now exposes evidence-weighted conflict
+        # resolutions; this replaces the v0 placeholder that pointed at
+        # the gap ledger (conflicts are NOT reference gaps).
+        steps = [
+            _s("s1", "sophie.view_conflicts", {"limit": 50},
+               [], "conflicts"),
+            _s("s2", "sophie.view_unresolved_references", {"limit": 1},
+               [], "ledger"),
+        ]
+        obj = "Conflicting enterprise assertions and how they are governed"
     elif intent == "data_freshness":
         steps = [_s("s1", "sophie.freshness", {}, [], "freshness")]
         obj = "Data freshness and snapshot identity"
