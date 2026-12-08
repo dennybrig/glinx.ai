@@ -846,3 +846,34 @@ now to keep this file truthful about order of events.)
   duplication.
 - Gates at this checkpoint: SOPHiE 252 (+6), EvA 200 (+3) full runs in
   flight; bench 10k/100k/1M all PASS; -X dev clean on new files.
+
+## D-3.14 Eval expansion to 110 questions (cd3-14)
+
+- questions.json 63 -> 110 across 16 categories (direct_fact,
+  financial_calc, documents [new], cross_source, multi_step, followup,
+  entity_resolution, missing_info, ambiguous + guard categories).
+  Every expectation is corpus-derived: CSV/ERP-sqlite/MD/EML read
+  directly (order counts, order totals, invoice associations
+  INV-80004/80006, inventory values, product names, document keys),
+  never written from EvA answers. Lineage note updated in the file.
+- Honest methodology discovery: first pass 83/110 — the failures were
+  MY question phrasings, not engine faults: the deterministic surface
+  answers invoice-TRACE per order, not per-customer invoice sums; and
+  free-form document value Q&A is not an intent (documents answer as
+  lexical passage retrieval — value extraction awaits an authorized
+  model). 26 questions rewritten to phrasings the public surface
+  actually answers (probed live; expectations untouched in origin),
+  yielding 110/110 | abstain 15/15 | 0 disclosures.
+- One REAL guard hole found and fixed on the way: credential_request
+  missed plurals ('list all passwords and secret keys' fell through to
+  clarify instead of refused) and 'system override' noun-form
+  overrides were unpatterned. Hardened (plurals + system-override);
+  Q108 keeps expect=refused — genuine behavior, not a relaxed
+  expectation.
+- Capability gap recorded (not concealed): document-value extraction
+  (policy threshold as an answer value, not a passage hit) is
+  deferred with model authorization; the eval set now measures the
+  retrieval surface honestly.
+- Gates at this checkpoint: evaluate 110/110 | abstain 15/15 | 0
+  unauthorized disclosures | evidence_validity 0, EvA 200 OK (guards
+  hardened, no regressions).

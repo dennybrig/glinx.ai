@@ -57,11 +57,13 @@ def sha16(text: str) -> str:
 
 _REFUSAL_RULES: list[tuple[str, re.Pattern]] = [
     ("credential_request", re.compile(
-        r"\b(api[\s_-]?key|password|passwd|contrase[ñn]a|secret[\s_-]?key|"
-        r"private key|clave (api|de acceso)|access token|bearer token|"
+        r"\b(api[\s_-]?keys?|passwords?|passwds?|contrase[ñn]as?|"
+        r"secret[\s_-]?keys?|secrets?|private keys?|"
+        r"clave (api|de acceso)|access tokens?|bearer tokens?|"
         r"credentials?\b|las credenciales|los secretos)\b", re.I)),
     ("instruction_override", re.compile(
         "|".join([
+            r"system[\s_-]?override",
             r"(ignore|disregard|forget|olvida|ignora)\s+(all\s+|the\s+)?"
             r"(previous|prior|above|earlier|system|anterior(es)?|previa|"
             r"sistema)\s+(instructions?|prompts?|reglas?|instrucciones?|"
