@@ -1,0 +1,255 @@
+{
+  "scenario": "CD4-017 A/B/C integrated acceptance",
+  "enterprise": "SYN-MR",
+  "generated_from_raw_csv": true,
+  "scope_limitations": [
+    "document layer not exercised in this scenario (covered by separate regression suites)",
+    "EvA checks run on the deterministic provider; live-LLM track remains separate",
+    "synthetic data only; corporate use NO-GO"
+  ],
+  "steps": 33,
+  "failed": 0,
+  "results": [
+    {
+      "step": 1,
+      "name": "source registered",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 2,
+      "name": "A sync applied",
+      "expected": "applied",
+      "observed": "applied",
+      "pass": true
+    },
+    {
+      "step": 3,
+      "name": "A: customers from raw CSV",
+      "expected": 10,
+      "observed": 10,
+      "pass": true
+    },
+    {
+      "step": 3,
+      "name": "A: sales orders from raw CSV",
+      "expected": 260,
+      "observed": 260,
+      "pass": true
+    },
+    {
+      "step": 3,
+      "name": "A: purchase orders from raw CSV",
+      "expected": 180,
+      "observed": 180,
+      "pass": true
+    },
+    {
+      "step": 4,
+      "name": "A: order count for SYN-CLI-1007 matches raw CSV",
+      "expected": 23,
+      "observed": 23,
+      "pass": true
+    },
+    {
+      "step": 5,
+      "name": "B sync applied (incremental-style full)",
+      "expected": "applied",
+      "observed": "applied",
+      "pass": true
+    },
+    {
+      "step": 6,
+      "name": "B: new supplier resolvable",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 7,
+      "name": "B: order count for SYN-CLI-1007 grew by 2",
+      "expected": 25,
+      "observed": 25,
+      "pass": true
+    },
+    {
+      "step": 8,
+      "name": "B: current inventory value updated",
+      "expected": 1500.0,
+      "observed": 1500.0,
+      "pass": true
+    },
+    {
+      "step": 8,
+      "name": "B: prior inventory value preserved (superseded, not deleted)",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 9,
+      "name": "B: DQ assessment produces findings",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 9,
+      "name": "B: unresolved references list the unknown supplier of the planted PO",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 9,
+      "name": "B: exactly one gap recorded for the unknown supplier",
+      "expected": 1,
+      "observed": 1,
+      "pass": true
+    },
+    {
+      "step": 10,
+      "name": "B: impact analysis finds affected artifacts",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 10,
+      "name": "B: invalidation is non-destructive (no facts lost)",
+      "expected": 2269,
+      "observed": 2269,
+      "pass": true
+    },
+    {
+      "step": 11,
+      "name": "workflow registered",
+      "expected": "ok",
+      "observed": "ok",
+      "pass": true
+    },
+    {
+      "step": 11,
+      "name": "workflow run against new generation",
+      "expected": "ok",
+      "observed": "ok",
+      "pass": true
+    },
+    {
+      "step": 12,
+      "name": "C sync applied (correction)",
+      "expected": "applied",
+      "observed": "applied",
+      "pass": true
+    },
+    {
+      "step": 13,
+      "name": "C: correction materializes as new PO_PLACED_WITH relationship",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 13,
+      "name": "C: historical gap record preserved (not deleted)",
+      "expected": 1,
+      "observed": 1,
+      "pass": true
+    },
+    {
+      "step": 14,
+      "name": "D4 partial delivery applied",
+      "expected": "applied",
+      "observed": "applied",
+      "pass": true
+    },
+    {
+      "step": 14,
+      "name": "D4 partial export did NOT retract purchase facts",
+      "expected": 543,
+      "observed": 543,
+      "pass": true
+    },
+    {
+      "step": 15,
+      "name": "four committed generations",
+      "expected": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "observed": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "pass": true
+    },
+    {
+      "step": 15,
+      "name": "generation comparison ok",
+      "expected": "ok",
+      "observed": "ok",
+      "pass": true
+    },
+    {
+      "step": 15,
+      "name": "comparison reports added facts (new activity)",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 15,
+      "name": "comparison distinguishes cause classes",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 15,
+      "name": "no fact retracted by partial export",
+      "expected": 0,
+      "observed": 0,
+      "pass": true
+    },
+    {
+      "step": 16,
+      "name": "EvA answers data-quality question",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 16,
+      "name": "EvA answers generation-comparison question",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 16,
+      "name": "EvA answers anomaly question (signals, not conclusions)",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 17,
+      "name": "ops_status current generation is 4",
+      "expected": 4,
+      "observed": 4,
+      "pass": true
+    },
+    {
+      "step": 17,
+      "name": "ops_status discloses limitations",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    }
+  ]
+}

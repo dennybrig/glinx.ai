@@ -304,9 +304,14 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
     # which carries the never-a-fraud-conclusion limitation).
     ("anomaly_report",
      [re.compile(r"(anomal(?:y|ies)|discrepanc(?:y|ies)|unusual "
-                 r"(?:records|transactions|activity))"),
+                 r"(?:records|transactions|activity)|unusual "
+                 r"[^.?;]{0,20}?\b(records|transactions|activit"
+                 r"(?:y|ies)))"),
+      re.compile(r"(needs? (?:human )?investigation|"
+                 r"requiring investigation)"),
       re.compile(r"(anomal[ií]as|discrepancias?|actividad inusual|"
-                 r"registros inusuales)")],
+                 r"registros inusuales|inusual[^.?;]{0,20}?"
+                 r"(registros|actividad))")],
      [], 34),
     # CD4-009: knowledge-generation comparison ("what changed since",
     # "compare generations"). Distinct from metric_period_comparison
