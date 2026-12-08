@@ -895,3 +895,77 @@ now to keep this file truthful about order of events.)
   human actions, CD-004 recommendations.
 - CD-003 engineering: COMPLETE. Corporate pilot still NO-GO (human
   OS-isolation + model authorization). GitHub not pushed.
+
+# CD-004 — Enterprise Knowledge Synchronization, Intelligence Quality, Operational Readiness
+
+Started 2026-12-08 (CST). Baseline HEAD `fcb88f7` (CD-003 close-out).
+Brief: 18 objectives (CD4-001..018); vertical-slice priority per §26.
+
+## CD4-001 Baseline reconciliation (DONE 2026-12-08)
+
+Reproduced on HEAD before touching code: SOPHiE 252 OK, EvA 200 OK,
+EDDiE 312 OK (sk=18), evaluate 110/110 | abstain 15/15 | 0 disclosures.
+All three CD reports + this PROGRESS reviewed; tree clean.
+
+CD-003 reconciliation: all 14 engineering objectives committed.
+Deferred BY DESIGN or BLOCKED ON HUMAN (not silently incomplete):
+document-value extraction + semantic embeddings + live-LLM eval (model
+authorization); cross-language retrieval (report-only); review-queue
+index (measured lever documented, no consumer yet); shared memory
+storage (deployment decision); OS isolation (pilot blocker, human).
+Honest framing adopted for CD-004: 110/110 measures the DETERMINISTIC
+surface, not unrestricted NL understanding -> CD4-002 restructures
+evaluation to make that machine-visible.
+
+Existing foundations CD-004 must build on (audited, do NOT duplicate):
+- source / source_snapshot (full|partial, corpus_digest, UNIQUE dedupe)
+  / dataset (per-file sha256) / ingestion_run / knowledge_generation
+  (building|committed|abandoned, UNIQUE(stage,generation)) — schema v4.
+- SOP-009 staged publication: build = ONE transaction, begin/commit/
+  abandon_generation; partial exports never retract (`absent_in_partial
+  _not_retracted`); retraction only for full snapshots.
+- store.fault("extract:*"/"build:commit") injection hooks already exist.
+- schema migration loop (PRAGMA user_version) — CD-004 tables land as v5.
+- Original 47 challenge questions survive verbatim in
+  EvA/scripts/extend_questions_cd314.py -> CD4-002 challenge track.
+- view_stale_dependencies (detection predicates) -> CD4-005 base.
+
+Prioritized register (order = §26; each = one gated commit):
+1. CD4-002 eval framework v2: 8 tracks, failure taxonomy (9 classes),
+   immutable manifest-hashed datasets, preserved challenge set with
+   honest per-question classification, per-category matrix report.
+2. CD4-003 source registry: versioned `source_registration` table +
+   source_register/source_update/source_list/source_get/source_status
+   ops + contract v1.8 + drift tests. Synthetic sources only.
+3. CD4-004 sync orchestration: sophie/sync/ — plan (manifest vs last
+   committed dataset digests -> new|modified|unchanged|missing),
+   apply (carry-forward extraction for unchanged, build one new
+   generation atomically), idempotency by digest, out-of-order +
+   interrupted + retry + rollback tests, never delete-on-absent for
+   partials, generation never exposed half-built, sync report.
+4. CD4-005 dependency model: `knowledge_dependency` registry +
+   generation-aware validity for analytical artifacts; conservative
+   invalidation documented; stale detection extended.
+5. CD4-006 DQ intelligence: `dq_rule` (versioned) + `dq_findings`,
+   deterministic rule packs, EvA questions ("what problems exist...").
+6. CD4-007 anomaly detection: rule-based, known-anomaly synthetic
+   scenario, precision/recall vs independent ground truth.
+7. CD4-008 analytical workflows: declarative versioned definitions
+   over allowlisted ops ONLY (no code), validate/execute/persist.
+8. CD4-009 longitudinal: generation_compare with activity-vs-coverage
+   attribution from sync lineage.
+9. CD4-010/011 org-memory (human-approved, audit) + ops status view.
+10. CD4-012/013 UI backend contracts doc + cross-engine drift extension.
+11. CD4-014/015/016 failure recovery, new-capability benches, security.
+12. CD4-017 integrated A/B/C acceptance; CD4-018 skills + report 004.
+
+Architectural decisions:
+- D-4.0 New tables via schema v5 additive migration; no v4 semantics
+  change. v1 eval set stays frozen as track 1; v2 lives alongside.
+- D-1 Sync reuses snapshot+generation machinery; incremental =
+  extraction carry-forward keyed by dataset sha256; knowledge truth
+  only ever flips at committed generations.
+- D-2 Every CD-004 op joins the allowlist/contract/drift triangle
+  before its milestone commit (27 -> grows per milestone).
+- D-3 Synthetic-only; fault injection uses store.fault() + private
+  scratch DBs; no real files, no new infra.
