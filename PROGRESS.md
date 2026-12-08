@@ -806,3 +806,43 @@ now to keep this file truthful about order of events.)
 - Gates at this checkpoint: SOPHiE 246 (+4), EvA contract sync/drift
   green at 27 ops (full runs in flight), -X dev 0 warnings, secret
   scan clean.
+
+## D-3.12 Bounded scale benchmarks 10k/100k/1M (cd3-12)
+
+- scripts/bench_scale.py: deterministic (seed 20261208) synthetic load
+  on the real Store schema; refuses to overwrite; bounded by args
+  (tier<=1M, iters<=2000). Six ops mirroring QueryAPI hot-path SQL.
+- Measured on this aarch64 box (reports/CD3-012_SCALE.md): indexed
+  lookups FLAT across 100x growth — 22 µs p95 at 1M entities (1.1 GB
+  DB, 4.0M rows loaded at 463k rows/s); FTS bm25 top-10 0.44 ms p95 at
+  300k passages. review_queue is a full scan by design (no status
+  index): linear 0.39→4.0→57.7 ms, under gate, with the index lever
+  and its cost written down BEFORE anyone claims a problem. RESULT:
+  PASS at all three tiers.
+
+## D-3.13 Security/isolation test expansion (cd3-13)
+
+- SOPHiE tests/test_security_expanded.py (6): cross-tenant id probes
+  inert on every new id-taking surface (get_entity, candidate_decide
+  leaves the foreign edge untouched, view_document, review queue
+  scoping); maintenance reports enterprise-scoped (revoking an ENT-B
+  entity never appears in ENT-A's stale report); SQLi payloads are
+  data (row counts invariant before/after across search/decide/list);
+  FTS syntax injection graceful, never broadens past the tenant;
+  hostile numerics bounded.
+- Hardened real gap found while writing it: document ingest followed
+  symlinked files (rglob+is_file follows symlinks) — a doc root could
+  be made to read files OUTSIDE the declared boundary. Now symlinks
+  are skipped, counted (symlinks_skipped) and disclosed in
+  limitations; test proves an escape.md symlink is neither ingested
+  nor searchable.
+- EvA tests/test_security_expanded.py (3): SQL/shell/FTS payload
+  questions through the in-process orchestrator AND the real bin/eva
+  subprocess — inert envelopes only, no Traceback, no PWNED* files,
+  fabric row counts invariant; a payload-prefixed question can never
+  produce MORE confidence than the plain one (verified-evidence-only
+  if it answers at all). Existing suites already cover memory
+  tenant isolation, envelope tampering and human-only guards — no
+  duplication.
+- Gates at this checkpoint: SOPHiE 252 (+6), EvA 200 (+3) full runs in
+  flight; bench 10k/100k/1M all PASS; -X dev clean on new files.

@@ -214,9 +214,18 @@ def ingest_documents(store, enterprise_id: str, root: str | Path,
     stats = {"ingested": 0, "updated": 0, "unchanged": 0, "skipped": 0,
              "missing_marked": 0, "passages": 0, "mentions_new": 0,
              "thread_edges_new": 0, "not_present_partial_export": 0,
+             "symlinks_skipped": 0,
              "limitations": []}
     seen_keys = set()
-    files = sorted(p for p in root.rglob("*") if p.is_file())
+    all_entries = sorted(root.rglob("*"))
+    syms = [p for p in all_entries if p.is_symlink()]
+    if syms:
+        stats["symlinks_skipped"] = len(syms)
+        stats["limitations"].append(
+            f"{len(syms)} symlink(s) under root ignored: documents"
+            " must be real files inside the declared ingest root"
+            " (symlinks can escape it)")
+    files = [p for p in all_entries if p.is_file() and not p.is_symlink()]
     for fp in files:
         rel = fp.relative_to(root).as_posix()
         if fp.name.startswith("_"):

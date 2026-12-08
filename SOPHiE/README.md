@@ -80,6 +80,13 @@ a governed, auditable lifecycle:
   dangerous classes (superseded-version vectors are no longer served by
   dense search — a bug this op's model exposed while being written).
 
+## Scale (CD3-012)
+
+`scripts/bench_scale.py` runs deterministic synthetic load (10k/100k/1M)
+against the real schema; measured ceilings and the honest reading —
+including the one linear path (review queue) and its deferred index
+lever — are in `reports/CD3-012_SCALE.md`. All three tiers PASS.
+
 ## Status (v0.1.0)
 
 - Synthetic development: GO (see `reports/SOPHiE_v0.1.0_ACCEPTANCE.md`)
