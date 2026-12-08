@@ -25,7 +25,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -289,12 +289,66 @@ CREATE INDEX IF NOT EXISTS ix_candrev_scope
   ON candidate_review(enterprise_id, action);
 """
 
-SCHEMA = SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4
+SCHEMA_V5 = """
+-- CD4-003: enterprise source registry. The durable answer to 'which
+-- information sources exist, who owns them, how much do we trust them,
+-- and when did we last see them'. Registration is an accountable act
+-- (registered_by mandatory); every change is an append-only audit row.
+-- The registry is the foundation for CD4-004 synchronization: sync
+-- only ever operates on REGISTERED sources.
+CREATE TABLE IF NOT EXISTS source_registration (
+  id INTEGER PRIMARY KEY,
+  enterprise_id TEXT NOT NULL REFERENCES enterprise(id),
+  source_key TEXT NOT NULL,          -- stable human-assigned identity
+  name TEXT NOT NULL,
+  source_type TEXT NOT NULL CHECK (source_type IN (
+    'filesystem_export','csv_dataset','spreadsheet','sqlite_database',
+    'email_archive','document_repository','erp_export','crm_export',
+    'database_live','api_live')),
+  business_function TEXT,            -- e.g. sales|purchasing|inventory|quality|documents
+  data_owner TEXT,                   -- accountable role/team (label, not credential)
+  responsible_department TEXT,
+  refresh_frequency TEXT,            -- e.g. daily|weekly|monthly|on_change|ad_hoc
+  access_scope TEXT NOT NULL DEFAULT 'local_synthetic',
+  authority INTEGER NOT NULL DEFAULT 50 CHECK (authority BETWEEN 0 AND 100),
+  coverage_from TEXT,                -- earliest business date evidence exists for
+  coverage_to TEXT,                  -- latest business date evidence exists for
+  last_observed_at TEXT,             -- last successful discovery observation
+  last_sync_at TEXT,                 -- last successful synchronization (CD4-004)
+  availability TEXT NOT NULL DEFAULT 'unknown'
+    CHECK (availability IN ('available','unavailable','unknown','deprecated')),
+  schema_version TEXT,               -- source-side schema label (opaque here)
+  dq_indicators_json TEXT,           -- latest data-quality summary (CD4-006 fills)
+  limitations_json TEXT,             -- declared known limitations (list)
+  status TEXT NOT NULL DEFAULT 'registered'
+    CHECK (status IN ('registered','active','suspended','retired')),
+  version INTEGER NOT NULL DEFAULT 1,
+  registered_by TEXT NOT NULL,
+  registered_at TEXT NOT NULL,
+  updated_at TEXT,
+  UNIQUE(enterprise_id, source_key)
+);
+CREATE INDEX IF NOT EXISTS ix_sourcereg_ent
+  ON source_registration(enterprise_id, status);
+CREATE TABLE IF NOT EXISTS source_registry_audit (
+  id INTEGER PRIMARY KEY,
+  enterprise_id TEXT NOT NULL,
+  source_key TEXT NOT NULL,
+  action TEXT NOT NULL,   -- registered|updated|status_changed|observed|synced
+  actor TEXT NOT NULL,
+  detail_json TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_sourcereg_audit
+  ON source_registry_audit(enterprise_id, source_key);
+"""
+
+SCHEMA = SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4 + SCHEMA_V5
 
 # Incremental migrations for EXISTING databases (a full SCHEMA script is
 # never replayed blindly: v1 databases must gain v2 objects in place).
 # MIGRATIONS is keyed by the SOURCE version it upgrades FROM.
-MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3, 3: SCHEMA_V4}
+MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3, 3: SCHEMA_V4, 4: SCHEMA_V5}
 
 
 class Store:

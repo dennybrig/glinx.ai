@@ -1013,3 +1013,38 @@ Architectural decisions:
 - Meaning: 110/110 is now explicitly framed — deterministic-surface
   correctness; genuine NL challenge coverage is 46.8% raw / 100% of
   claimed surface, machine-visible per category.
+
+## D-4.2 CD4-003 enterprise source registry
+
+- Schema v5 (additive): source_registration (stable source_key, type,
+  business function, owner/department, refresh frequency, access
+  scope, authority 0..100, coverage window, last_observed_at/
+  last_sync_at, availability, schema version, DQ indicators slot,
+  limitations, status lifecycle, optimistic version) +
+  source_registry_audit (append-only). v4->v5 in-place migration
+  proven by test (data preserved; new tables usable).
+- sophie/sources/registry.py + 5 QueryAPI ops (contract v1.8, 32 ops;
+  ALLOWED_OPS + capabilities list synced; drift tests green):
+  source_register / source_update / source_observation / source_get /
+  source_list.
+- Honesty/accountability rules enforced in code: closed vocabularies
+  (type/availability/status), authority bounded 0..100, source_key
+  pattern + structurally immutable identity, registered_by/changed_by
+  mandatory (never anonymous), duplicate registration refused (update
+  path instead), observations require registration, no credential-
+  shaped columns (schema-level test).
+- scripts/register_synthetic_sources.py registers the 6 real synthetic
+  corpus sources (ERP sales/purchasing, CFDI, inventory, ERP sqlite,
+  EN/ES documents repo) with declared authority/limitations; gate
+  fabric migrated and seeded (6 sources, v1 each).
+- Tests: tests/test_source_registry.py 11 tests (roundtrip/defaults,
+  vocab rejects, anonymous rejects, dup rejects, version+audit trail
+  ordering, observation timestamps, cross-enterprise isolation, status
+  lifecycle + persistence across reopen, no-secret-columns, v4->v5
+  migration).
+- Gates: SOPHiE 263 OK; EvA 215 OK (contract drift green at 32 ops);
+  evaluate 110/110 | 15/15 | 0 disclosures.
+- Contract param convention honored: explicit named parameters,
+  optionality in the type string (drift test enforces
+  params ⊆ signature — it caught my first draft; that is the
+  machinery working).

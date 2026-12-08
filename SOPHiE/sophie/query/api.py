@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import json
 
+from sophie.sources import registry
+
 from .metrics_api import MetricsApiBase
 
 MAX_LIMIT = 1000
@@ -133,6 +135,8 @@ class QueryAPI(MetricsApiBase):
                 "view_conflicts", "view_history",
                 "view_review_queue", "candidate_decide",
                 "view_stale_dependencies",
+                "source_register", "source_update", "source_observation",
+                "source_get", "source_list",
                 "metric_describe", "metric_query", "metric_compare",
                 "metric_snapshot"],
             "limits": {"max_limit": MAX_LIMIT, "max_depth": MAX_DEPTH},
@@ -721,6 +725,79 @@ class QueryAPI(MetricsApiBase):
             "results": results},
             "ok" if results else "no_data", limitations)
         return env
+
+    # ---------- source registry (CD4-003) ----------------------------------
+    def source_register(self, source_key: str, name: str, source_type: str,
+                        registered_by: str, *,
+                        business_function: str | None = None,
+                        data_owner: str | None = None,
+                        responsible_department: str | None = None,
+                        refresh_frequency: str | None = None,
+                        access_scope: str = "local_synthetic",
+                        authority: int = 50,
+                        coverage_from: str | None = None,
+                        coverage_to: str | None = None,
+                        schema_version: str | None = None,
+                        limitations: list | None = None) -> dict:
+        """Register an enterprise information source (versioned, audited).
+
+        Metadata only — never credentials, connection strings or file
+        contents. registered_by is mandatory: registration is never
+        anonymous."""
+        payload = {"source_key": source_key, "name": name,
+                   "source_type": source_type,
+                   "business_function": business_function,
+                   "data_owner": data_owner,
+                   "responsible_department": responsible_department,
+                   "refresh_frequency": refresh_frequency,
+                   "access_scope": access_scope, "authority": authority,
+                   "coverage_from": coverage_from,
+                   "coverage_to": coverage_to,
+                   "schema_version": schema_version,
+                   "limitations": limitations}
+        ok, res = registry.register(self.store, self.ent, payload,
+                                    registered_by=registered_by)
+        if not ok:
+            return self._env("source_register", res, status="error",
+                             limitations=["closed vocabulary; accountable"
+                                          " principal required"])
+        return self._env("source_register", res)
+
+    def source_update(self, source_key: str, changed_by: str,
+                      **changes) -> dict:
+        ok, res = registry.update(self.store, self.ent, source_key,
+                                  changes, changed_by=changed_by)
+        if not ok:
+            return self._env("source_update", res, status="error")
+        return self._env("source_update", res)
+
+    def source_observation(self, source_key: str, kind: str, actor: str,
+                           availability: str | None = None,
+                           detail: dict | None = None) -> dict:
+        ok, res = registry.observe(self.store, self.ent, source_key,
+                                   kind=kind, actor=actor,
+                                   availability=availability,
+                                   detail=detail)
+        if not ok:
+            return self._env("source_observation", res, status="error")
+        return self._env("source_observation", res)
+
+    def source_get(self, source_key: str) -> dict:
+        row = registry.get(self.store, self.ent, source_key)
+        if row is None:
+            return self._no_data("source_get",
+                                 f"source {source_key!r} not registered")
+        return self._env("source_get", {"source": row})
+
+    def source_list(self, status: str | None = None,
+                    availability: str | None = None) -> dict:
+        rows = registry.list_sources(self.store, self.ent, status=status,
+                                     availability=availability)
+        return self._env("source_list",
+                         {"sources": rows, "count": len(rows)},
+                         limitations=["registry lists declared metadata;"
+                                      " availability reflects the last"
+                                      " recorded observation"])
 
     def view_stale_dependencies(self, sample_limit: int = 10) -> dict:
         """Incremental maintenance surface (CD3-011): report derived

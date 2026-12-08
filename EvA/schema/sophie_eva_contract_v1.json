@@ -1,6 +1,6 @@
 {
  "name": "sophie_eva_contract",
- "version": "1.7",
+ "version": "1.8",
  "description": "How EvA consumes SOPHiE through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All runtime transport is subprocess invocation of `bin/sophie query` (or `bin/sophie batch`) with --json; envelopes are validated against this contract before any consumer sees them. Contract↔implementation drift is checked automatically by EvA/tests/test_contract_drift.py and SOPHiE/tests/test_contract_sync.py.",
  "transport": {
   "kind": "subprocess-cli",
@@ -378,6 +378,87 @@
     "gaps_by_target_type": "object",
     "conflicted_attributes": "int",
     "samples": "list"
+   }
+  },
+  "source_register": {
+   "params": {
+    "source_key": "string",
+    "name": "string",
+    "source_type": "string (closed vocab: csv_dataset|erp_export|...)",
+    "registered_by": "string (mandatory; never anonymous)",
+    "business_function": "string|null",
+    "data_owner": "string|null",
+    "responsible_department": "string|null",
+    "refresh_frequency": "string|null",
+    "access_scope": "string",
+    "authority": "int 0..100",
+    "coverage_from": "string|null",
+    "coverage_to": "string|null",
+    "schema_version": "string|null",
+    "limitations": "list[string]"
+   },
+   "data": {
+    "source_key": "string",
+    "version": "int"
+   },
+   "notes": "metadata only; no credentials/connection strings; closed vocabularies"
+  },
+  "source_update": {
+   "params": {
+    "source_key": "string",
+    "changed_by": "string (mandatory)"
+   },
+   "data": {
+    "source_key": "string",
+    "version": "int (incremented)"
+   },
+   "notes": "source_key identity immutable; every edit appends source_registry_audit",
+   "updatable_fields": [
+    "name",
+    "source_type",
+    "business_function",
+    "data_owner",
+    "responsible_department",
+    "refresh_frequency",
+    "access_scope",
+    "authority",
+    "coverage_from",
+    "coverage_to",
+    "schema_version",
+    "limitations",
+    "availability",
+    "status"
+   ]
+  },
+  "source_observation": {
+   "params": {
+    "source_key": "string",
+    "kind": "discovery|sync",
+    "actor": "string",
+    "availability": "string|null (closed vocab)",
+    "detail": "object|null"
+   },
+   "data": {
+    "last_observed_at|last_sync_at": "ISO8601 UTC"
+   },
+   "notes": "observations require prior registration"
+  },
+  "source_get": {
+   "params": {
+    "source_key": "string"
+   },
+   "data": {
+    "source": "object (full registration)"
+   }
+  },
+  "source_list": {
+   "params": {
+    "status": "string|null (closed vocab)",
+    "availability": "string|null (closed vocab)"
+   },
+   "data": {
+    "sources": "list",
+    "count": "int"
    }
   }
  },

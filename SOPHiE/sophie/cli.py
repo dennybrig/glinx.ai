@@ -301,6 +301,8 @@ ALLOWED_OPS = {"capabilities", "list_entities", "get_entity",
                "view_document", "view_candidates", "view_conflicts",
                "view_history", "view_review_queue", "candidate_decide",
                "view_stale_dependencies",
+               "source_register", "source_update", "source_observation",
+               "source_get", "source_list",
                "metric_describe",
                "metric_query", "metric_compare", "metric_snapshot"}
 
