@@ -112,6 +112,41 @@ drift. Consumers read conflicts through the allowlisted
 `view_conflicts` op (EvA renders the mandated "System A reports X.
 System B reports Y. …both remain preserved." explanation from it).
 
+## Temporal enterprise knowledge (CD3-005)
+
+Facts carry TWO separate time axes; the engine never substitutes one
+for the other:
+
+* **Business valid time** — `effective_from` / `effective_to`. Populated
+  only where a dataset declares `"effective_date_column"` in the
+  mapping (currently `ERP/Maestros/clientes_master.csv` →
+  `alta_fecha`, `Inventario/inventario_actual.csv` →
+  `ultimo_movimiento_fecha`). NULL means
+  UNKNOWN — a source that never said WHEN something was so is never
+  silently credited with ingestion time.
+* **Transaction time** — `generation`, `observed_at` and the
+  generation's `committed_at`: when GLINX recorded it.
+
+Semantics (deliberate, conservative):
+
+* Current state stays **current-by-arrival**: metrics never silently
+  reorder, so governed numbers remain stable.
+* A record that arrives NOW with an effective date EARLIER than the
+  value it replaces is logged as a `late_arriving_fact` anomaly in the
+  error ledger — visible, never hidden.
+* Superseded and conflicted assertions are preserved forever; history
+  is a timeline, not a rewrite.
+* `view_history` (allowlisted op) answers BOTH kinds of historical
+  question separately: `as_of=<date>` → the value that HELD on that
+  business date (latest effective assertion covering it, or an honest
+  UNKNOWN/none with a stated basis); `as_of_observed=<timestamp>` →
+  what GLINX KNEW at that moment. The gap between the two answers is
+  exactly the late-arriving-record story.
+* Effective-date precedence in conflict resolution is part of the
+  conflict-policy pipeline and is only active when a policy is
+  configured; with no policy the legacy first-in-source-order fallback
+  applies, byte-for-byte.
+
 ## Layout
 
 ```

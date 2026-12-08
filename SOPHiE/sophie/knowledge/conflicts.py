@@ -62,7 +62,11 @@ class ConflictPolicy:
     @classmethod
     def from_mapping(cls, raw: dict | None) -> "ConflictPolicy":
         if raw is None:
-            return cls()
+            # NO policy: legacy source-order fallback, NO rules active.
+            # Governance (including business-effective-date precedence)
+            # is opted into by declaring a policy — even an empty `{}`
+            # — never assumed.
+            return cls(order=("source_order",))
         if not isinstance(raw, dict):
             raise PolicyError("conflict_policy must be an object")
         unknown = set(raw) - {"order", "system_authority", "attr_rules"}

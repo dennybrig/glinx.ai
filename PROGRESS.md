@@ -536,3 +536,51 @@ separate evidence class from deterministic results.
   ask demo above.
 - Gates: SOPHiE 202 OK, EvA 158 OK, -X dev 0 warnings. EDDiE untouched
   this milestone (312 OK sk=18 at baseline; no EDDiE path changed).
+
+### D-3.6 Temporal enterprise knowledge (cd3-07, CD3-005)
+
+- Bitemporal model shipped where justified by actual source information:
+  business valid time (effective_from/effective_to, populated ONLY for
+  datasets declaring "effective_date_column" in the mapping —
+  clientes_master.alta_fecha, inventario_actual.ultimo_movimiento_fecha)
+  strictly separated from transaction time (generation, observed_at,
+  knowledge_generation.committed_at). NULL effective time = UNKNOWN,
+  never substituted with ingestion time (regression-tested).
+- Current-by-arrival semantics KEPT: supersede order unchanged, so all
+  governed metric numbers stay byte-stable (verified: GT ALL MATCH and
+  strict inventory 32665 after the change).
+- Late-arriving records (arrival now, effective earlier than the value
+  they replace) are logged as error_log type 'late_arriving_fact' with
+  both dates quoted — anomaly visible, history answers along both axes,
+  current state never silently reordered.
+- view_history op (allowlisted; contract v1.4, 23 ops): per-attribute
+  timeline (value, status, generation, recorded_at, observed_at,
+  effective_from/to, supersedes chain, evidence source) + two separate
+  historical answers: as_of=<ISO date> → value that HELD on the
+  business date (latest covering effective assertion; honest
+  none/UNKNOWN with stated basis) and as_of_observed=<ISO timestamp> →
+  what GLINX KNEW at that moment. Enterprise-scoped (cross-scope ids
+  return identical no_data).
+- Policy semantics tightened while here: from_mapping(None) now means
+  NO rules (pure legacy source-order). Declaring any conflict_policy —
+  even {} — opts into the full rule pipeline (explicit_rule →
+  source_authority → corroboration → effective_date → observation_time
+  → source_order). Previously an absent policy still enabled rules,
+  which contradicted the "no policy = byte-identical legacy" guarantee
+  the moment a dataset declared an effective date.
+- Tests +8 SOPHiE (effective-date stamping from declared column;
+  undeclared sources stay UNKNOWN on both query axes; two-generation
+  supersession with chain + both business dates visible; late arrival
+  logged + current-by-arrival preserved + per-date answers correct on
+  both sides of the late record; transaction-time "what we knew then";
+  invalid as_of refused; scope isolation) +1 policy-legacy unit test.
+- Gates at this checkpoint (all re-run AFTER cd3-06+cd3-07 changes):
+  SOPHiE 211 OK; EvA 158 OK; EDDiE 312 OK (sk=18); evaluate on fresh
+  schema-v3 fabric WITH docs: 61/61 | abstain 10/10 | 0 disclosures;
+  metrics ground truth ALL MATCH; probes 19/19 + gaps 61/61 + EvA
+  cross-source 9/9 on a dedicated fresh fabric; contract sync 6 OK
+  (23 ops v1.4); -X dev 0 warnings.
+- Note for report 003: evaluate MUST run on a fabric that also got
+  `sophie docs ingest` — a build-only fabric legitimately answers the
+  6 document-grounded questions no_data (55/61 observed exactly this
+  way; not a regression).

@@ -317,9 +317,11 @@ def _do_build(store, snap, mapping, rules, ids, gen, stats, seen_facts, seen_rel
                                   default=str):
                     continue  # same value, different source: not a conflict
                 _persist_conflicted(store, mapping["enterprise_id"],
-                                    ent_id, attr, lv, gen, lev)
+                                    ent_id, attr, lv, gen, lev,
+                                    effective_from=eff_at.get(lev))
         _store_fact(store, mapping["enterprise_id"], ent_id, attr, winner,
-                    gen, winner_ev, stats, seen_facts)
+                    gen, winner_ev, stats, seen_facts,
+                    effective_from=eff_at.get(winner_ev))
 
     # PASS 2 — relationship rules, after ALL entities exist (dataset order
     # must not decide whether a cross-file join resolves).
@@ -436,7 +438,8 @@ def _apply_rule(store, enterprise_id, rule, payload, row, row_ent, ev_id, gen,
     seen_rels.add(key)
 
 
-def _persist_conflicted(store, enterprise_id, ent_id, attr, nv, gen, ev_id):
+def _persist_conflicted(store, enterprise_id, ent_id, attr, nv, gen, ev_id,
+                        effective_from=None):
     """Retain a losing (non-selected) assertion as a status='conflicted'
     fact row with its own provenance. Idempotent on
     (entity, attr, generation, value): a resume/replay cannot duplicate
@@ -446,17 +449,17 @@ def _persist_conflicted(store, enterprise_id, ent_id, attr, nv, gen, ev_id):
     store.con.execute(
         "INSERT INTO fact(enterprise_id,entity_id,attr,value_json,value_type,"
         " unit,currency,transform,value_status,status,generation,provenance_id,"
-        " observed_at)"
-        " SELECT ?,?,?,?,?,?,?,?,?, 'conflicted',?,?,?"
+        " observed_at,effective_from)"
+        " SELECT ?,?,?,?,?,?,?,?,?, 'conflicted',?,?,?,?"
         " WHERE NOT EXISTS (SELECT 1 FROM fact WHERE entity_id=? AND attr=?"
         " AND status='conflicted' AND generation=? AND value_json=?)",
         (enterprise_id, ent_id, attr, value_json, nv.value_type, nv.unit,
          nv.currency, nv.transform, nv.status, gen, ev_id, store.now(),
-         ent_id, attr, gen, value_json))
+         effective_from, ent_id, attr, gen, value_json))
 
 
 def _store_fact(store, enterprise_id, ent_id, attr, nv, gen, ev_id, stats,
-                seen_facts):
+                seen_facts, effective_from=None):
     key = (ent_id, attr)
     seen_facts.add(key)
     value_json = json.dumps(nv.value, ensure_ascii=False, default=str)
@@ -488,23 +491,43 @@ def _store_fact(store, enterprise_id, ent_id, attr, nv, gen, ev_id, stats,
                                     nv, gen, ev_id)
             return
         # changed across generations, or filling a previously-null fact → supersede
+        # CD3-005 bitemporal honesty: a LATE-ARRIVING record (earlier
+        # business effective date than the value it replaces) is logged
+        # as an anomaly; current-by-arrival semantics are kept (metrics
+        # stable), history answers correctly along BOTH time axes.
+        if effective_from and cur["id"]:
+            cur_eff = store.con.execute(
+                "SELECT effective_from FROM fact WHERE id=?",
+                (cur["id"],)).fetchone()["effective_from"]
+            if cur_eff and effective_from < cur_eff:
+                store.con.execute(
+                    "INSERT INTO error_log(enterprise_id,stage,rel_path,"
+                    "error_type,message,created_at)"
+                    " VALUES(?,'build',?,'late_arriving_fact',?,"
+                    "datetime('now'))",
+                    (enterprise_id, f"entity:{ent_id}:{attr}",
+                     f"newer arrival has business effective date "
+                     f"{effective_from} earlier than superseded value's "
+                     f"{cur_eff}; retained as current by arrival, both "
+                     f"visible in view_history"))
         store.con.execute("UPDATE fact SET status='superseded' WHERE id=?",
                           (cur["id"],))
         store.con.execute(
             "INSERT INTO fact(enterprise_id,entity_id,attr,value_json,value_type,"
             " unit,currency,transform,value_status,status,generation,provenance_id,"
-            " observed_at,supersedes_id) VALUES(?,?,?,?,?,?,?,?,?, 'current',?,?,?,?)",
+            " observed_at,supersedes_id,effective_from) VALUES(?,?,?,?,?,?,?,?,?, 'current',?,?,?,?,?)",
             (enterprise_id, ent_id, attr, value_json, nv.value_type, nv.unit,
              nv.currency, nv.transform, nv.status, gen, ev_id, store.now(),
-             cur["id"]))
+             cur["id"], effective_from))
         stats["facts_superseded"] += 1
     else:
         store.con.execute(
             "INSERT INTO fact(enterprise_id,entity_id,attr,value_json,value_type,"
             " unit,currency,transform,value_status,status,generation,provenance_id,"
-            " observed_at) VALUES(?,?,?,?,?,?,?,?,?, 'current',?,?,?)",
+            " observed_at,effective_from) VALUES(?,?,?,?,?,?,?,?,?, 'current',?,?,?,?)",
             (enterprise_id, ent_id, attr, value_json, nv.value_type, nv.unit,
-             nv.currency, nv.transform, nv.status, gen, ev_id, store.now()))
+             nv.currency, nv.transform, nv.status, gen, ev_id, store.now(),
+             effective_from))
         stats["facts_new"] += 1
 
 

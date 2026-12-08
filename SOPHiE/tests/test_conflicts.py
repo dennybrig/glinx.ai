@@ -37,9 +37,17 @@ def c(index, value, system=None, eff=None, obs=None, ev=None):
 
 
 class AssessorPolicyValidationTests(unittest.TestCase):
-    def test_empty_policy_is_legal_and_matches_legacy(self):
-        p = ConflictPolicy.from_mapping(None)
+    def test_empty_policy_is_legal_and_enables_the_rule_pipeline(self):
+        p = ConflictPolicy.from_mapping({})
         self.assertEqual(p.order[0], "explicit_rule")
+
+    def test_no_policy_means_legacy_source_order_only(self):
+        p = ConflictPolicy.from_mapping(None)
+        self.assertEqual(p.order, ("source_order",))
+        d = assess([c(0, "old", "S1", eff="2024-01-01"),
+                    c(1, "new", "S2", eff="2025-01-01")], p)
+        self.assertFalse(d.resolved)
+        self.assertEqual(json.loads(d.winner.value_json), "old")
 
     def test_unknown_rule_or_key_or_type_refused(self):
         with self.assertRaises(PolicyError):

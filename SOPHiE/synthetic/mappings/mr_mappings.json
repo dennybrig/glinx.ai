@@ -15,6 +15,7 @@
   },
   "datasets": [
     {"rel_path": "ERP/Maestros/clientes_master.csv", "system": "ERP-CSV",
+     "effective_date_column": "alta_fecha",
      "entities": [{"type": "Customer", "id_from": ["cliente_id"], "display": "razon_social",
                    "attrs": {"ciudad": "city", "email_contacto": "email",
                               "telefono": "phone", "alta_fecha": "registration_date"}}]},
@@ -42,6 +43,7 @@
                    "attrs": {"fecha_orden": "order_date",
                               "importe_total": "amount_total", "status": "status"}}]},
     {"rel_path": "Inventario/inventario_actual.csv", "system": "ERP-CSV",
+     "effective_date_column": "ultimo_movimiento_fecha",
      "entities": [
        {"type": "Warehouse", "id_from": ["warehouse_id"], "display": "warehouse_id"},
        {"type": "InventoryRecord", "id_from": ["warehouse_id", "part_no"],

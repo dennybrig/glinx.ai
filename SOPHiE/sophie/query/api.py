@@ -129,7 +129,7 @@ class QueryAPI(MetricsApiBase):
                 "view_supplier_orders", "view_order_invoice_trace",
                 "view_order_total", "view_unresolved_references",
                 "search_documents", "view_document", "view_candidates",
-                "view_conflicts",
+                "view_conflicts", "view_history",
                 "metric_describe", "metric_query", "metric_compare",
                 "metric_snapshot"],
             "limits": {"max_limit": MAX_LIMIT, "max_depth": MAX_DEPTH},
@@ -739,6 +739,145 @@ class QueryAPI(MetricsApiBase):
                           "no candidate is verified because a model found"
                           " it plausible; confirmation is an explicit"
                           " human decision (sophie decide)"])
+
+    def view_history(self, entity_id: int, attr: str | None = None,
+                     as_of: str | None = None,
+                     as_of_observed: str | None = None,
+                     limit: int = 100) -> dict:
+        """CD3-005 bitemporal entity history.
+
+        Time axes kept strictly separate:
+          effective_from/to  business valid time (when it WAS so) —
+                             known only where the source dataset
+                             declares an effective-date column;
+                             NULL = UNKNOWN, never assumed
+          generation/observed_at/committed_at  transaction time (when
+                             GLINX recorded it) — never substituted
+                             for effective time
+
+        as_of (ISO date): the value that HELD on that business date.
+        as_of_observed (ISO timestamp): what GLINX KNEW at that moment.
+        Both answers, when requested, are reported separately — the
+        difference between them is exactly the late-arriving-record
+        story."""
+        import re as _re
+        if as_of and not _re.match(r"^\d{4}-\d{2}-\d{2}$", as_of):
+            raise ValueError("as_of must be an ISO date YYYY-MM-DD")
+        if as_of_observed and not _re.match(
+                r"^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}", as_of_observed):
+            raise ValueError("as_of_observed must be an ISO timestamp")
+        limit = _bounded(limit, hi=500)
+        ent = self.store.con.execute(
+            "SELECT id, etype, canonical_key, display_name FROM entity"
+            " WHERE enterprise_id=? AND id=?", (self.ent, int(entity_id))
+        ).fetchone()
+        if not ent:
+            return self._env("view_history",
+                             {"entity": None, "attributes": []}, "no_data",
+                             ["entity not found in this enterprise scope"])
+        where = "f.enterprise_id=? AND f.entity_id=?"
+        params: list = [self.ent, int(entity_id)]
+        if attr:
+            where += " AND f.attr=?"
+            params.append(attr)
+        rows = self.store.con.execute(
+            "SELECT f.id, f.attr, f.value_json, f.status, f.generation,"
+            " f.observed_at, f.effective_from, f.effective_to,"
+            " f.supersedes_id, f.provenance_id,"
+            " g.committed_at AS gen_committed_at,"
+            " e.rel_path, e.record_no"
+            " FROM fact f"
+            " LEFT JOIN knowledge_generation g"
+            "   ON g.stage='build' AND g.generation=f.generation"
+            " LEFT JOIN evidence e ON e.id=f.provenance_id"
+            f" WHERE {where} ORDER BY f.attr, f.generation, f.id"
+            " LIMIT ?", params + [limit]).fetchall()
+        if not rows:
+            return self._env("view_history",
+                             {"entity": dict(ent), "attributes": []},
+                             "no_data",
+                             ["no facts recorded for this entity/attr"])
+        by_attr: dict[str, list] = {}
+        for r in rows:
+            by_attr.setdefault(r["attr"], []).append(r)
+        out_attrs = []
+        for a, rs in sorted(by_attr.items()):
+            entries = [{
+                "value": json.loads(r["value_json"]),
+                "status": r["status"],
+                "generation": r["generation"],
+                "recorded_at": r["gen_committed_at"],
+                "observed_at": r["observed_at"],
+                "effective_from": r["effective_from"],
+                "effective_to": r["effective_to"],
+                "supersedes_fact_id": r["supersedes_id"],
+                "evidence_id": r["provenance_id"],
+                "source": f"{r['rel_path']}#row{r['record_no']}"
+                if r["rel_path"] else None} for r in rs]
+            node = {"attr": a, "timeline": entries}
+            if as_of:
+                dated = [r for r in rs if r["effective_from"]]
+                valid = [r for r in dated
+                         if r["effective_from"] <= as_of
+                         and (not r["effective_to"]
+                              or r["effective_to"] > as_of)]
+                if valid:
+                    best = max(valid, key=lambda r: r["effective_from"])
+                    node["valid_on_business_date"] = {
+                        "as_of": as_of,
+                        "value": json.loads(best["value_json"]),
+                        "effective_from": best["effective_from"],
+                        "basis": "business effective time"}
+                elif dated:
+                    node["valid_on_business_date"] = {
+                        "as_of": as_of, "value": None,
+                        "basis": "all assertions for this attribute carry"
+                                 " effective dates, and none covers the"
+                                 " requested date"}
+                else:
+                    node["valid_on_business_date"] = {
+                        "as_of": as_of, "value": None,
+                        "basis": "UNKNOWN: the source never stated when"
+                                 " this was so; ingestion time is NOT a"
+                                 " substitute for effective time"}
+            if as_of_observed:
+                known = [r for r in rs
+                         if (r["gen_committed_at"] or "")
+                         <= as_of_observed]
+                if known:
+                    last = max(known, key=lambda r: (r["generation"],
+                                                     r["id"]))
+                    node["known_at_observed_time"] = {
+                        "as_of_observed": as_of_observed,
+                        "value": json.loads(last["value_json"])
+                        if last["status"] in ("current", "superseded")
+                        else None,
+                        "status_when_known": last["status"],
+                        "basis": "transaction time: the latest assertion"
+                                 " GLINX had committed by that moment"}
+                else:
+                    node["known_at_observed_time"] = {
+                        "as_of_observed": as_of_observed, "value": None,
+                        "basis": "GLINX had recorded nothing about this"
+                                 " attribute at that moment"}
+            out_attrs.append(node)
+        dated_attrs = sum(1 for rs in by_attr.values()
+                          if any(r["effective_from"] for r in rs))
+        return self._env("view_history",
+                         {"entity": dict(ent), "attributes": out_attrs,
+                          "temporal_coverage": {
+                              "attrs_total": len(by_attr),
+                              "attrs_with_effective_dates": dated_attrs}},
+                         "ok",
+                         ["effective time (when it WAS so) and transaction"
+                          " time (when GLINX recorded it) are reported"
+                          " separately and never substituted for each"
+                          " other",
+                          "attributes without effective dates answer"
+                          " historical business-date questions only with"
+                          " UNKNOWN; the source never stated validity",
+                          "superseded and conflicted assertions are"
+                          " preserved, never deleted"])
 
     def view_conflicts(self, entity_id: int | None = None,
                        attr: str | None = None,
