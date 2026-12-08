@@ -66,6 +66,20 @@ a governed, auditable lifecycle:
   measurement−0.05: a real model must RAISE them, never renegotiate
   them downward.
 
+## Incremental maintenance (CD3-011)
+
+- `view_stale_dependencies` answers "what derived artifacts are now
+  stale and why" — embeddings whose passage hash moved or whose
+  document version was superseded, embedding rows orphaned from
+  deleted passages (pre-FK or tampered files), candidate edges whose
+  target entity was merged/revoked, and document mentions whose
+  identifier is provably absent from the document's current version.
+- Detection only: the op never mutates. Every finding carries the
+  exact predicate that flagged it plus limited examples, so "stale" is
+  always a checkable claim. The query side already excludes the
+  dangerous classes (superseded-version vectors are no longer served by
+  dense search — a bug this op's model exposed while being written).
+
 ## Status (v0.1.0)
 
 - Synthetic development: GO (see `reports/SOPHiE_v0.1.0_ACCEPTANCE.md`)

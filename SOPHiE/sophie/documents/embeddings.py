@@ -203,8 +203,10 @@ def vector_search(store, enterprise: str, provider_name: str,
         """SELECT e.passage_id, e.vector, p.document_id, p.text,
                   p.text_sha256
            FROM passage_embedding e JOIN doc_passage p ON p.id = e.passage_id
+           JOIN document d ON d.id = p.document_id
            WHERE e.enterprise_id=? AND e.provider=?
-             AND e.text_sha256 = p.text_sha256""",
+             AND e.text_sha256 = p.text_sha256
+             AND d.status='current'""",
         (enterprise, info.name)).fetchall()
     scored = []
     stale = n_stored - len(rows)

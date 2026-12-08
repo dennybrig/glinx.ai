@@ -1,6 +1,6 @@
 {
  "name": "sophie_eva_contract",
- "version": "1.6",
+ "version": "1.7",
  "description": "How EvA consumes SOPHiE through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All runtime transport is subprocess invocation of `bin/sophie query` (or `bin/sophie batch`) with --json; envelopes are validated against this contract before any consumer sees them. Contract↔implementation drift is checked automatically by EvA/tests/test_contract_drift.py and SOPHiE/tests/test_contract_sync.py.",
  "transport": {
   "kind": "subprocess-cli",
@@ -347,6 +347,18 @@
     "counts_by_status": "object",
     "rejected_with_new_support": "int",
     "decision_policy": "string"
+   }
+  },
+  "view_stale_dependencies": {
+   "params": {
+    "sample_limit": "int<=100"
+   },
+   "data": {
+    "stale_embeddings": "{count, predicate, action, examples} - vectors whose passage hash moved (CD3-011)",
+    "orphaned_embeddings": "{count, predicate, examples}",
+    "dangling_candidate_edges": "{count, predicate, examples} - candidates pointing at merged/revoked entities",
+    "superseded_document_mentions": "{count, predicate, examples} - mention evidence only in a superseded version and identifier provably absent from the current version",
+    "policy": "\"detection only; never mutates\""
    }
   },
   "view_supplier_orders": {

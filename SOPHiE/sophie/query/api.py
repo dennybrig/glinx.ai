@@ -132,6 +132,7 @@ class QueryAPI(MetricsApiBase):
                 "view_candidates",
                 "view_conflicts", "view_history",
                 "view_review_queue", "candidate_decide",
+                "view_stale_dependencies",
                 "metric_describe", "metric_query", "metric_compare",
                 "metric_snapshot"],
             "limits": {"max_limit": MAX_LIMIT, "max_depth": MAX_DEPTH},
@@ -719,6 +720,99 @@ class QueryAPI(MetricsApiBase):
                                {"name": pname, "semantic": bool(semantic)}),
             "results": results},
             "ok" if results else "no_data", limitations)
+        return env
+
+    def view_stale_dependencies(self, sample_limit: int = 10) -> dict:
+        """Incremental maintenance surface (CD3-011): report derived
+        artifacts whose inputs provably moved. Detection only — this op
+        never mutates; every finding names the predicate that flagged
+        it, so a human (or the next build) decides."""
+        sample_limit = _bounded(sample_limit, hi=100)
+        con = self.store.con
+        stale_emb = con.execute(
+            "SELECT e.passage_id, e.provider, p.document_id,"
+            " d.status AS doc_status"
+            " FROM passage_embedding e JOIN doc_passage p"
+            "  ON p.id=e.passage_id"
+            " JOIN document d ON d.id=p.document_id"
+            " WHERE e.enterprise_id=? AND (e.text_sha256!=p.text_sha256"
+            "  OR d.status!='current')"
+            " ORDER BY e.passage_id", (self.ent,)).fetchall()
+        orphan_emb = con.execute(
+            "SELECT e.passage_id, e.provider FROM passage_embedding e"
+            " LEFT JOIN doc_passage p ON p.id=e.passage_id"
+            " WHERE e.enterprise_id=? AND p.id IS NULL"
+            " ORDER BY e.passage_id", (self.ent,)).fetchall()
+        dangling = con.execute(
+            "SELECT r.id AS relationship_id, r.rel_type, r.method,"
+            " r.dst_entity, e.status"
+            " FROM relationship r JOIN entity e ON e.id=r.dst_entity"
+            " WHERE r.enterprise_id=? AND r.status='candidate'"
+            "  AND e.status!='active' ORDER BY r.id",
+            (self.ent,)).fetchall()
+        # mentions whose evidence lives in a SUPERSEDED document version
+        # and whose identifier no longer appears in that doc's CURRENT
+        # version — conservatively flagged only when the current text
+        # provably lost it.
+        mentions = con.execute(
+            "SELECT r.id, d.doc_key, a.normalized_value"
+            " FROM relationship r"
+            " JOIN entity de ON de.id=r.src_entity"
+            "  AND de.etype='Document'"
+            " JOIN document d ON d.doc_key=de.canonical_key"
+            "  AND d.enterprise_id=de.enterprise_id"
+            "  AND d.status='superseded'"
+            " JOIN entity tgt ON tgt.id=r.dst_entity"
+            " JOIN entity_alias a ON a.entity_id=tgt.id"
+            "  AND a.enterprise_id=tgt.enterprise_id"
+            "  AND a.decision='confirmed' AND a.revoked_at IS NULL"
+            " WHERE r.enterprise_id=? AND r.method="
+            "  'document_identifier_mention'"
+            " GROUP BY r.id, d.doc_key, a.normalized_value"
+            " ORDER BY r.id", (self.ent,)).fetchall()
+        possibly_stale_mentions = []
+        for m in mentions:
+            still = con.execute(
+                "SELECT 1 FROM doc_passage p JOIN document d"
+                " ON d.id=p.document_id"
+                " WHERE d.enterprise_id=? AND d.doc_key=?"
+                "  AND d.status='current' AND instr(p.text, ?)>0"
+                " LIMIT 1", (self.ent, m["doc_key"],
+                             m["normalized_value"])).fetchone()
+            if still is None:
+                possibly_stale_mentions.append(
+                    {"relationship_id": m["id"], "doc_key": m["doc_key"],
+                     "identifier": m["normalized_value"]})
+        env = self._env("view_stale_dependencies", {
+            "stale_embeddings": {
+                "count": len(stale_emb),
+                "predicate": ("embedding text_sha256 != current passage "
+                              "hash, OR the embedding's passage belongs "
+                              "to a superseded/missing document version "
+                              "(such rows are also excluded at query "
+                              "time)"),
+                "action": "re-run `sophie embed run --provider <name>`",
+                "examples": [dict(r) for r in stale_emb[:sample_limit]]},
+            "orphaned_embeddings": {
+                "count": len(orphan_emb),
+                "predicate": "embedding row whose passage row is gone",
+                "examples": [dict(r) for r in orphan_emb[:sample_limit]]},
+            "dangling_candidate_edges": {
+                "count": len(dangling),
+                "predicate": "candidate edge whose target entity is not"
+                             " active (merged/revoked)",
+                "examples": [dict(r) for r in dangling[:sample_limit]]},
+            "superseded_document_mentions": {
+                "count": len(possibly_stale_mentions),
+                "predicate": ("mention evidence is in a superseded "
+                              "version and the identifier no longer "
+                              "appears in the current version"),
+                "examples": possibly_stale_mentions[:sample_limit]},
+            "policy": ("detection only; this surface never mutates. A "
+                       "flagged mention candidate stays a candidate "
+                       "until a human decides (candidate_decide) or a "
+                       "future build supersedes it")},
+            "ok")
         return env
 
     def view_document(self, document_id: int | None = None,

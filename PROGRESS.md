@@ -777,3 +777,32 @@ now to keep this file truthful about order of events.)
 - Gates at this checkpoint: SOPHiE 242 OK (+13), EvA 197 OK, EDDiE
   unchanged 312, contract sync/drift green at 26 ops, evaluate 63/63
   (re-verified pre-commit), ir_eval RESULT: PASS, -X dev clean.
+
+## D-3.11 Incremental maintenance dependency model (cd3-11)
+
+- New op view_stale_dependencies (contract v1.7, 27 ops): reports four
+  staleness classes with the exact predicate that flagged each —
+  stale embeddings (hash moved OR passage belongs to a superseded doc
+  version), orphaned embeddings (passage row gone), dangling candidate
+  edges (target entity merged/revoked), and superseded-document
+  mentions (evidence only in an old version AND identifier provably
+  absent from the current version). Detection only, never mutates;
+  flagged mentions stay candidates for the human decision flow
+  (cd3-08).
+- Real defect found while building the model: dense vector_search was
+  still serving embeddings of SUPERSEDED document versions (it checked
+  the per-passage hash but not the document version status). Fixed at
+  the query side (JOIN document ... status='current'), so the
+  exclusion and the report share one truth: superseded vectors are
+  never returned and are always listed.
+- Tests tests/test_staleness.py (4): clean-store zeros, edit-and-
+  reingest flags stale embeddings + exactly the removed identifier's
+  mention (other mentions of the same doc stay clean), revoke→dangling
+  (single-edge target chosen for unambiguity), orphaned embedding via
+  FK-disabled simulation on a private store (FK-on stores cannot even
+  create one — stated in the test).
+- Live smoke: CLI op on gate fabric returns all-zero report (192
+  candidates, all targets active).
+- Gates at this checkpoint: SOPHiE 246 (+4), EvA contract sync/drift
+  green at 27 ops (full runs in flight), -X dev 0 warnings, secret
+  scan clean.
