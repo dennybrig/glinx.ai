@@ -1296,3 +1296,27 @@ Architectural decisions:
   disclosures; gate-fabric anomaly scan unchanged (177 signals).
 - NEXT: cd4-13 CD4-017 integrated A/B/C multi-generation acceptance
   scenario with independent expected outcomes per step.
+
+## D-4.10 CD4-017 integrated acceptance + routing fix (2026-12-08)
+- SOPHiE/scripts/acceptance_cd4.py: A/B/C(+partial D4) scenario, 33
+  checks, independent raw-CSV ground truth. First run 18/33: 12 were
+  WRONG EXPECTATIONS (mapped attribute names, relationship-based
+  supplier attribution, cumulative gap ledger, nested comparison
+  envelopes, honest no_change for unchanged partial, dict generations)
+  — each corrected with contract justification, never inverted blindly.
+  Clean-build final: **33/33 PASS** (reports/acceptance/
+  cd4_acceptance.json).
+- Acceptance caught one real routing gap: "unusual purchasing activity
+  needs human investigation" missed anomaly_report; widened regexes
+  (EN/ES), adjacent intents verified intact; evaluate 110/110.
+- Commit d62ca4f (acceptance + routing), 1edc946 (.gitignore runtime
+  data/).
+- CD4-018 underway: 7 new mirror skills + 3 improved (proposals only;
+  active library hashes recorded before/after — unchanged); registry
+  reports/GLINX_CAPABILITY_ACQUISITION_CD4.md.
+- Final gate sweep: EDDiE 312 OK/18 skip; SOPHiE 350 OK; EvA 229 OK;
+  evaluate 110/110|15/15|0; evaluate-v2 identical after routing change
+  (challenge 22/47 raw, supported 100%); acceptance 33/33; secrets scan
+  of fcb88f7..HEAD clean; no runtime DBs committed.
+- reports/GLINX_CONTINUOUS_DEVELOPMENT_004.md written. CD-004 cycle
+  COMPLETE — stopped for human review per brief.

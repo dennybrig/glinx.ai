@@ -180,6 +180,21 @@ with planted secrets; business queries vs raw-source ground truth;
   root can be made to read outside the declared boundary. Filter
   `not p.is_symlink()`, count them, disclose in limitations.
 
+## CD-004 failure modes (monorepo, VERIFIED at d62ca4f)
+- Mapping profiles RENAME attributes (cantidad_disponible ->
+  quantity_available): acceptance assertions must use the mapped attribute
+  name; read one live fact row before writing expectations.
+- Supplier/customer attribution is realized as RELATIONSHIPS
+  (PO_PLACED_WITH...), not supplier_id facts — corrections materialize as
+  new relationships in comparisons.
+- resolve_source_identifier takes the RAW alias id_type ('Supplier:ERP')
+  and returns canonical_entity_id; a plain 'Supplier' silently no_datas.
+- error_log (reference gaps) is CUMULATIVE across generations: assert
+  'exactly one gap recorded for X' and 'gap evidence preserved after
+  correction', not 'gap disappears when fixed'.
+- Comparison envelopes nest counts under facts/entities/relationships/
+  classification; consumers written against guessed top-level keys fail.
+
 ## Provenance / reference implementation
 
 /home/glinx-admin/Desktop/SOPHiE v0.1.0 (commits 20b6309..c6ed2fb release,

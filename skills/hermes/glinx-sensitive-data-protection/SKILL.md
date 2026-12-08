@@ -128,3 +128,14 @@ tests/test_repro_v013.py. Chokepoint scrubber + cross-tenant no-oracle +
 planted-secret whole-file leakage audit: SOPHiE v0.1.0,
 /home/glinx-admin/Desktop/SOPHiE sophie/security/policy.py,
 tests/test_security.py (commit 652a9a9). VERIFIED on this host.
+
+## CD-004 addition (VERIFIED at 822903b)
+- Cross-tenant SUPPRESSION leak: an exception/allowlist registry stored in
+  a shared meta key silenced signals for ALL enterprises. Governance-state
+  registries need tenant scoping as much as data reads do. Fix pattern:
+  scope every accessor by enterprise; legacy unscoped records suppress
+  NOTHING and are disclosed in listings and scans (silence is a resource;
+  its misallocation is a governance failure).
+- Status/event surfaces need leak-needle tests ('/home/', 'password',
+  '.db', '-----BEGIN') over serialized envelopes — paths leaked via
+  'friendly' status text are real findings.

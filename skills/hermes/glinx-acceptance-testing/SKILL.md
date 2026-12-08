@@ -92,6 +92,18 @@ reference. Baseline metrics reconcile. Verdicts are per-tier and name what
 would change them. The verification block has been executed verbatim, and
 the tree is clean at a commit that contains the report.
 
+## CD-004 acceptance lessons (VERIFIED at d62ca4f)
+- Of 13 first-run failures in the A/B/C scenario, 12 were WRONG
+  EXPECTATIONS, not product defects: every assertion needs a live-response
+  probe (or schema read) first, and each correction must be justified from
+  the contract — never 'invert until green'.
+- Distinguish expectation bugs from defects by asking what the CORRECT
+  honest behavior would be (partial no-change delivery -> no_change +
+  no generation is honest; 'applied' would be the defect).
+- Ground truth stays raw-CSV-side: entity counts, per-customer order
+  counts computed independently at each snapshot; fabric-side internals
+  (ledgers, nested envelopes) asserted only for presence/preservation.
+
 ## Provenance
 
 EDDiE v0.1.1/0.1.2/0.1.3 acceptance reports in
