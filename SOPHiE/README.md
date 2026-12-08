@@ -42,6 +42,30 @@ a governed, auditable lifecycle:
   (or an explicit record-level identity match promotes, which is also
   identity, not heuristics — and is ledgered).
 
+## Hybrid retrieval and IR evaluation (CD3-010)
+
+- `search_hybrid(query, limit, provider)` fuses lexical (FTS5 bm25) and
+  dense rankings with **Reciprocal Rank Fusion** (k=60) — model-
+  independent: no score calibration between modalities, so any future
+  authorized provider combines without re-tuning the lexical side.
+  Fusion is structural: a passage no modality returned can never
+  appear, and every row carries `modality_ranks` + `rrf_score` so the
+  WHY is inspectable.
+- Honest degradation: null/unknown providers or empty vector stores
+  degrade to lexical and **say so** (`fusion_applied`,
+  `modalities`, limitations). The hash-stub vectors are labelled
+  NON-SEMANTIC in storage, in every hit and in the envelope — they
+  exercise the contract; they are not intelligence.
+- `scripts/ir_eval.py <fabric.db> [--embed]` scores retrieval against
+  the **hand-labeled** relevance set (`_IR_QUERIES.json`, labels written
+  from corpus intent before any run): recall@5, MRR, MAP@10 per
+  configuration, with declared regression gates. Measured on the
+  15-document corpus: lexical recall@5 0.955 / MRR 1.000; hybrid(stub)
+  0.970 / 0.955. Cross-language queries are report-only — no model is
+  authorized, so crossing EN/ES lexically is not claimed. Gates live at
+  measurement−0.05: a real model must RAISE them, never renegotiate
+  them downward.
+
 ## Status (v0.1.0)
 
 - Synthetic development: GO (see `reports/SOPHiE_v0.1.0_ACCEPTANCE.md`)

@@ -743,3 +743,37 @@ now to keep this file truthful about order of events.)
   tests), EDDiE 312 (sk 18) unchanged, evaluate 63/63 | abstain 10/10 | 0
   disclosures on the 15-document fabric, metrics GT ALL MATCH, -X dev
   clean (43 OK).
+
+## D-3.10 Model-independent hybrid retrieval + IR evaluation (cd3-10)
+
+- sophie/documents/retrieval.py: Reciprocal Rank Fusion (k=60) —
+  deterministic (tie-break by id), duplicate-safe within a modality,
+  and structurally incapable of surfacing a passage no modality ranked.
+- New operation search_hybrid (contract v1.6, 26 ops): lexical (FTS5) +
+  dense (registered embedding provider) fused by RRF. Envelope reports
+  fusion_applied ("lexical-only" | "lexical-only (dense returned
+  nothing)" | "lexical+dense RRF"), modalities, per-row
+  modality_ranks/rrf_score, and the dense provider's truthful semantic
+  flag. Null/unknown/empty degrades to lexical WITH disclosure — never
+  silently. The hash-stub stays labelled NON-SEMANTIC end to end.
+- scripts/ir_eval.py + hand-labeled _IR_QUERIES.json (12 queries EN/ES,
+  labels written from corpus intent before any run; one is report-only
+  cross-language because no model is authorized — lexical cannot cross
+  EN/ES and the framework says so instead of hiding it). Metrics:
+  recall@5, MRR, MAP@10 at document granularity.
+- First honest measurement (15-doc fabric): lexical recall@5 0.955,
+  mrr 1.000, map@10 0.970; hybrid(stub) 0.970/0.955/0.886. Gates set at
+  measurement-0.05 (lexical 0.90/0.95, hybrid 0.90/0.90) with the
+  explicit rule that a future authorized model must RAISE them. One
+  label error caught honestly: IR-11 was written from phishing
+  stereotypes, not from the actual document text; corrected before
+  gates were set.
+- Live CLI evidence: stub-dense-only passage surfaced at rank 3 while
+  being explicitly attributed to dense:hash-stub@1 only — the fusion
+  WHY is inspectable, and semantic=False travels with it.
+- Tests: tests/test_retrieval.py (13: RRF identity/tie-break/dedup/
+  bad-k, hand-computed IR metrics, null+unknown disclosure, stub
+  determinism, batch cap, no-invention invariant).
+- Gates at this checkpoint: SOPHiE 242 OK (+13), EvA 197 OK, EDDiE
+  unchanged 312, contract sync/drift green at 26 ops, evaluate 63/63
+  (re-verified pre-commit), ir_eval RESULT: PASS, -X dev clean.

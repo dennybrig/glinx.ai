@@ -1,6 +1,6 @@
 {
  "name": "sophie_eva_contract",
- "version": "1.5",
+ "version": "1.6",
  "description": "How EvA consumes SOPHiE through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All runtime transport is subprocess invocation of `bin/sophie query` (or `bin/sophie batch`) with --json; envelopes are validated against this contract before any consumer sees them. Contract↔implementation drift is checked automatically by EvA/tests/test_contract_drift.py and SOPHiE/tests/test_contract_sync.py.",
  "transport": {
   "kind": "subprocess-cli",
@@ -213,6 +213,23 @@
    "data": {
     "query": "string",
     "results": "list"
+   }
+  },
+  "search_hybrid": {
+   "params": {
+    "query": "string",
+    "limit": "int<=50",
+    "provider": "string (registered embedding provider name; unknown/null degrades to lexical WITH disclosure, never silently)"
+   },
+   "data": {
+    "query": "string",
+    "fusion": "\"reciprocal_rank_fusion\", model-independent (CD3-010)",
+    "rrf_k": "int (60)",
+    "modalities": "list of modality names actually contributed",
+    "fusion_applied": "lexical-only | lexical-only (dense returned nothing) | lexical+dense RRF - the honest statement of what happened",
+    "modality_stats": "object",
+    "dense_provider": "null | {name, semantic:false must never be presented as semantic}",
+    "results": "list of passage rows + rrf_score + modality_ranks"
    }
   },
   "traverse": {
