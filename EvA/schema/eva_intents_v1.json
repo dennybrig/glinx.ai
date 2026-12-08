@@ -2,30 +2,249 @@
   "name": "eva_intents",
   "version": "1.1",
   "description": "Closed vocabulary of business intents EvA v0.1.0 can interpret and execute. Every provider (deterministic or LLM) must emit an intent whose name is in this vocabulary and whose args satisfy these types, or it is REJECTED before planning. Tools prefixed sophie.* are SOPHiE contract v1 operations; calc.* are EvA's deterministic calculation engine. NO other tool namespace exists.",
-  "locales": ["en", "es"],
+  "locales": [
+    "en",
+    "es"
+  ],
   "intents": {
-    "count_orders_for_customer": {"args": {"customer_id": "string"}, "tools": ["sophie.view_customer_orders", "calc.count"], "answer_kind": "count"},
-    "list_products_for_customer": {"args": {"customer_id": "string"}, "tools": ["sophie.view_customer_orders", "calc.distinct_products"], "answer_kind": "list"},
-    "total_order_value_for_customer": {"args": {"customer_id": "string"}, "tools": ["sophie.view_customer_orders", "calc.sum_order_totals"], "answer_kind": "money", "notes": "sum of DISTINCT order amount_total (dedup by sales_order_no); metric = order value, NOT revenue/invoiced"},
-    "order_total": {"args": {"sales_order_no": "string"}, "tools": ["sophie.view_order_total"], "answer_kind": "money"},
-    "purchase_orders_for_supplier": {"args": {"supplier_id": "string"}, "tools": ["sophie.view_supplier_orders"], "answer_kind": "list"},
-    "invoices_for_order": {"args": {"sales_order_no": "string"}, "tools": ["sophie.view_order_invoice_trace"], "answer_kind": "list"},
-    "inventory_for_product": {"args": {"part_no": "string"}, "tools": ["sophie.view_product_inventory"], "answer_kind": "list"},
-    "suppliers_for_product": {"args": {"part_no": "string"}, "tools": ["sophie.view_product_inventory"], "answer_kind": "list"},
-    "entity_profile": {"args": {"source_system": "string", "id_type": "string", "raw_value": "string"}, "tools": ["sophie.resolve_source_identifier", "sophie.get_entity"], "answer_kind": "entity"},
-    "unresolved_references": {"args": {"limit": "int?"}, "arg_defaults": {"limit": 50}, "tools": ["sophie.view_unresolved_references"], "answer_kind": "gaps"},
-    "conflicts_report": {"args": {}, "tools": ["sophie.view_conflicts", "sophie.view_unresolved_references"], "answer_kind": "conflicts"},
-    "missing_information": {"args": {}, "tools": ["sophie.view_unresolved_references", "sophie.coverage"], "answer_kind": "missing"},
-    "data_freshness": {"args": {}, "tools": ["sophie.freshness"], "answer_kind": "freshness"},
-    "data_coverage": {"args": {}, "tools": ["sophie.coverage"], "answer_kind": "coverage"},
-    "capabilities": {"args": {}, "tools": ["sophie.capabilities"], "answer_kind": "meta"},
-    "document_search": {"args": {"query": "string", "doc_type": "string?"}, "tools": ["sophie.search_documents"], "answer_kind": "documents"},
-    "order_documentary_context": {"args": {"sales_order_no": "string"}, "tools": ["sophie.view_order_total", "sophie.search_documents"], "answer_kind": "cross_source"},
-    "candidate_relationships": {"args": {"limit": "int?"}, "tools": ["sophie.view_candidates"], "answer_kind": "candidates"},
-    "top_customers_by_value": {"args": {"n": "int? default 5 (1..10, bounded)", "date_from": "string?", "date_to": "string?"}, "tools": ["sophie.metric_query"], "answer_kind": "ranking", "notes": "governed metric sales_order_value grouped by customer, top-N capped at 10; metric = order value, NOT revenue/invoiced"},
-    "top_customers_with_products": {"args": {"n": "int? default 5 (1..10, bounded)", "date_from": "string?", "date_to": "string?"}, "tools": ["sophie.metric_query", "sophie.view_customer_orders", "calc.products_per_customer"], "answer_kind": "composite", "notes": "bounded fan-out: ranking first, then AT MOST n view_customer_orders calls (foreach), aggregated once by calc.products_per_customer"},
-    "metric_period_comparison": {"args": {"metric": "string", "period_a_from": "string", "period_a_to": "string", "period_b_from": "string", "period_b_to": "string"}, "tools": ["sophie.metric_compare"], "answer_kind": "comparison", "notes": "both periods must be explicitly named; no baseline period is ever invented; delta/percent change are computed by the governed compare operation"},
-    "complaint_inventory_research": {"args": {"query": "string"}, "tools": ["sophie.search_documents", "calc.collect_document_ids", "sophie.view_document", "calc.mentioned_parts", "sophie.view_product_inventory"], "answer_kind": "composite", "notes": "documentary complaint evidence -> document-level identifier links -> governed inventory, CONDITIONAL on the matched documents carrying source part identifiers; linkage is never invented"}
+    "count_orders_for_customer": {
+      "args": {
+        "customer_id": "string"
+      },
+      "tools": [
+        "sophie.view_customer_orders",
+        "calc.count"
+      ],
+      "answer_kind": "count"
+    },
+    "list_products_for_customer": {
+      "args": {
+        "customer_id": "string"
+      },
+      "tools": [
+        "sophie.view_customer_orders",
+        "calc.distinct_products"
+      ],
+      "answer_kind": "list"
+    },
+    "total_order_value_for_customer": {
+      "args": {
+        "customer_id": "string"
+      },
+      "tools": [
+        "sophie.view_customer_orders",
+        "calc.sum_order_totals"
+      ],
+      "answer_kind": "money",
+      "notes": "sum of DISTINCT order amount_total (dedup by sales_order_no); metric = order value, NOT revenue/invoiced"
+    },
+    "order_total": {
+      "args": {
+        "sales_order_no": "string"
+      },
+      "tools": [
+        "sophie.view_order_total"
+      ],
+      "answer_kind": "money"
+    },
+    "purchase_orders_for_supplier": {
+      "args": {
+        "supplier_id": "string"
+      },
+      "tools": [
+        "sophie.view_supplier_orders"
+      ],
+      "answer_kind": "list"
+    },
+    "invoices_for_order": {
+      "args": {
+        "sales_order_no": "string"
+      },
+      "tools": [
+        "sophie.view_order_invoice_trace"
+      ],
+      "answer_kind": "list"
+    },
+    "inventory_for_product": {
+      "args": {
+        "part_no": "string"
+      },
+      "tools": [
+        "sophie.view_product_inventory"
+      ],
+      "answer_kind": "list"
+    },
+    "suppliers_for_product": {
+      "args": {
+        "part_no": "string"
+      },
+      "tools": [
+        "sophie.view_product_inventory"
+      ],
+      "answer_kind": "list"
+    },
+    "entity_profile": {
+      "args": {
+        "source_system": "string",
+        "id_type": "string",
+        "raw_value": "string"
+      },
+      "tools": [
+        "sophie.resolve_source_identifier",
+        "sophie.get_entity"
+      ],
+      "answer_kind": "entity"
+    },
+    "unresolved_references": {
+      "args": {
+        "limit": "int?"
+      },
+      "arg_defaults": {
+        "limit": 50
+      },
+      "tools": [
+        "sophie.view_unresolved_references"
+      ],
+      "answer_kind": "gaps"
+    },
+    "conflicts_report": {
+      "args": {},
+      "tools": [
+        "sophie.view_conflicts",
+        "sophie.view_unresolved_references"
+      ],
+      "answer_kind": "conflicts"
+    },
+    "missing_information": {
+      "args": {},
+      "tools": [
+        "sophie.view_unresolved_references",
+        "sophie.coverage"
+      ],
+      "answer_kind": "missing"
+    },
+    "data_freshness": {
+      "args": {},
+      "tools": [
+        "sophie.freshness"
+      ],
+      "answer_kind": "freshness"
+    },
+    "data_coverage": {
+      "args": {},
+      "tools": [
+        "sophie.coverage"
+      ],
+      "answer_kind": "coverage"
+    },
+    "capabilities": {
+      "args": {},
+      "tools": [
+        "sophie.capabilities"
+      ],
+      "answer_kind": "meta"
+    },
+    "document_search": {
+      "args": {
+        "query": "string",
+        "doc_type": "string?"
+      },
+      "tools": [
+        "sophie.search_documents"
+      ],
+      "answer_kind": "documents"
+    },
+    "order_documentary_context": {
+      "args": {
+        "sales_order_no": "string"
+      },
+      "tools": [
+        "sophie.view_order_total",
+        "sophie.search_documents"
+      ],
+      "answer_kind": "cross_source"
+    },
+    "candidate_relationships": {
+      "args": {
+        "limit": "int?"
+      },
+      "tools": [
+        "sophie.view_candidates"
+      ],
+      "answer_kind": "candidates"
+    },
+    "top_customers_by_value": {
+      "args": {
+        "n": "int? default 5 (1..10, bounded)",
+        "date_from": "string?",
+        "date_to": "string?"
+      },
+      "tools": [
+        "sophie.metric_query"
+      ],
+      "answer_kind": "ranking",
+      "notes": "governed metric sales_order_value grouped by customer, top-N capped at 10; metric = order value, NOT revenue/invoiced"
+    },
+    "top_customers_with_products": {
+      "args": {
+        "n": "int? default 5 (1..10, bounded)",
+        "date_from": "string?",
+        "date_to": "string?"
+      },
+      "tools": [
+        "sophie.metric_query",
+        "sophie.view_customer_orders",
+        "calc.products_per_customer"
+      ],
+      "answer_kind": "composite",
+      "notes": "bounded fan-out: ranking first, then AT MOST n view_customer_orders calls (foreach), aggregated once by calc.products_per_customer"
+    },
+    "metric_period_comparison": {
+      "args": {
+        "metric": "string",
+        "period_a_from": "string",
+        "period_a_to": "string",
+        "period_b_from": "string",
+        "period_b_to": "string"
+      },
+      "tools": [
+        "sophie.metric_compare"
+      ],
+      "answer_kind": "comparison",
+      "notes": "both periods must be explicitly named; no baseline period is ever invented; delta/percent change are computed by the governed compare operation"
+    },
+    "complaint_inventory_research": {
+      "args": {
+        "query": "string"
+      },
+      "tools": [
+        "sophie.search_documents",
+        "calc.collect_document_ids",
+        "sophie.view_document",
+        "calc.mentioned_parts",
+        "sophie.view_product_inventory"
+      ],
+      "answer_kind": "composite",
+      "notes": "documentary complaint evidence -> document-level identifier links -> governed inventory, CONDITIONAL on the matched documents carrying source part identifiers; linkage is never invented"
+    },
+    "data_quality": {
+      "description": "Governed data-quality findings summary (CD4-006): open findings by rule/severity for the current knowledge generation.",
+      "args": {},
+      "tools": [
+        "sophie.dq_summary"
+      ],
+      "answer_kind": "dq_summary"
+    },
+    "dq_findings_detail": {
+      "description": "Per-record data-quality findings with evidence (orphan relationships, stale sources, duplicates, mixed currencies, unresolved conflicts).",
+      "args": {
+        "limit": "int (optional, default 50)"
+      },
+      "tools": [
+        "sophie.dq_findings"
+      ],
+      "answer_kind": "dq_findings"
+    }
   },
   "non_intents": {
     "unsupported_future": "questions requiring capabilities not listed here (forecasts, profit margins, PDF/office attachments, drawings, live systems, causal explanation) are answered as 'requires future capability' — never forced into the nearest intent",

@@ -1,6 +1,6 @@
 {
   "name": "sophie_eva_contract",
-  "version": "1.9",
+  "version": "1.10",
   "description": "How EvA consumes SOPHiE through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All runtime transport is subprocess invocation of `bin/sophie query` (or `bin/sophie batch`) with --json; envelopes are validated against this contract before any consumer sees them. Contract↔implementation drift is checked automatically by EvA/tests/test_contract_drift.py and SOPHiE/tests/test_contract_sync.py.",
   "transport": {
     "kind": "subprocess-cli",
@@ -479,6 +479,53 @@
         "generation": "int",
         "artifacts_invalidated": "int",
         "impact": "object (same closure as impact_analysis)"
+      }
+    },
+    "dq_assess": {
+      "params": {
+        "rule_id": "string (optional; assess only this rule)"
+      },
+      "data": {
+        "assessed": "list[string]",
+        "findings_total": "int",
+        "findings_new": "int",
+        "by_rule": "object",
+        "by_severity": "object",
+        "generation": "int"
+      }
+    },
+    "dq_findings": {
+      "params": {
+        "status": "string (optional)",
+        "rule_id": "string (optional)",
+        "severity": "string (optional)",
+        "limit": "int"
+      },
+      "data": {
+        "findings": "list[object]",
+        "count": "int"
+      }
+    },
+    "dq_summary": {
+      "params": {},
+      "data": {
+        "by_rule": "list[object]",
+        "open_total": "int",
+        "generation": "int",
+        "rules_available": "list[string]"
+      }
+    },
+    "dq_resolve": {
+      "params": {
+        "finding_id": "string",
+        "status": "open|acknowledged|resolved|dismissed",
+        "actor": "string (mandatory accountable principal)",
+        "note": "string (optional)"
+      },
+      "data": {
+        "ok": "bool",
+        "finding_id": "string",
+        "status": "string"
       }
     }
   },

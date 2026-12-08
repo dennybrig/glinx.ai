@@ -145,6 +145,14 @@ def build_plan(intent: str, args: dict) -> dict:
     elif intent == "data_coverage":
         steps = [_s("s1", "sophie.coverage", {}, [], "coverage")]
         obj = "Ingestion coverage"
+    elif intent == "data_quality":
+        # CD4-006: governed DQ findings recorded by sophie dq_assess.
+        steps = [_s("s1", "sophie.dq_summary", {}, [], "dq")]
+        obj = "Enterprise data-quality problems"
+    elif intent == "dq_findings_detail":
+        steps = [_s("s1", "sophie.dq_findings",
+                    {"limit": int(a.get("limit", 50))}, [], "dqf")]
+        obj = "Data-quality findings detail"
     elif intent == "capabilities":
         steps = [_s("s1", "sophie.capabilities", {}, [], "capabilities")]
         obj = "What can be asked"

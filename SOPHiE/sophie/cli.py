@@ -334,6 +334,7 @@ ALLOWED_OPS = {"capabilities", "list_entities", "get_entity",
                "source_register", "source_update", "source_observation",
                "source_get", "source_list",
                "impact_analysis", "invalidate_affected",
+               "dq_assess", "dq_findings", "dq_summary", "dq_resolve",
                "metric_describe",
                "metric_query", "metric_compare", "metric_snapshot"}
 

@@ -25,7 +25,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -401,14 +401,49 @@ CREATE INDEX IF NOT EXISTS ix_invalgen
   ON invalidation_event(enterprise_id, generation);
 """
 
+SCHEMA_V8 = """
+-- CD4-006: data-quality intelligence. dq_rule is the runtime view of
+-- the (code-versioned) rule registry where a fabric can enable/disable
+-- rules; dq_finding is append-oriented evidence with explicit human
+-- resolution status. Findings NEVER mutate source data.
+CREATE TABLE IF NOT EXISTS dq_rule (
+  rule_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  description TEXT NOT NULL,
+  params_json TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY(rule_id, version)
+);
+CREATE TABLE IF NOT EXISTS dq_finding (
+  finding_id TEXT PRIMARY KEY,
+  enterprise_id TEXT NOT NULL,
+  rule_id TEXT NOT NULL,
+  rule_version INTEGER NOT NULL,
+  source_dataset TEXT,
+  record_ref TEXT,
+  severity TEXT NOT NULL CHECK (severity IN
+    ('info','low','medium','high')),
+  evidence_json TEXT NOT NULL,
+  generation INTEGER NOT NULL,
+  detected_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN
+    ('open','acknowledged','resolved','dismissed')),
+  resolution_note TEXT,
+  resolved_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_dqfind
+  ON dq_finding(enterprise_id, status, severity);
+"""
+
 SCHEMA = (SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4 + SCHEMA_V5 +
-          SCHEMA_V6 + SCHEMA_V7)
+          SCHEMA_V6 + SCHEMA_V7 + SCHEMA_V8)
 
 # Incremental migrations for EXISTING databases (a full SCHEMA script is
 # never replayed blindly: v1 databases must gain v2 objects in place).
 # MIGRATIONS is keyed by the SOURCE version it upgrades FROM.
 MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3, 3: SCHEMA_V4, 4: SCHEMA_V5,
-              5: SCHEMA_V6, 6: SCHEMA_V7}
+              5: SCHEMA_V6, 6: SCHEMA_V7, 7: SCHEMA_V8}
 
 
 class Store:

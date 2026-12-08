@@ -138,6 +138,7 @@ class QueryAPI(MetricsApiBase):
                 "source_register", "source_update", "source_observation",
                 "source_get", "source_list",
                 "impact_analysis", "invalidate_affected",
+                "dq_assess", "dq_findings", "dq_summary", "dq_resolve",
                 "metric_describe", "metric_query", "metric_compare",
                 "metric_snapshot"],
             "limits": {"max_limit": MAX_LIMIT, "max_depth": MAX_DEPTH},
@@ -815,6 +816,43 @@ class QueryAPI(MetricsApiBase):
         except ValueError as e:
             return self._no_data("invalidate_affected", str(e))
         return self._env("invalidate_affected", res)
+
+    def dq_assess(self, rule_id: str | None = None) -> dict:
+        """Evaluate enabled data-quality rules over the current fabric
+        and record findings (idempotent, non-destructive)."""
+        from ..quality import assess
+        res = assess(self.store, self.ent, rule_id=rule_id)
+        return self._env("dq_assess", res,
+                         limitations=res["limitations"])
+
+    def dq_findings(self, status: str | None = None,
+                    rule_id: str | None = None,
+                    severity: str | None = None,
+                    limit: int = 50) -> dict:
+        from ..quality import findings
+        res = findings(self.store, self.ent, status=status,
+                       rule_id=rule_id, severity=severity,
+                       limit=_bounded(limit, hi=500))
+        return self._env("dq_findings", res)
+
+    def dq_summary(self) -> dict:
+        from ..quality import summary
+        res = summary(self.store, self.ent)
+        return self._env("dq_summary", res)
+
+    def dq_resolve(self, finding_id: str, status: str, actor: str,
+                   note: str | None = None) -> dict:
+        """Explicit human resolution of a finding (auditable; the
+        finding row is never deleted)."""
+        from ..quality import set_status
+        try:
+            res = set_status(self.store, self.ent, finding_id, status,
+                             actor=actor, note=note)
+        except ValueError as e:
+            return self._no_data("dq_resolve", str(e))
+        if not res.get("ok"):
+            return self._env("dq_resolve", res, status="error")
+        return self._env("dq_resolve", res)
 
     def source_get(self, source_key: str) -> dict:
         row = registry.get(self.store, self.ent, source_key)

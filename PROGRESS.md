@@ -1103,3 +1103,32 @@ Architectural decisions:
   invalidation with event audit, mandatory actor, QueryAPI surface,
   v6→v7 chained migration). SOPHiE 282 OK; EvA 215 OK; evaluate
   110/110 | abstain 15/15 | 0 disclosures.
+
+## D-4.6 CD4-006 data-quality intelligence (2026-12-08)
+- Schema v8: dq_rule (runtime view of the code-versioned rule registry;
+  per-fabric enable/disable) + dq_finding (idempotent per
+  enterprise+rule@version+dataset+record; severity CHECK; status
+  open|acknowledged|resolved|dismissed; evidence_json; generation).
+- sophie/quality/rules.py — 9 versioned deterministic rules, 12 default
+  instances: orphan_relationship (PO w/o supplier, SO w/o customer,
+  invoice w/o order), null_empty_fact, duplicate_records, empty_dataset,
+  mixed_currency, stale_source (only when refresh cadence IS configured
+  — no unfounded claims), unresolved_conflict, suspicious_count_change,
+  invalid_date. Findings NEVER mutate source data; resolution is an
+  explicit accountable human action (dq_resolve).
+- Ops: dq_assess/dq_findings/dq_summary/dq_resolve (contract v1.10 =
+  38 ops, both drift suites green).
+- EvA: new intents data_quality + dq_findings_detail (EN+ES patterns,
+  intent vocab v1.1, planner steps, answer renderer reports ONLY what
+  recorded rules found with evidence; nodata = honest absence).
+  Verified live on gate fabric: "What problems exist in our enterprise
+  data?" -> "[ANSWERED] 44 open finding(s) across 2 rule(s) —
+  unresolved_conflict:40, empty_dataset:4".
+- Tests: test_quality.py 8 (planted defects detected, evidence+gen
+  stamped, linked entities NOT flagged, idempotent re-assessment,
+  accountable resolution, disabled-rule skip, summary contract, API
+  surface) + EvA test_dq_intents.py 3 (routing EN/ES + no intent
+  theft). SOPHiE 290 OK; EvA 224 OK; evaluate 110/110 | 15/15 | 0.
+- EDU: EvA model gate validates provider intents against
+  schema/eva_intents_v1.json — a new intent needs the vocabulary entry
+  (answer_kind/tools fields keep drift tests happy).

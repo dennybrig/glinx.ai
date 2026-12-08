@@ -407,6 +407,71 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
             "datasets with partial/failed/deferred ingestion (listed).")
         ans["coverage_notes"].extend(
             f"{r.get('rel_path')}: {r.get('status')}" for r in bad[:CAP])
+    elif intent == "data_quality":
+        # CD4-006: governed findings recorded by sophie dq_assess. The
+        # answer reports what the rules found WITH evidence; it never
+        # invents defects beyond the recorded findings.
+        d = core("s1")
+        open_by: dict = {}
+        sev: dict = {}
+        for r in d.get("by_rule") or []:
+            if r.get("status") in ("open", "acknowledged"):
+                open_by[r["rule_id"]] = (open_by.get(r["rule_id"], 0)
+                                         + r["count"])
+                sev[r["rule_id"]] = r["severity"]
+        top = sorted(open_by.items(),
+                     key=lambda kv: (-{"high": 2, "medium": 1}.get(
+                         sev.get(kv[0], "low"), 0), -kv[1], kv[0]))
+        detail = ", ".join(f"{k}:{v}" for k, v in top[:8])
+        n_open = d.get("open_total", 0)
+        if not open_by:
+            ans["direct_answer"] = (
+                "No open data-quality findings: the recorded assessment "
+                "found no rule violations. (Run 'sophie dq assess' after "
+                "each build; absence of findings reflects the enabled "
+                "rules, not a proof of correctness.)"
+                if locale != "es" else
+                "Sin hallazgos abiertos de calidad de datos: la "
+                "evaluación registrada no encontró violaciones de reglas. "
+                "(Ejecute 'sophie dq assess' tras cada construcción; la "
+                "ausencia de hallazgos refleja las reglas activas, no "
+                "una prueba de corrección.)")
+        else:
+            ans["direct_answer"] = (
+                f"Data-quality problems: {n_open} open finding(s) across "
+                f"{len(open_by)} rule(s) — {detail}. Ask for the findings "
+                "list for per-record evidence."
+                if locale != "es" else
+                f"Problemas de calidad de datos: {n_open} hallazgo(s) "
+                f"abierto(s) en {len(open_by)} regla(s) — {detail}. "
+                "Pida el detalle de hallazgos para evidencia por "
+                "registro.")
+        for k, v in top[:8]:
+            ans["missing"].append(f"{k}: {v} open finding(s)")
+        lim.append("findings come from versioned rules run against "
+                   "generation " + str(d.get("generation")))
+    elif intent == "dq_findings_detail":
+        items = [x for x in (core("s1").get("findings") or [])
+                 if x.get("status") in ("open", "acknowledged")]
+        if not items:
+            return nodata_answer(
+                "No open data-quality findings match that question.",
+                "No hay hallazgos abiertos de calidad de datos que "
+                "respondan a esa pregunta.")
+        for x in items[:CAP]:
+            ans["missing"].append(
+                f"{x['rule_id']}/{x['severity']}: "
+                f"{x.get('record_ref') or x.get('source_dataset')}")
+        ans["direct_answer"] = (
+            f"{len(items)} open finding(s) with evidence: "
+            + "; ".join(f"{x['rule_id']} → "
+                        f"{x.get('record_ref') or x.get('source_dataset')}"
+                        for x in items[:10]) + ("…" if len(items) > 10 else "")
+            if locale != "es" else
+            f"{len(items)} hallazgo(s) abierto(s) con evidencia: "
+            + "; ".join(f"{x['rule_id']} → "
+                        f"{x.get('record_ref') or x.get('source_dataset')}"
+                        for x in items[:10]) + ("…" if len(items) > 10 else ""))
     elif intent == "data_freshness":
         ans["direct_answer"] = ("Data freshness: " + fresh_text + ".")
         ans["limitations"].extend(

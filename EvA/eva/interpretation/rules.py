@@ -290,6 +290,25 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
      [re.compile(r"(coverage|cobertura|what (was|were) (ingested|loaded)|"
                  r"qu[eé] se (ingest|carg|proces))")],
      [], 30),
+    # CD4-006: data-quality intelligence.
+    ("data_quality",
+     [re.compile(r"(what problems? (exist|are there)|problems? (with|in) "
+                 r"(our|the|my) (enterprise |business )?data|data "
+                 r"(quality|problems?|issues?)|quality of (our|the|my) "
+                 r"data|is (our|the) data (good|clean|reliable)|"
+                 r"qu[eé] problemas (hay|existen)|problemas? (en|con) "
+                 r"(nuestros|los|el) datos|calidad de (los|nuestros|la) "
+                 r"datos|defectos? en (los|nuestros) datos)")],
+     [], 31),
+    ("dq_findings_detail",
+     [re.compile(r"(which|what) (specific )?(purchasing |sales |business "
+                 r"|enterprise )?(records|rows|sources?|fuentes)"
+                 r".*(supplier|proveedor|stale|obsolescen|cannot be "
+                 r"(identified|recognized)|no se (puede|pueden) "
+                 r"(identificar|reconocer)|data.quality|"
+                 r"problema de calidad|sin (proveedor|identificaci))"
+                 r"|qu[eé] registros.*(referenc|proveedor|identific)")],
+     [], 33),
     ("capabilities",
      [re.compile(r"(what can you (do|answer|tell me)|capabilities|"
                  r"qu[eé] puedes (hacer|responder|decir)|para qu[eé] "
