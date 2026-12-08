@@ -1194,3 +1194,38 @@ Architectural decisions:
   anomaly_exception_add/remove, anomaly_exceptions_list — contract
   v1.12 = 47 ops drift-green. 9 tests (test_anomalies.py); SOPHiE 308
   OK; EvA 224 OK.
+
+## D-4.7c CD4-009 longitudinal enterprise analysis (2026-12-08)
+- Schema v10: retracted_at_generation (fact + relationship) — point-in-
+  time retraction timing; builder stamps it on snapshot-absence
+  retraction and relationship supersession. v1-legacy retracts predate
+  timing -> disclosed limitation, never silently ignored. v9->v10
+  migration tested (data preserved).
+- mr_mappings.json: effective_date_column fecha_orden declared for
+  Ventas + Compras (business-effective dates for orders). Temporal
+  tests' "undeclared dataset" example moved to invoices accordingly
+  (test strengthened, not weakened: invoices genuinely declare none).
+- sophie/knowledge/longitudinal.py: generations_list + generations_
+  compare reconstruct fact/relationship visibility at ANY committed
+  generation from stamps (current/superseded/retracted rules), and
+  classify additions: new_business_activity (effective date beyond
+  generation A's coverage horizon) vs late_arriving_history (at/below
+  horizon — newly DISCOVERED, explicitly never reported as a newly
+  occurring event) vs cause_unknown (no effective date — never
+  guessed). Value changes carry value_at_a/value_at_b; retractions
+  listed; deliveries between generations + coverage limitations
+  accompany every comparison (deltas may reflect coverage, not
+  activity).
+- E2E test (real sync engine, 2 generations): future-dated SO ->
+  new_business_activity; backdated SO -> late_arriving_history and
+  NEVER new activity; amount edit -> value change; full-snapshot row
+  deletion -> 6 retracted facts (entity + line) visible in removed_
+  detail. Validation: reversed/uncommitted generations refused;
+  <2 generations refuses with actionable message.
+- Ops generations_list / generations_compare — contract v1.13 = 49
+  ops drift-green (both sides). SOPHiE 317 OK; evaluate re-verified
+  on gate fabric 110/110 | abstain 15/15 | 0 disclosures. Commit
+  a5bca6d.
+- NEXT: EvA intents for anomaly + "what changed" questions; then
+  CD4-010 organizational memory (human-approved additions only) +
+  CD4-011 operational observability status contract.
