@@ -709,6 +709,26 @@
     "kind": "status",
     "status": "no_data"
    }
+  },
+  {
+   "id": "Q062",
+   "category": "cross_source",
+   "question": "Which orders are mentioned in documents about SYN-PRT-9001?",
+   "locale": "en",
+   "expect": {
+    "kind": "contains",
+    "all_of": ["SYN-SO-30250011"]
+   }
+  },
+  {
+   "id": "Q063",
+   "category": "cross_source",
+   "question": "¿Qué documentos mencionan el pedido SYN-SO-30250001?",
+   "locale": "es",
+   "expect": {
+    "kind": "contains",
+    "all_of": ["complaint_QA-2025-121"]
+   }
   }
  ]
 }

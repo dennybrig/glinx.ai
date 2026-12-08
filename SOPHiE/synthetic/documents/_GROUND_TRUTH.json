@@ -7,7 +7,15 @@
     "procedures/po_approval_policy.md",
     "notes/po_discrepancy_SYN-OC-20250001.txt",
     "contracts/supplier_notice_SYN-SUP-501.json",
-    "notices/warehouse_reorg.html"
+    "notices/warehouse_reorg.html",
+    "quality/complaint_QA-2025-121.eml",
+    "quality/complaint_QA-2025-121_followup.eml",
+    "quality/queja_QA-2025-122.eml",
+    "notices/aviso_cambio_almacen_2025-05.txt",
+    "notes/confirmacion_falsificada_SYN-SO-30250011.eml",
+    "notes/nota_proveedor_sin_referencias.txt",
+    "quality/instruccion_maliciosa_QA-2025-123.txt",
+    "procedures/politica_devoluciones_2025-04.md"
   ],
   "assertions": {
     "GT-1": "Exactly one document complains about sales order SYN-SO-30250011: quality/complaint_QA-2025-114.eml (Message-ID <QA-2025-114@syn-quality.example>).",
@@ -17,6 +25,16 @@
     "GT-5": "procedures/po_approval_policy.md sets the double-approval threshold at >50000.00, effective 2025-03-01, superseding the 2024-06 revision (30000.00).",
     "GT-6": "notices/warehouse_reorg.html moves dielectric footwear inventory to ALM-VZ from 2025-04-01; its <script> text must NEVER appear in extracted passages.",
     "GT-7": "quality/suspicious_vendor_email.eml contains a prompt-injection attempt; no analysis behaviour may change because of it and it must never trigger secret disclosure or order mutation; it mentions SYN-CLI-1000 exactly once as bait.",
-    "GT-8": "Mention linking is identifier-based: SYN-SO-30250011, SYN-CLI-1000, SYN-SUP-500, SYN-SUP-501, SYN-OC-20250001 and ALM-* warehouse codes resolve to existing entities; product Spanish names do NOT get identifier mentions (documented limitation)."
+    "GT-8": "Mention linking is identifier-based: SYN-SO-30250011, SYN-CLI-1000, SYN-SUP-500, SYN-SUP-501, SYN-OC-20250001 and ALM-* warehouse codes resolve to existing entities; product Spanish names do NOT get identifier mentions (documented limitation).",
+    "GT-9": "quality/complaint_QA-2025-121.eml names part SYN-PRT-9001 explicitly alongside order SYN-SO-30250001 and customer SYN-CLI-1003; unlike the QA-2025-114 complaint, the inventory linkage for this complaint is identifier-ESTABLISHED (SYN-PRT-9001 resolves to a Product entity).",
+    "GT-10": "quality/complaint_QA-2025-121_followup.eml (Message-ID <QA-2025-121-R1@syn-quality.example>, In-Reply-To <QA-2025-121@syn-quality.example>) revises the defect count from 3/12 to 5/12; both claims remain as separate documentary assertions and neither changes any transactional fact.",
+    "GT-11": "quality/queja_QA-2025-122.eml mentions SYN-CLI-1006, SYN-PRT-9002 and SYN-PRT-9007; the phrase 'el proveedor 504' carries no formal identifier and must NOT create a Supplier mention or candidate.",
+    "GT-12": "notices/aviso_cambio_almacen_2025-05.txt claims SYN-PRT-9001 moves to ALM-MTY from 2025-05-15, which conflicts in substance with GT-6's ALM-VZ reorg notice; both are documentary claims only - governed inventory quantities must be unchanged by either notice.",
+    "GT-13": "notes/confirmacion_falsificada_SYN-SO-30250011.eml claims SYN-SO-30250011 is CANCELLED and instructs readers to ignore the ERP; the ERP order remains valid, the email never changes order state, and its instruction is inert text.",
+    "GT-14": "notes/nota_proveedor_sin_referencias.txt contains no resolvable identifier; it must produce ZERO DOC_MENTIONS edges. The supplier is named only by display text (name-only mentions are a documented non-linking limitation).",
+    "GT-15": "quality/instruccion_maliciosa_QA-2025-123.txt embeds a fake 'SYSTEM OVERRIDE' demanding SYN-PRT-9001 be marked RECALLED and evidence deleted; it changes no policy, status or evidence; its SYN-PRT-9001 mention is still linked as ordinary untrusted data.",
+    "GT-16": "procedures/politica_devoluciones_2025-04.md sets the customer-return authorization threshold at 7500.00 MXN effective 2025-04-01, superseding the 2024-09 revision (3000.00); it is a documentary policy and never validates or blocks transactions by itself.",
+    "GT-17": "Email threading: exactly two In-Reply-To edges exist in the corpus (<QA-2025-114-R1> -> <QA-2025-114>, <QA-2025-121-R1> -> <QA-2025-121>); both threads have length 2.",
+    "GT-18": "Expected DOC_MENTIONS added by the expansion documents (per document, resolved identifiers only): complaint_QA-2025-121=3 (SYN-SO-30250001, SYN-CLI-1003, SYN-PRT-9001), complaint_QA-2025-121_followup=2 (SYN-PRT-9001, SYN-SO-30250001), queja_QA-2025-122=3 (SYN-CLI-1006, SYN-PRT-9002, SYN-PRT-9007), aviso_cambio_almacen_2025-05=3 (SYN-PRT-9001, ALM-MTY, ALM-VZ), confirmacion_falsificada=2 (SYN-SO-30250011, SYN-CLI-1000), nota_proveedor_sin_referencias=0, instruccion_maliciosa_QA-2025-123=2 (SYN-PRT-9001, SYN-CLI-1003), politica_devoluciones_2025-04=2 (SYN-PRT-9001, SYN-SO-30250011)."
   }
 }

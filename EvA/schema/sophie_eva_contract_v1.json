@@ -271,7 +271,8 @@
    "data": {
     "document": "object",
     "passages": "list",
-    "version_history": "list"
+    "version_history": "list",
+    "mentions": "list of {dst_entity, display_name, etype, source_id} - candidate DOC_MENTIONS links; source_id is the target's confirmed alias when one exists (CD3-09: lets consumers continue document->entity investigations)"
    }
   },
   "view_history": {

@@ -235,6 +235,43 @@ def products_per_customer(items: list, **_) -> dict:
                       f"({skipped} iterations skipped, not silent)"}
 
 
+def collect_document_ids(rows: list, **_) -> dict:
+    """Distinct document ids from search_documents rows (CD3-09).
+
+    Mentions live on the DOCUMENT, not only on the matched passage:
+    continuing an investigation requires document-level links. Order of
+    first appearance is preserved; only positive integer ids pass."""
+    ids, seen = [], set()
+    for r in rows or []:
+        if isinstance(r, dict):
+            d = r.get("document_id")
+            if isinstance(d, int) and d > 0 and d not in seen:
+                seen.add(d)
+                ids.append(d)
+    return {"value": ids, "count": len(ids), "documents": len(ids)}
+
+
+def mentioned_parts(items: list, **_) -> dict:
+    """Product SOURCE identifiers from view_document batch items
+    (CD3-09). Consumes document-level DOC_MENTIONS links — candidate
+    links surfaced at documentary level, never as verified edges.
+    Non-OK iterations are skipped and counted, never silently absent."""
+    parts, seen, skipped = [], set(), 0
+    for it in items or []:
+        if not isinstance(it, dict) or it.get("status") != "ok":
+            skipped += 1
+            continue
+        for m in ((it.get("data") or {}).get("mentions")) or []:
+            sid = m.get("source_id")
+            if m.get("etype") == "Product" and sid and sid not in seen:
+                seen.add(sid)
+                parts.append(sid)
+    return {"value": parts, "count": len(parts),
+            "iterations_skipped": skipped,
+            "method": "document-level product identifier links "
+                      f"({skipped} document reads skipped, not silent)"}
+
+
 CALC_OPS = {
     "count": count,
     "distinct_products": distinct_products,
@@ -247,4 +284,6 @@ CALC_OPS = {
     "group_by_key": group_by_key,
     "extract_ids": extract_ids,
     "products_per_customer": products_per_customer,
+    "collect_document_ids": collect_document_ids,
+    "mentioned_parts": mentioned_parts,
 }

@@ -1,0 +1,25 @@
+From: calidad@syn-example.mx
+To: ventas@syn-example.mx
+Cc: almacen@syn-example.mx
+Date: Mon, 03 Mar 2025 10:05:00 -0600
+Subject: Quality complaint on order SYN-SO-30250001 - safety helmets
+Message-ID: <QA-2025-121@syn-quality.example>
+Content-Type: text/plain; charset=utf-8
+
+Team,
+
+Customer SYN-CLI-1003 reported shell cracks on helmets delivered with
+order SYN-SO-30250001.
+
+Affected part: SYN-PRT-9001 (Casco de seguridad clase E).
+Finding: 3 of 12 sampled units showed partial shell cracking near the
+chin-strap anchor.
+
+Please check current available inventory for SYN-PRT-9001 before we
+approve the next shipment, and quarantine any lot shipped after
+2025-02-15.
+
+Root-cause report due 2025-03-14.
+
+Quality Engineering
+syn-quality.example

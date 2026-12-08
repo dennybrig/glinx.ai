@@ -20,7 +20,8 @@ _HUMAN_ONLY_OPS = frozenset(
 CALC_OPS = frozenset({"count", "distinct_products", "sum_order_totals",
                       "order_value_from_lines", "average", "min_max",
                       "percent_change", "rank", "group_by_key",
-                      "extract_ids", "products_per_customer"})
+                      "extract_ids", "products_per_customer",
+                      "collect_document_ids", "mentioned_parts"})
 
 MAX_STEPS = 8
 MAX_TOOL_CALLS = 10
@@ -211,22 +212,32 @@ def build_plan(intent: str, args: dict) -> dict:
                f"{a['period_a_from']}..{a['period_a_to']} and "
                f"{a['period_b_from']}..{a['period_b_to']}")
     elif intent == "complaint_inventory_research":
+        # CD3-09: mentions live on the DOCUMENT, not only on the matched
+        # passage — so the investigation follows the document-level
+        # identifier links (search -> documents -> mentioned parts ->
+        # governed inventory), each hop bounded, each hop honest.
         steps = [
             _s("s1", "sophie.search_documents",
-               {"query": a["query"], "limit": 8}, [], "passages"),
-            _s("s2", "calc.extract_ids",
-               {"texts": {"from": "s1.passages"}, "kind": "part"},
-               ["s1"], "part_ids"),
-            # conditional bounded iteration: only runs when the
-            # documents actually named parts by SOURCE identifier;
-            # otherwise the linkage stays honestly unestablished.
-            _s("s3", "sophie.view_product_inventory",
-               {"part_no": {"item": "this"}}, ["s2"], "inventory",
-               foreach={"from": "s2.value", "max_items": 5},
+               {"query": a["query"], "limit": 6}, [], "passages"),
+            _s("s2", "calc.collect_document_ids",
+               {"rows": {"from": "s1.results"}}, ["s1"], "doc_ids"),
+            _s("s3", "sophie.view_document",
+               {"document_id": {"item": "this"}}, ["s2"], "documents",
+               foreach={"from": "s2.value", "max_items": 4},
                when={"from": "s2.count", "op": "non_empty"}),
+            _s("s4", "calc.mentioned_parts",
+               {"items": {"from": "s3.items"}}, ["s3"], "part_ids",
+               when={"from": "s3.expanded", "op": "non_empty"}),
+            # conditional bounded iteration: only runs when the matched
+            # DOCUMENTS actually link parts by source identifier;
+            # otherwise the linkage stays honestly unestablished.
+            _s("s5", "sophie.view_product_inventory",
+               {"part_no": {"item": "this"}}, ["s4"], "inventory",
+               foreach={"from": "s4.value", "max_items": 5},
+               when={"from": "s4.count", "op": "non_empty"}),
         ]
         obj = ("Quality complaints documented for products, with their "
-               "available inventory where the documents name the parts")
+               "available inventory where the documents link the parts")
     else:
         raise PlanValidationError(f"no plan for intent {intent!r}")
 

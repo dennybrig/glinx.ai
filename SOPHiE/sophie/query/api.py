@@ -670,8 +670,14 @@ class QueryAPI(MetricsApiBase):
             " canonical_key=? AND enterprise_id=?",
             (d["doc_key"], self.ent)).fetchone()
         mentions = self.store.con.execute(
-            "SELECT r.dst_entity, e.display_name, e.etype FROM"
-            " relationship r JOIN entity e ON e.id=r.dst_entity"
+            "SELECT r.dst_entity, e.display_name, e.etype,"
+            " (SELECT a.normalized_value FROM entity_alias a"
+            "  WHERE a.entity_id=r.dst_entity"
+            "   AND a.enterprise_id=e.enterprise_id"
+            "   AND a.decision='confirmed'"
+            "   AND a.revoked_at IS NULL ORDER BY a.id LIMIT 1)"
+            " AS source_id"
+            " FROM relationship r JOIN entity e ON e.id=r.dst_entity"
             " WHERE r.src_entity=? AND r.rel_type='DOC_MENTIONS'"
             " AND r.status='candidate'",
             (doc_ent["id"] if doc_ent else -1,)).fetchall()

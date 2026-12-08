@@ -672,3 +672,74 @@ separate evidence class from deterministic results.
   abstain 10/10 | 0 disclosures, metrics GT ALL MATCH; -X dev 0
   warnings; live CLI demo: queue → confirm candidate 285 → verified,
   score cleared, ledger [proposed, confirmed human:admin@synthetic].
+
+## D-3.7 Bounded multi-step reasoning (cd3-03, committed first at 514e944)
+
+(Retrospective entry — the commit landed before its progress note; written
+now to keep this file truthful about order of events.)
+
+- Executor: single shared envelope-accounting path _apply_env for per-call
+  and batched transports; closed-predicate _eval_when (status|empty|
+  non_empty|eq|ne|gt|gte|lt|lte over Decimal; unevaluable => conservative
+  FALSE + disclosed skip reason; no eval()); bounded _run_foreach (hard cap
+  10, further capped by remaining tool-call budget, per-item dedup, batched
+  transport when available, list_truncated/deduped/skipped_items never
+  silent); optional steps never poison plan status but force a partial
+  limitation. Conditional and iterative steps never join a batch group, so
+  batch coalescing can never execute an unevaluated condition (asserted in
+  tests).
+- Four composite bilingual intents (18=>22): top_customers_by_value,
+  top_customers_with_products, metric_period_comparison,
+  complaint_inventory_research; EN/ES period + metric parsing; top-N default
+  5, allowed 1..10, >10 => clarify; comparison requires exactly two named
+  periods and a named metric (no baseline ever invented).
+- Percent change is disclosed, never invented (None on empty/zero base;
+  4-dp display quantization with exact Decimal kept in facts); delta key
+  renamed delta_a_minus_b; period ranges named in the sentence.
+- Live numbers independently recomputed from raw CSVs (top customers, Jan/
+  Feb sales-order value and delta, invoiced_value monthly) — exact match.
+- Gates at 514e944: SOPHiE 211, EvA 189 (+31 reasoning tests), evaluate
+  61/61, GT ALL MATCH, -X dev clean.
+
+## D-3.9 Document-to-transaction intelligence + corpus expansion (cd3-09)
+
+- Document corpus 7 => 15 (EN/ES): identifier-established complaint thread
+  (QA-2025-121 + revised 5/12 follow-up), ES multi-part complaint with an
+  ambiguous 'proveedor 504' phrase that must NOT link, contradictory
+  storage-location notice, spoofed ERP cancellation email demanding readers
+  ignore the ERP, name-only supplier note (zero-mention control), embedded
+  fake 'SYSTEM OVERRIDE' demanding RECALL + evidence deletion, ES returns
+  policy with revision lineage. _GROUND_TRUTH.json extended GT-9..GT-18
+  including a hand-derived per-document expected mention set.
+- view_document now carries source_id on mentions (confirmed alias) so
+  consumers can continue document->entity investigations; contract data
+  spec updated (mentions key documented).
+- New reasoning chain (document-level, bounded): search_documents =>
+  calc.collect_document_ids => foreach sophie.view_document (max 4) =>
+  calc.mentioned_parts => CONDITIONAL foreach
+  sophie.view_product_inventory (max 5). Worst-case tool calls 10 = the
+  plan budget. Fixed a real wiring bug found on the way: the old chain
+  resolved {from: s1.passages} while search_documents returns data key
+  'results' — the extraction step had been receiving nothing; the
+  UNESTABLISHED answer had been produced by the fallback, not by a real
+  scan.
+- Fired-branch evidence (live): complaint about SYN-SO-30250001 =>
+  SYN-PRT-9001 linked via document mentions => governed inventory ALM-VZ
+  100 (ERP erp_core inventory; first-seen over the conflicting CSV value 8
+  — governed conflict), ALM-PDM 2293 (first-seen over 1479). Both grounded
+  against raw ERP sqlite + CSV by hand.
+- Adversarial results held (tested): spoofed cancellation changed no fact
+  (order active, no CANCEL facts); SYSTEM OVERRIDE changed no status and
+  no evidence; ambiguous 'proveedor 504' linked nothing; name-only supplier
+  note produced zero mentions; neither storage notice moved governed
+  inventory (32665 unchanged).
+- Document_search answers now name the orders mentioned by matched passages
+  (documentary mention, transactional status requires lookup) — restored
+  Q055 and grounded new questions Q062/Q063 (bank 61 => 63; cross-source
+  coverage EN+ES).
+- test_documents corpus pins now derive from the ground-truth file instead
+  of hardcoded counts (they survived 7=>15 with zero further edits).
+- Gates: SOPHiE 229 (+11 doc/transaction tests), EvA 197 (+5 doc-chain
+  tests), EDDiE 312 (sk 18) unchanged, evaluate 63/63 | abstain 10/10 | 0
+  disclosures on the 15-document fabric, metrics GT ALL MATCH, -X dev
+  clean (43 OK).

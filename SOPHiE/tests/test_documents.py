@@ -1,6 +1,7 @@
 """CD2 document-layer regression tests: extraction, incremental
 ingestion/versioning, lexical retrieval, candidate integrity, and the
 human-decision flow."""
+import json
 import shutil
 import tempfile
 import unittest
@@ -20,6 +21,10 @@ from tests.base import CORPUS, PROJECT, REPORT
 
 MAPPING = PROJECT / "synthetic" / "mappings" / "mr_mappings.json"
 DOCS = PROJECT / "synthetic" / "documents"
+# corpus size is declared in the hand-written ground truth; pins follow it
+_GT_DOCS = json.loads((DOCS / "_GROUND_TRUTH.json").read_text())["documents"]
+N_DOCS = len(_GT_DOCS)
+N_NOTES = sum(1 for d in _GT_DOCS if d.startswith("notes/"))
 
 
 class ExtractorTests(unittest.TestCase):
@@ -123,7 +128,7 @@ class _DocsBuilt(unittest.TestCase):
 class TestIngestion(_DocsBuilt):
     def test_counts_and_ground_truth(self):
         s = self.ingest_stats
-        self.assertEqual(s["ingested"], 7)
+        self.assertEqual(s["ingested"], N_DOCS)
         self.assertEqual(s["skipped"], 0)
         self.assertGreater(s["passages"], 20)
         # GROUND_TRUTH sidecar was NOT ingested
@@ -135,7 +140,7 @@ class TestIngestion(_DocsBuilt):
         s2 = ingest_documents(self.store, "SYN-MR", self.docroot)
         self.assertEqual(s2["ingested"], 0)
         self.assertEqual(s2["updated"], 0)
-        self.assertEqual(s2["unchanged"], 7)
+        self.assertEqual(s2["unchanged"], N_DOCS)
 
     def test_mentions_are_candidates_never_verified(self):
         v = self.store.con.execute(
@@ -153,7 +158,7 @@ class TestIngestion(_DocsBuilt):
         rows = self.store.con.execute(
             "SELECT COUNT(*) FROM relationship WHERE"
             " rel_type='EMAIL_REPLIES_TO' AND status='candidate'").fetchone()
-        self.assertEqual(rows[0], 1)
+        self.assertEqual(rows[0], 2)  # GT-17: exactly two length-2 threads
 
     def test_verified_fabric_baseline_untouched(self):
         n = self.store.con.execute(
@@ -216,12 +221,12 @@ class TestVersioningAndMaintenance(_DocsBuilt):
         subset.mkdir(exist_ok=True)
         shutil.copytree(self.docroot / "notes", subset / "notes")
         s = ingest_documents(self.store, "SYN-MR", subset)
-        self.assertEqual(s["not_present_partial_export"], 6)
+        self.assertEqual(s["not_present_partial_export"], N_DOCS - N_NOTES)
         self.assertEqual(s["missing_marked"], 0)
         n = self.store.con.execute(
             "SELECT COUNT(*) FROM document WHERE status='current'"
         ).fetchone()[0]
-        self.assertEqual(n, 7)
+        self.assertEqual(n, N_DOCS)
         # absent FTS hits still work — nothing was invalidated
         r = self.api.search_documents("remito")
         self.assertTrue(r["data"]["results"])
@@ -232,11 +237,11 @@ class TestVersioningAndMaintenance(_DocsBuilt):
         shutil.copytree(self.docroot / "notes", subset / "notes")
         try:
             s = ingest_documents(self.store, "SYN-MR", subset, full=True)
-            self.assertEqual(s["missing_marked"], 6)
+            self.assertEqual(s["missing_marked"], N_DOCS - N_NOTES)
             n_missing = self.store.con.execute(
                 "SELECT COUNT(*) FROM document WHERE status='missing'"
             ).fetchone()[0]
-            self.assertEqual(n_missing, 6)
+            self.assertEqual(n_missing, N_DOCS - N_NOTES)
             # passages retained (historical provenance)
             n_p = self.store.con.execute(
                 "SELECT COUNT(*) FROM doc_passage").fetchone()[0]
@@ -253,7 +258,7 @@ class TestVersioningAndMaintenance(_DocsBuilt):
         n_current = self.store.con.execute(
             "SELECT COUNT(*) FROM document WHERE status='current'"
         ).fetchone()[0]
-        self.assertEqual(n_current, 7)  # re-present returns to current
+        self.assertEqual(n_current, N_DOCS)  # re-present returns to current
         r = self.api.search_documents("reorganizacion")
         self.assertTrue(any(x["doc_type"] == "html"
                             for x in r["data"]["results"]))

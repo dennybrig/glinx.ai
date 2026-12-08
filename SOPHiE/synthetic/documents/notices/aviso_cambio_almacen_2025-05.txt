@@ -1,0 +1,11 @@
+AVISO INTERNO - CAMBIO DE UBICACION FISICA (2025-05)
+
+A partir del 2025-05-15, el cascos de la referencia SYN-PRT-9001 se
+reubicaran a la bodega ALM-MTY por obras en la nave actual. Este aviso
+reemplaza la indicacion del aviso de reorganizacion de marzo, que
+preveia ALM-VZ para el calzado dielectrico.
+
+El conteo de inventario del sistema NO debe ajustarse por este aviso;
+el movimiento fisico se registrara como traspaso formal.
+
+Almacen - sintactico
