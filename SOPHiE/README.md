@@ -12,6 +12,36 @@ deterministic allowlisted query interface designed for a future analyst
 agent (EvA). There is no LLM anywhere in the pipeline; the knowledge fabric
 is the durable asset.
 
+## Candidate relationship lifecycle (CD3-08)
+
+Candidate relationships (heuristic proposals: dirty-identifier near
+matches, document identifier mentions, email reply threading) now have
+a governed, auditable lifecycle:
+
+- **Append-only review ledger** (`candidate_review`, schema v4): every
+  proposal, human decision (confirmed|rejected|reopened), identity-
+  match promotion and re-proposal flag is a row. History is never
+  edited; the ledger, not the relationship row, is the audit trail.
+- **Human decisions only**: `candidate_decide` is a contract-marked
+  **human_only** operation with a mandatory `decided_by` principal.
+  EvA's plan validator refuses any machine-executed plan containing it
+  — a model cannot launder agreement into enterprise knowledge.
+  Confirmation clears the heuristic score (it is no longer the basis
+  of the edge) and is legal only from status `candidate`.
+- **No silent resurrection**: once a human rejects a candidate, later
+  builds and document re-ingests never recreate it; genuinely NEW
+  supporting records append `re_proposed` (once per generation) and
+  surface in `view_review_queue` as `rejected_with_new_support`.
+- **Review queue** (`view_review_queue`): each entry carries why it
+  was proposed (method + explanation), the heuristic score (labelled
+  as heuristic — never a probability), its supporting record,
+  competing candidates for the same slot, and the full history, plus
+  counts across every lifecycle state.
+- **Strict calculations are untouched**: candidates remain excluded
+  from verified traversals, views and metrics until a human confirms
+  (or an explicit record-level identity match promotes, which is also
+  identity, not heuristics — and is ledgered).
+
 ## Status (v0.1.0)
 
 - Synthetic development: GO (see `reports/SOPHiE_v0.1.0_ACCEPTANCE.md`)

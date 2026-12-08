@@ -634,3 +634,41 @@ separate evidence class from deterministic results.
   312 OK (sk=18); evaluate 61/61 | abstain 10/10 | 0 disclosures;
   metrics GT ALL MATCH; -X dev 0 warnings; live EN+ES composite
   answers on the smoke fabric.
+
+## D-3.8 Candidate relationship lifecycle (cd3-08, CD3-006 spec §11)
+
+- Schema v4: append-only candidate_review ledger (proposed / confirmed
+  / rejected / reopened / re_proposed; actor, reason, generation,
+  timestamp). History rows are never updated. Fresh DBs get it from
+  SCHEMA; v3 DBs migrate in place (verified live: user_version 3→4).
+- Builder + document ingest: every new candidate is ledgered
+  'proposed'; record-level identity-match promotion is ledgered
+  'confirmed' by system:identity_match (identity, not heuristics —
+  still auditable). Rejected candidates are NEVER resurrected by
+  builds or re-ingests; different supporting records only append
+  're_proposed' (once per generation) → queue flag
+  rejected_with_new_support. Duplicate prevention unchanged
+  (unique active index) and re-asserted across rebuilds in tests.
+- New operations (contract v1.5, 25 ops): view_review_queue
+  (why-proposed explanation, heuristic score labelled as such, support
+  record, competing candidates, full history, counts by status) and
+  candidate_decide — HUMAN_ONLY in the contract, mandatory decided_by,
+  closed decision vocabulary, state machine (confirmed/rejected only
+  from candidate; reopened from rejected with reason), confirmed
+  clears the heuristic score. EvA plan validator refuses human_only
+  operations structurally (guard reads the contract flag;
+  test_human_only_guard.py pins the set).
+- Anchor correction: candidate count on the synthetic corpus is 192
+  (177 dirty-id + 14 document mentions + 1 email threading) — earlier
+  notes said 191/13; live baseline fabrics confirm 192/14 before and
+  after this change (counts byte-stable across the builder edit).
+- Tests: SOPHiE tests/test_candidate_lifecycle.py (10: ledger
+  completeness, rebuild idempotence, confirm/reject/reopen,
+  resurrection suppression, closed vocabulary, accountability,
+  state machine, cross-enterprise scope, queue shape, strict-view
+  exclusion → inclusion after confirmation).
+- Gates at this checkpoint: SOPHiE 221 OK; EvA 192 OK; fresh-build
+  fabric: 2202 verified / 192 candidate unchanged, evaluate 61/61 |
+  abstain 10/10 | 0 disclosures, metrics GT ALL MATCH; -X dev 0
+  warnings; live CLI demo: queue → confirm candidate 285 → verified,
+  score cleared, ledger [proposed, confirmed human:admin@synthetic].

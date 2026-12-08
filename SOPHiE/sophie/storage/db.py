@@ -25,7 +25,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -264,12 +264,37 @@ CREATE INDEX IF NOT EXISTS ix_conflictres_scope
   ON conflict_resolution(enterprise_id, entity_id, generation);
 """
 
-SCHEMA = SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3
+SCHEMA_V4 = """
+-- Candidate relationship lifecycle (CD3-006/CD3-08). Append-only
+-- review ledger: every candidate gets 'proposed'; every human decision
+-- (confirmed|rejected|reopened) and every system action
+-- (identity_match promotion, re_proposed suppression) is a row. A
+-- decision is NEVER made by editing the relationship row alone: the
+-- ledger is the audit trail. Rejected candidates are never silently
+-- resurrected by later builds — renewed supporting evidence appends
+-- 're_proposed' and waits for a human.
+CREATE TABLE IF NOT EXISTS candidate_review (
+  id               INTEGER PRIMARY KEY,
+  enterprise_id    TEXT NOT NULL,
+  relationship_id  INTEGER NOT NULL REFERENCES relationship(id),
+  action           TEXT NOT NULL,  -- proposed|confirmed|rejected|reopened|re_proposed
+  actor            TEXT NOT NULL,  -- system:knowledge_builder | system:identity_match | human:<name>
+  reason           TEXT,
+  generation       INTEGER,
+  created_at       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_candrev_rel
+  ON candidate_review(relationship_id);
+CREATE INDEX IF NOT EXISTS ix_candrev_scope
+  ON candidate_review(enterprise_id, action);
+"""
+
+SCHEMA = SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4
 
 # Incremental migrations for EXISTING databases (a full SCHEMA script is
 # never replayed blindly: v1 databases must gain v2 objects in place).
 # MIGRATIONS is keyed by the SOURCE version it upgrades FROM.
-MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3}
+MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3, 3: SCHEMA_V4}
 
 
 class Store:

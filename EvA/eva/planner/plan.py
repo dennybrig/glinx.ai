@@ -7,9 +7,16 @@ from pathlib import Path
 from ..errors import PlanValidationError
 
 ROOT = Path(__file__).resolve().parents[2]
-_CONTRACT_OPS = frozenset(json.loads(
-    (ROOT / "schema" / "sophie_eva_contract_v1.json").read_text()
-)["operations"])
+_CONTRACT = json.loads(
+    (ROOT / "schema" / "sophie_eva_contract_v1.json").read_text())
+_CONTRACT_OPS = frozenset(_CONTRACT["operations"])
+# CD3-08: contract operations explicitly marked human_only may NEVER
+# appear in a machine-executed plan. Candidate confirmation/rejection
+# is an accountable human decision; an LLM (or a plan derived from one)
+# cannot launder agreement into enterprise knowledge.
+_HUMAN_ONLY_OPS = frozenset(
+    f"sophie.{name}" for name, spec in _CONTRACT["operations"].items()
+    if isinstance(spec, dict) and spec.get("human_only"))
 CALC_OPS = frozenset({"count", "distinct_products", "sum_order_totals",
                       "order_value_from_lines", "average", "min_max",
                       "percent_change", "rank", "group_by_key",
@@ -287,6 +294,11 @@ def validate_plan(plan: dict) -> None:
         if tool.startswith("sophie."):
             if tool.split(".", 1)[1] not in _CONTRACT_OPS:
                 raise PlanValidationError(f"tool not in contract: {tool}")
+            if tool in _HUMAN_ONLY_OPS:
+                raise PlanValidationError(
+                    f"{tool}: human-only operation — machine-executed "
+                    "plans may never decide candidate relationships "
+                    "(CD3-08); surface the candidate to a human instead")
         elif tool.startswith("calc."):
             if tool.split(".", 1)[1] not in CALC_OPS:
                 raise PlanValidationError(f"calc not in engine: {tool}")

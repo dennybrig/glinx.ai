@@ -130,6 +130,7 @@ class QueryAPI(MetricsApiBase):
                 "view_order_total", "view_unresolved_references",
                 "search_documents", "view_document", "view_candidates",
                 "view_conflicts", "view_history",
+                "view_review_queue", "candidate_decide",
                 "metric_describe", "metric_query", "metric_compare",
                 "metric_snapshot"],
             "limits": {"max_limit": MAX_LIMIT, "max_depth": MAX_DEPTH},
@@ -739,6 +740,167 @@ class QueryAPI(MetricsApiBase):
                           "no candidate is verified because a model found"
                           " it plausible; confirmation is an explicit"
                           " human decision (sophie decide)"])
+
+    # ---- CD3-08: candidate lifecycle (review queue + human decisions) --
+    _DECIDE_STATES = {"confirmed": ("candidate",),
+                      "rejected": ("candidate",),
+                      "reopened": ("rejected",)}
+
+    def view_review_queue(self, limit: int = 50,
+                          rel_type: str | None = None) -> dict:
+        """Human review queue for candidate relationships (CD3-08).
+
+        Ready for graphical integration: each entry carries WHY the
+        relationship was proposed (method + explanation), the score
+        (labelled heuristic, never a probability), supporting evidence,
+        competing candidates for the same slot, and the full review
+        history. Counts cover every lifecycle state so the queue is a
+        worklist, not just a query result.
+        """
+        limit = _bounded(limit, hi=200)
+        sql = ("SELECT r.id, r.rel_type, r.src_entity, r.dst_entity,"
+               " r.method, r.score, r.generation, r.evidence_id,"
+               " r.dataset_ref, r.record_ref, r.created_at,"
+               " es.display_name AS src_name, ed.display_name AS dst_name"
+               " FROM relationship r"
+               " JOIN entity es ON es.id=r.src_entity"
+               " JOIN entity ed ON ed.id=r.dst_entity"
+               " WHERE r.enterprise_id=? AND r.status='candidate'")
+        params: list = [self.ent]
+        if rel_type:
+            sql += " AND r.rel_type=?"
+            params.append(rel_type)
+        sql += " ORDER BY r.id LIMIT ?"
+        params.append(limit)
+        rows = self.store.con.execute(sql, params).fetchall()
+        counts = {r["status"]: r["c"] for r in self.store.con.execute(
+            "SELECT status, COUNT(*) c FROM relationship WHERE"
+            " enterprise_id=? GROUP BY status", (self.ent,))}
+        pending_flagged = self.store.con.execute(
+            "SELECT COUNT(DISTINCT cr.relationship_id) c FROM"
+            " candidate_review cr JOIN relationship r"
+            " ON r.id=cr.relationship_id"
+            " WHERE cr.enterprise_id=? AND cr.action='re_proposed'"
+            " AND r.status='rejected'", (self.ent,)).fetchone()["c"]
+        items = []
+        for r in rows:
+            expl = dict(self._CANDIDATE_EXPLANATIONS.get(r["method"], {}))
+            history = [dict(h) for h in self.store.con.execute(
+                "SELECT action, actor, reason, generation, created_at"
+                " FROM candidate_review WHERE relationship_id=?"
+                " ORDER BY id", (r["id"],)).fetchall()]
+            competing = [dict(x) for x in self.store.con.execute(
+                "SELECT r2.id, r2.dst_entity, ed.display_name AS dst_name"
+                " FROM relationship r2 JOIN entity ed"
+                " ON ed.id=r2.dst_entity"
+                " WHERE r2.enterprise_id=? AND r2.status='candidate'"
+                " AND r2.rel_type=? AND r2.src_entity=? AND r2.id!=?"
+                " LIMIT 5",
+                (self.ent, r["rel_type"], r["src_entity"],
+                 r["id"])).fetchall()]
+            items.append({
+                "relationship_id": r["id"], "rel_type": r["rel_type"],
+                "src": {"id": r["src_entity"], "name": r["src_name"]},
+                "dst": {"id": r["dst_entity"], "name": r["dst_name"]},
+                "method": r["method"], "score": r["score"],
+                "score_meaning": "heuristic 0..1 signal; NOT a calibrated"
+                                 " probability",
+                "evidence_id": r["evidence_id"],
+                "support": f"{r['dataset_ref']}#{r['record_ref']}",
+                "proposed_at": r["created_at"],
+                "generation_first_seen": r["generation"],
+                "explanation": expl,
+                "competing_candidates": competing,
+                "review_history": history})
+        return self._env("view_review_queue", {
+            "queue": items,
+            "counts_by_status": counts,
+            "rejected_with_new_support": pending_flagged,
+            "decision_policy": (
+                "candidates are promoted ONLY by an explicit human"
+                " decision (candidate_decide, human_only) or by an"
+                " explicit record-level identity match recorded in the"
+                " review ledger; heuristic score, model agreement or"
+                " repeated appearance never promote anything")},
+            "ok" if items else "no_data",
+            ["candidate scores are heuristic signals, not probabilities",
+             "rejected candidates are never resurrected by builds;"
+             " renewed evidence only flags them (rejected_with_new_"
+             "support) for a human to reconsider"])
+
+    def candidate_decide(self, relationship_id: int, decision: str,
+                         decided_by: str, reason: str | None = None) -> dict:
+        """Human decision on one candidate relationship (CD3-08).
+
+        HUMAN_ONLY operation: the SOPHiE contract marks it so and EvA's
+        plan validator refuses it in machine-executed plans. LLM
+        agreement is not evidence; only an accountable human principal
+        (decided_by, mandatory, recorded) may confirm, reject or reopen.
+        Confirmed  : status 'candidate' -> 'verified' (heuristic score
+                      cleared: it is no longer the basis of the edge)
+        Rejected   : status 'candidate' -> 'rejected' (row preserved;
+                      builds will not resurrect it)
+        Reopened   : status 'rejected' -> 'candidate' (reason mandatory)
+        Every decision is appended to candidate_review; history is
+        never edited.
+        """
+        op = "candidate_decide"
+        if decision not in self._DECIDE_STATES:
+            return self._env(op, {"refusal": (
+                f"unknown decision {decision!r}; allowed:"
+                " confirmed|rejected|reopened")}, status="error",
+                limitations=["closed decision vocabulary"])
+        if not (isinstance(decided_by, str) and decided_by.strip()):
+            return self._env(op, {"refusal": (
+                "decided_by (the accountable human principal) is"
+                " mandatory; decisions are never anonymous")},
+                status="error")
+        if decision == "reopened" and not (reason or "").strip():
+            return self._env(op, {"refusal": (
+                "reopening a rejected candidate requires a written"
+                " reason")}, status="error")
+        r = self.store.con.execute(
+            "SELECT id, status, rel_type, src_entity, dst_entity, method"
+            " FROM relationship WHERE enterprise_id=? AND id=?",
+            (self.ent, int(relationship_id))).fetchone()
+        if r is None:
+            return self._no_data(op, f"no relationship {relationship_id}"
+                                 " in this enterprise scope")
+        if r["status"] not in self._DECIDE_STATES[decision]:
+            return self._env(op, {"refusal": (
+                f"cannot {decision} a relationship in status"
+                f" {r['status']!r}")}, status="error",
+                limitations=[
+                    "state transitions: confirmed/rejected require"
+                    " status 'candidate'; reopened requires 'rejected'"])
+        new_status = {"confirmed": "verified", "rejected": "rejected",
+                      "reopened": "candidate"}[decision]
+        with self.store.con:
+            if decision == "confirmed":
+                self.store.con.execute(
+                    "UPDATE relationship SET status='verified',"
+                    " score=NULL WHERE id=?", (r["id"],))
+            else:
+                self.store.con.execute(
+                    "UPDATE relationship SET status=? WHERE id=?",
+                    (new_status, r["id"]))
+            self.store.con.execute(
+                "INSERT INTO candidate_review(enterprise_id,"
+                " relationship_id, action, actor, reason, generation,"
+                " created_at) VALUES(?,?,?,?,?,?,?)",
+                (self.ent, r["id"], decision, f"human:{decided_by.strip()}",
+                 reason, None, self.store.now()))
+        hist = [dict(h) for h in self.store.con.execute(
+            "SELECT action, actor, reason, created_at FROM candidate_review"
+            " WHERE relationship_id=? ORDER BY id", (r["id"],)).fetchall()]
+        return self._env(op, {
+            "relationship_id": r["id"], "decision": decision,
+            "status_now": new_status, "decided_by": decided_by.strip(),
+            "reason": reason, "review_history": hist,
+            "policy": ("confirmation makes the edge verified enterprise"
+                       " knowledge; rejection preserves the row and"
+                       " suppresses automatic re-proposal; every decision"
+                       " is append-only audit trail")})
 
     def view_history(self, entity_id: int, attr: str | None = None,
                      as_of: str | None = None,

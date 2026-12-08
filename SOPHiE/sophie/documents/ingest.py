@@ -123,16 +123,34 @@ def _link_mentions(store, enterprise_id: str, doc_id: int, doc_entity: int,
                 (doc_key, None, ps["ordinal"],
                  f"doc:{doc_id}:passage:{ps['id']}", ps["text_sha256"],
                  EXTRACTOR_ID, store.now())).lastrowid
-            c = store.con.execute(
-                "INSERT OR IGNORE INTO relationship(enterprise_id,rel_type,"
-                "src_entity,dst_entity,status,method,score,generation,"
-                "evidence_id,dataset_ref,record_ref,created_at)"
-                " VALUES(?,'DOC_MENTIONS',?,?,'candidate',"
-                "'document_identifier_mention',NULL,?,?,?,?,?)",
-                (enterprise_id, doc_entity, tgt["entity_id"], gen, ev_id,
-                 doc_key, f"passage:{ps['ordinal']}", store.now())).lastrowid
-            if c:
-                new += 1
+            c = 0
+            rejected = store.con.execute(
+                "SELECT 1 FROM relationship WHERE enterprise_id=?"
+                " AND rel_type='DOC_MENTIONS' AND src_entity=? AND"
+                " dst_entity=? AND status='rejected' LIMIT 1",
+                (enterprise_id, doc_entity, tgt["entity_id"])).fetchone()
+            # CD3-08: a human-rejected mention is never resurrected by
+            # re-ingestion; it stays rejected until a human reopens it.
+            if not rejected:
+                c = store.con.execute(
+                    "INSERT OR IGNORE INTO relationship(enterprise_id,rel_type,"
+                    "src_entity,dst_entity,status,method,score,generation,"
+                    "evidence_id,dataset_ref,record_ref,created_at)"
+                    " VALUES(?,'DOC_MENTIONS',?,?,'candidate',"
+                    "'document_identifier_mention',NULL,?,?,?,?,?)",
+                    (enterprise_id, doc_entity, tgt["entity_id"], gen, ev_id,
+                     doc_key, f"passage:{ps['ordinal']}",
+                     store.now())).lastrowid
+                if c:
+                    new += 1
+                    store.con.execute(
+                        "INSERT INTO candidate_review(enterprise_id,"
+                        " relationship_id, action, actor, reason, generation,"
+                        " created_at) VALUES(?,?,?,?,?,?,?)",
+                        (enterprise_id, c, "proposed",
+                         "system:document_ingest",
+                         f"identifier mention in {doc_key} "
+                         f"passage:{ps['ordinal']}", gen, store.now()))
     return new
 
 
@@ -159,15 +177,30 @@ def _thread_emails(store, enterprise_id: str, gen: int):
         dst = _doc_entity(store, enterprise_id, parent["doc_key"], None)
         if src == dst:
             continue
-        c = store.con.execute(
-            "INSERT OR IGNORE INTO relationship(enterprise_id,rel_type,"
-            "src_entity,dst_entity,status,method,score,generation,"
-            "dataset_ref,record_ref,created_at) VALUES(?,'EMAIL_REPLIES_TO',"
-            "?,?,'candidate','email_in_reply_to',NULL,?,?,?,?)",
-            (enterprise_id, src, dst, gen, d["doc_key"],
-             f"in_reply_to:{irt}", store.now())).lastrowid
-        if c:
-            n += 1
+        c = 0
+        rejected = store.con.execute(
+            "SELECT 1 FROM relationship WHERE enterprise_id=?"
+            " AND rel_type='EMAIL_REPLIES_TO' AND src_entity=?"
+            " AND dst_entity=? AND status='rejected' LIMIT 1",
+            (enterprise_id, src, dst)).fetchone()
+        if not rejected:
+            c = store.con.execute(
+                "INSERT OR IGNORE INTO relationship(enterprise_id,rel_type,"
+                "src_entity,dst_entity,status,method,score,generation,"
+                "dataset_ref,record_ref,created_at) VALUES(?,'EMAIL_REPLIES_TO',"
+                "?,?,'candidate','email_in_reply_to',NULL,?,?,?,?)",
+                (enterprise_id, src, dst, gen, d["doc_key"],
+                 f"in_reply_to:{irt}", store.now())).lastrowid
+            if c:
+                n += 1
+                store.con.execute(
+                    "INSERT INTO candidate_review(enterprise_id,"
+                    " relationship_id, action, actor, reason, generation,"
+                    " created_at) VALUES(?,?,?,?,?,?,?)",
+                    (enterprise_id, c, "proposed",
+                     "system:document_ingest",
+                     f"In-Reply-To header {irt} in {d['doc_key']}",
+                     gen, store.now()))
     return n
 
 

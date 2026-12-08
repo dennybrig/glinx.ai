@@ -1,6 +1,6 @@
 {
  "name": "sophie_eva_contract",
- "version": "1.4",
+ "version": "1.5",
  "description": "How EvA consumes SOPHiE through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All runtime transport is subprocess invocation of `bin/sophie query` (or `bin/sophie batch`) with --json; envelopes are validated against this contract before any consumer sees them. Contract↔implementation drift is checked automatically by EvA/tests/test_contract_drift.py and SOPHiE/tests/test_contract_sync.py.",
  "transport": {
   "kind": "subprocess-cli",
@@ -68,6 +68,25 @@
   "violation_policy": "any structural violation -> ContractViolation; response is REJECTED, never partially consumed"
  },
  "operations": {
+  "candidate_decide": {
+   "params": {
+    "relationship_id": "int",
+    "decision": "string",
+    "decided_by": "string",
+    "reason": "string|null"
+   },
+   "data": {
+    "relationship_id": "int",
+    "decision": "string",
+    "status_now": "string",
+    "decided_by": "string",
+    "reason": "string|null",
+    "review_history": "list",
+    "policy": "string"
+   },
+   "human_only": true,
+   "notes": "HUMAN-ONLY: EvA must NEVER place this in a machine-executed plan. Confirming/rejecting a candidate is an accountable human decision (mandatory decided_by principal, append-only candidate_review ledger). LLM agreement is not evidence."
+  },
   "capabilities": {
    "params": {},
    "data": {
@@ -298,6 +317,18 @@
     "part_no": "string",
     "inventory": "list[{warehouse, quantity_available}]",
     "suppliers": "list"
+   }
+  },
+  "view_review_queue": {
+   "params": {
+    "limit": "int<=200",
+    "rel_type": "string|null"
+   },
+   "data": {
+    "queue": "list",
+    "counts_by_status": "object",
+    "rejected_with_new_support": "int",
+    "decision_policy": "string"
    }
   },
   "view_supplier_orders": {

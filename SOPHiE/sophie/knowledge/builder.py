@@ -394,18 +394,58 @@ def _apply_rule(store, enterprise_id, rule, payload, row, row_ent, ev_id, gen,
             if base and base != raw:
                 cand = ids.find(dst_type, base, rule["dst_system"])
                 if cand is not None and cand != src:
-                    c = store.con.execute(
-                        "INSERT OR IGNORE INTO relationship(enterprise_id,"
-                        "rel_type,src_entity,dst_entity,status,method,score,"
-                        "generation,evidence_id,dataset_ref,record_ref,"
-                        "created_at) VALUES(?,?,?,?,?,"
-                        "'dirty_id_suffix_near_match',0.75,?,?,?,?,?)",
-                        (enterprise_id, rule["type"], src, cand, "candidate",
-                         gen, ev_id, rule["dataset"],
-                         f"row{row['record_no']}", store.now()))
-                    if c.rowcount:
-                        stats["rel_candidates_created"] = (
-                            stats.get("rel_candidates_created", 0) + 1)
+                    rec_ref = f"row{row['record_no']}"
+                    prior = store.con.execute(
+                        "SELECT id, status, dataset_ref, record_ref"
+                        " FROM relationship WHERE enterprise_id=?"
+                        " AND rel_type=? AND src_entity=? AND dst_entity=?"
+                        " ORDER BY id DESC LIMIT 1",
+                        (enterprise_id, rule["type"], src,
+                         cand)).fetchone()
+                    if prior is not None and prior["status"] == "rejected":
+                        # CD3-08: a human rejected this relationship.
+                        # Builds never resurrect it silently; different
+                        # supporting records only re-flag it for human
+                        # review (once per generation).
+                        stats["rel_candidates_suppressed_rejected"] = (
+                            stats.get("rel_candidates_suppressed_rejected",
+                                      0) + 1)
+                        if (prior["dataset_ref"],
+                                prior["record_ref"]) != (rule["dataset"],
+                                                         rec_ref):
+                            _flag_reproposed(
+                                store, enterprise_id, prior["id"], gen,
+                                f"new supporting record "
+                                f"{rule['dataset']}#{rec_ref} references a"
+                                " rejected candidate")
+                    elif (prior is not None
+                          and prior["status"] == "candidate"):
+                        if (prior["dataset_ref"],
+                                prior["record_ref"]) != (rule["dataset"],
+                                                         rec_ref):
+                            _flag_reproposed(
+                                store, enterprise_id, prior["id"], gen,
+                                f"additional supporting record "
+                                f"{rule['dataset']}#{rec_ref}")
+                        # same support + existing candidate: no duplicate
+                    else:
+                        c = store.con.execute(
+                            "INSERT OR IGNORE INTO relationship(enterprise_id"
+                            ",rel_type,src_entity,dst_entity,status,method,"
+                            "score,generation,evidence_id,dataset_ref,"
+                            "record_ref,created_at) VALUES(?,?,?,?,?,"
+                            "'dirty_id_suffix_near_match',0.75,?,?,?,?,?)",
+                            (enterprise_id, rule["type"], src, cand,
+                             "candidate", gen, ev_id, rule["dataset"],
+                             rec_ref, store.now()))
+                        if c.rowcount:
+                            stats["rel_candidates_created"] = (
+                                stats.get("rel_candidates_created", 0) + 1)
+                            _append_review(
+                                store, enterprise_id, c.lastrowid,
+                                "proposed", "system:knowledge_builder",
+                                f"dirty identifier near match in "
+                                f"{rule['dataset']}#{rec_ref}", gen)
             return
     if src == dst:
         return
@@ -435,7 +475,52 @@ def _apply_rule(store, enterprise_id, rule, payload, row, row_ent, ev_id, gen,
             stats["relationships_verified"] += 1
             stats["rel_candidates_upgraded_to_verified"] = (
                 stats.get("rel_candidates_upgraded_to_verified", 0) + 1)
+            # CD3-08: promotion by explicit record-level identity is
+            # allowed WITHOUT a human (it is not a heuristic), but it is
+            # still an event in the review ledger.
+            _append_review(
+                store, enterprise_id,
+                _rel_id(store, enterprise_id, rule["type"], src, dst),
+                "confirmed", "system:identity_match",
+                "explicit record-level identifier match", gen)
     seen_rels.add(key)
+
+
+def _rel_id(store, enterprise_id, rel_type, src, dst):
+    r = store.con.execute(
+        "SELECT id FROM relationship WHERE enterprise_id=?"
+        " AND rel_type=? AND src_entity=? AND dst_entity=?"
+        " ORDER BY id DESC LIMIT 1",
+        (enterprise_id, rel_type, src, dst)).fetchone()
+    return r["id"] if r else None
+
+
+def _append_review(store, enterprise_id, rel_id, action, actor, reason,
+                   generation):
+    """Append-only candidate review ledger row (CD3-08). Never updates
+    prior rows: the ledger IS the review history."""
+    if rel_id is None:
+        return
+    store.con.execute(
+        "INSERT INTO candidate_review(enterprise_id, relationship_id,"
+        " action, actor, reason, generation, created_at)"
+        " VALUES(?,?,?,?,?,?,?)",
+        (enterprise_id, rel_id, action, actor, reason, generation,
+         store.now()))
+
+
+def _flag_reproposed(store, enterprise_id, rel_id, generation, reason):
+    """Renewed supporting evidence for an existing/rejected candidate:
+    re-flag ONCE per generation for human attention. Never changes the
+    relationship row's status."""
+    dup = store.con.execute(
+        "SELECT 1 FROM candidate_review WHERE relationship_id=?"
+        " AND action='re_proposed' AND generation=?",
+        (rel_id, generation)).fetchone()
+    if dup:
+        return
+    _append_review(store, enterprise_id, rel_id, "re_proposed",
+                   "system:knowledge_builder", reason, generation)
 
 
 def _persist_conflicted(store, enterprise_id, ent_id, attr, nv, gen, ev_id,
