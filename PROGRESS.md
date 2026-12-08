@@ -1159,3 +1159,38 @@ Architectural decisions:
   outlives generations; history+result fetch; enterprise isolation; API
   surface; v8->v9 migration). SOPHiE 299 OK; EvA 224 OK; evaluate
   110/110 | 15/15 | 0 disclosures.
+
+## D-4.7b CD4-007 anomaly & discrepancy detection (2026-12-08)
+- sophie/anomalies/: 6 deterministic explainable detectors, closed
+  category set (verified_discrepancy / rule_violation /
+  statistical_anomaly / candidate_anomaly / incomplete_information /
+  legitimate_exception). Findings persist in dq_finding under anom.*
+  namespace (shared lifecycle), every finding carries evidence +
+  business implication + suggested investigation; wording guard test:
+  no fraud/misconduct language ever.
+- Detectors: unattributed_transaction (SO/Invoice/PO), negative_value
+  (SQL-side sign filter — CAP lexicographic truncation defect found and
+  fixed during eval, truncations now disclosed), conflicting_value
+  (conflict ledger), unverified_attribution (candidate-only
+  attribution), order_volume_swing / order_value_swing (trailing-band
+  deterministic thresholds, explicitly "may be legitimate").
+- Legitimate exceptions: meta-registered, require reason + accountable
+  approver; suppress reporting only, never delete observations.
+- Independent ground truth: scripts/gen_anomaly_corpus.py plants
+  documented anomalies (ids outside base ranges — first planting
+  silently collided with base SO numbers, caught by the oracle) and
+  computes expectations from RAW CSVs only. PO scoping documented
+  (dirty-id suppliers -> builder candidates; stem rule from corpus
+  format, not builder internals).
+- scripts/anomaly_eval.py: real EDDiE->SOPHiE build + scan + score.
+  RESULT (actual run): precision 1.0, recall 1.0 on 8 expected
+  anomalies (ghost SO, orphan invoice, ghost PO, negative line, 2025-10
+  volume crash, 2025-12 value spike x2 rules), 0 leaked exceptions.
+- Gate fabric scan (observed): 177 candidate_anomaly (all PO
+  near-match attributions awaiting confirmation), gen 1, op-surface ok;
+  evaluate unaffected 110/110 | 15/15 | 0 disclosures.
+- EvA: data_quality intent vocabulary extended to anomaly/discrepancy/
+  unusual phrasings (EN/ES, 5/5 probe). Ops: anomaly_scan,
+  anomaly_exception_add/remove, anomaly_exceptions_list — contract
+  v1.12 = 47 ops drift-green. 9 tests (test_anomalies.py); SOPHiE 308
+  OK; EvA 224 OK.

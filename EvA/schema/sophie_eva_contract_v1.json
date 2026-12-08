@@ -1,6 +1,6 @@
 {
   "name": "sophie_eva_contract",
-  "version": "1.11",
+  "version": "1.12",
   "description": "How EvA consumes SOPHiE through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All runtime transport is subprocess invocation of `bin/sophie query` (or `bin/sophie batch`) with --json; envelopes are validated against this contract before any consumer sees them. Contract↔implementation drift is checked automatically by EvA/tests/test_contract_drift.py and SOPHiE/tests/test_contract_sync.py.",
   "transport": {
     "kind": "subprocess-cli",
@@ -574,6 +574,48 @@
       },
       "data": {
         "run": "object (persisted immutable run with result)"
+      }
+    },
+    "anomaly_scan": {
+      "params": {
+        "rule": "string (optional; one anom.* rule)"
+      },
+      "data": {
+        "anomalies_total": "int",
+        "anomalies_new": "int",
+        "by_category": "object",
+        "by_rule": "object",
+        "legitimate_exceptions_suppressed": "list[object]",
+        "generation": "int"
+      }
+    },
+    "anomaly_exception_add": {
+      "params": {
+        "rule": "string (anom.*)",
+        "record": "string",
+        "reason": "string (mandatory)",
+        "approved_by": "string (mandatory accountable approver)"
+      },
+      "data": {
+        "ok": "true",
+        "exception": "object"
+      }
+    },
+    "anomaly_exception_remove": {
+      "params": {
+        "rule": "string",
+        "record": "string"
+      },
+      "data": {
+        "ok": "true",
+        "removed": "int"
+      }
+    },
+    "anomaly_exceptions_list": {
+      "params": {},
+      "data": {
+        "exceptions": "list[object]",
+        "note": "string"
       }
     }
   },

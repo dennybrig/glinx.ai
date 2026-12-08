@@ -1,0 +1,45 @@
+{
+  "method": "independent recomputation from raw snapshot CSVs (never from the fabric); swings use the same deterministic band formula computed from raw rows; PO unattributed is out of scope (builder near-match candidates demote POs to unverified_attribution); conflicting_value and unverified_attribution are not scored here (their oracle would be the fabric itself) and are covered by unit fixtures instead",
+  "expected": [
+    {
+      "rule": "anom.negative_value",
+      "record": "SYN-SO-30999002|SYN-PRT-9008"
+    },
+    {
+      "rule": "anom.order_value_swing",
+      "record": "SalesOrder/2025-10"
+    },
+    {
+      "rule": "anom.order_value_swing",
+      "record": "SalesOrder/2025-12"
+    },
+    {
+      "rule": "anom.order_volume_swing",
+      "record": "SalesOrder/2025-10"
+    },
+    {
+      "rule": "anom.order_volume_swing",
+      "record": "SalesOrder/2025-12"
+    },
+    {
+      "rule": "anom.unattributed_transaction",
+      "record": "SYN-INV-89999"
+    },
+    {
+      "rule": "anom.unattributed_transaction",
+      "record": "SYN-OC-20999001"
+    },
+    {
+      "rule": "anom.unattributed_transaction",
+      "record": "SYN-SO-30999001"
+    }
+  ],
+  "legitimate_exceptions": [
+    {
+      "rule": "anom.negative_value",
+      "record": "SYN-SO-30999003|SYN-PRT-9008",
+      "reason": "goods return processed as negative line per policy RET-2025-04",
+      "approved_by": "human:controller"
+    }
+  ]
+}

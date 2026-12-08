@@ -141,6 +141,9 @@ class QueryAPI(MetricsApiBase):
                 "dq_assess", "dq_findings", "dq_summary", "dq_resolve",
                 "workflow_register", "workflow_list", "workflow_run",
                 "workflow_runs", "workflow_result",
+                "anomaly_scan", "anomaly_exception_add",
+                "anomaly_exception_remove",
+                "anomaly_exceptions_list",
                 "metric_describe", "metric_query", "metric_compare",
                 "metric_snapshot"],
             "limits": {"max_limit": MAX_LIMIT, "max_depth": MAX_DEPTH},
@@ -855,6 +858,37 @@ class QueryAPI(MetricsApiBase):
         if not res.get("ok"):
             return self._env("dq_resolve", res, status="error")
         return self._env("dq_resolve", res)
+
+    def anomaly_scan(self, rule: str | None = None) -> dict:
+        from ..anomalies import scan
+        try:
+            res = scan(self.store, self.ent, rule=rule)
+        except ValueError as e:
+            return self._env("anomaly_scan", {"refusal": str(e)},
+                             status="error")
+        return self._env("anomaly_scan", res)
+
+    def anomaly_exception_add(self, rule: str, record: str,
+                              reason: str, approved_by: str) -> dict:
+        from ..anomalies import add_exception
+        try:
+            res = add_exception(self.store, self.ent, rule, record,
+                                reason=reason,
+                                approved_by=approved_by)
+        except ValueError as e:
+            return self._env("anomaly_exception_add",
+                             {"refusal": str(e)}, status="error")
+        return self._env("anomaly_exception_add", res)
+
+    def anomaly_exception_remove(self, rule: str, record: str) -> dict:
+        from ..anomalies import remove_exception
+        return self._env("anomaly_exception_remove",
+                         remove_exception(self.store, rule, record))
+
+    def anomaly_exceptions_list(self) -> dict:
+        from ..anomalies import list_exceptions
+        return self._env("anomaly_exceptions_list",
+                         list_exceptions(self.store))
 
     def workflow_register(self, definition, actor: str) -> dict:
         """Register a versioned, declarative analytical workflow

@@ -298,7 +298,10 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
                  r"data|is (our|the) data (good|clean|reliable)|"
                  r"qu[eé] problemas (hay|existen)|problemas? (en|con) "
                  r"(nuestros|los|el) datos|calidad de (los|nuestros|la) "
-                 r"datos|defectos? en (los|nuestros) datos)")],
+                 r"datos|defectos? en (los|nuestros) datos|"
+                 r"anomal(?:y|ies)|anomal[ií]as|discrepanc"
+                 r"(?:y|ies)|discrepancias?|unusual "
+                 r"(?:records|transactions|activity))")],
      [], 31),
     ("dq_findings_detail",
      [re.compile(r"(which|what) (specific )?(purchasing |sales |business "

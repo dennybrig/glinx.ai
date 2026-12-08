@@ -337,6 +337,8 @@ ALLOWED_OPS = {"capabilities", "list_entities", "get_entity",
                "dq_assess", "dq_findings", "dq_summary", "dq_resolve",
                "workflow_register", "workflow_list", "workflow_run",
                "workflow_runs", "workflow_result",
+               "anomaly_scan", "anomaly_exception_add",
+               "anomaly_exception_remove", "anomaly_exceptions_list",
                "metric_describe",
                "metric_query", "metric_compare", "metric_snapshot"}
 
