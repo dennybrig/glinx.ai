@@ -88,9 +88,48 @@ reports/                demo transcripts, acceptance report
 - `CAPABILITIES.md`, `ROADMAP.md`, `DECISIONS.md`, `AGENT_GUIDE.md`, `CHANGELOG.md`
 - `reports/EvA_v0.1.0_ACCEPTANCE.md` — requirement-by-requirement results
 
+## Advanced multi-step reasoning (CD3-007)
+
+EvA executes typed analytical plans with three bounded control
+constructs, all statically validated before anything runs
+(`eva/planner/plan.py`), and all disclosed in the answer:
+
+- **Conditional execution** (`when: {from, op, value}`): a closed
+  predicate set (`eq ne gt gte lt lte empty non_empty status`) over an
+  upstream result. Anything unevaluable conservatively SKIPS the step
+  with the reason disclosed — a guess never executes work.
+- **Bounded iteration** (`foreach: {from, max_items}`): fans out only
+  `sophie.*` calls, hard-capped at 10 items and further capped by the
+  plan's remaining tool-call budget; duplicate parameter sets execute
+  once; items missing the referenced field are counted, never silent.
+  Collected results are aggregated once by a `calc.*` step.
+- **Optional steps**: an optional step that returns no_data or fails
+  never poisons the plan; the answer is marked partial with the
+  missing part disclosed.
+
+Batch transport coalescing (CD-002) composes safely with both:
+conditional and iterative steps NEVER join a batch, so a batch can
+never execute an unevaluated condition or carry an unresolved
+`{'item': …}` template to the transport layer.
+
+Four composite intents use them (intent vocabulary v1.1, 22 intents):
+`top_customers_by_value`, `top_customers_with_products` (rank then
+expand, ≤ n calls), `metric_period_comparison` (requires TWO explicit
+periods — a baseline is never invented), and
+`complaint_inventory_research` (documentary complaint evidence →
+part ids → inventory, ONLY when the documents themselves name parts
+by source identifier; the linkage is regex identity, never inferred).
+
+Verified at this checkpoint: 31-test suite (`tests/test_reasoning_advanced.py`);
+top-3 customer ranking and Jan/Feb sales and invoiced period figures
+re-derived independently from the raw CSV corpus (exact match);
+live EN and ES answers on the synthetic fabric; evaluation 61/61 with
+the new rules installed.
+
 ## Status
 
-Synthetic development: functional and evaluated (53/53, 100 tests OK
-×2 runs). Corporate-data pilot and production deployment: **NO-GO**
-(OS-enforced isolation unverified; independent human acceptance
-pending). See the acceptance report for all four release decisions.
+Synthetic development: functional and evaluated (61/61 questions,
+189 EvA tests OK; SOPHiE 211, EDDiE 312 sk=18). Corporate-data pilot
+and production deployment: **NO-GO** (OS-enforced isolation
+unverified; independent human acceptance pending). See the acceptance
+report for all four release decisions.

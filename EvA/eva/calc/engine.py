@@ -136,6 +136,105 @@ def percent_change(before, after, **_) -> dict:
             "method": f"(after-before)/before*100 = ({a}-{b})/{b}*100"}
 
 
+def rank(items: list, key: str = "value", n: int | None = None,
+         descending: bool = True, numeric: bool = True, **_) -> dict:
+    """Order rows by one field and keep the top n.
+
+    Sorting is total and deterministic: ties are broken by the row's
+    other identifying fields, so the same rows always rank the same way.
+    ``numeric`` forces Decimal comparison (monetary/quantity fields);
+    with numeric=False the field is compared as text.
+    """
+    if n is not None and int(n) < 1:
+        raise CalcError("rank: n must be >= 1")
+    rows = list(items or [])
+    if numeric:
+        def sortval(r):
+            return _dec(r.get(key), f"rank[{key}]")
+    else:
+        def sortval_text(r):
+            return str(r.get(key) or "")
+        sortval = sortval_text  # type: ignore[assignment]
+    try:
+        ordered = sorted(rows, key=lambda r: (
+            sortval(r),
+            str(r.get("group_label") or r.get("group") or ""),
+            str(r.get("group") or "")),
+            reverse=bool(descending))
+    except (CalcError, TypeError) as e:
+        raise CalcError(f"rank: cannot order rows by {key!r}: {e}") from e
+    total_before = len(ordered)
+    if n is not None:
+        ordered = ordered[:int(n)]
+    return {"value": ordered, "count": len(ordered),
+            "count_before_limit": total_before,
+            "truncated": total_before > len(ordered),
+            "method": f"sort rows by {key} "
+                      f"{'desc' if descending else 'asc'}"
+                      f"{f', top {int(n)}' if n else ''}"}
+
+
+def group_by_key(items: list, key: str, **_) -> dict:
+    """Partition rows by the literal value of one field."""
+    rows = list(items or [])
+    out: dict[str, list] = {}
+    for r in rows:
+        out.setdefault(str(r.get(key)), []).append(r)
+    return {"value": out, "groups": len(out),
+            "method": f"group {len(rows)} rows by {key}"}
+
+
+def extract_ids(texts: list, kind: str = "part", **_) -> dict:
+    """Harvest business identifiers of one closed kind out of document
+    passages (or plain strings). Deterministic regexes — the SAME
+    patterns the interpreter uses on questions. Absence is a real
+    answer: value stays an empty list, never a guess.
+    """
+    from ..interpretation.rules import ID_PATTERNS
+    want = {"part": "part_no", "customer": "customer_id",
+            "supplier": "supplier_id", "order": "sales_order_no",
+            "invoice": "invoice_no",
+            "purchase_order": "purchase_order_no"}.get(kind)
+    if want is None:
+        raise CalcError(f"extract_ids: unknown kind {kind!r}")
+    pat = next(p for k, p in ID_PATTERNS if k == want)
+    found: set[str] = set()
+    scanned = 0
+    for t in texts or []:
+        text = t.get("text") or t.get("snippet") or t.get("excerpt") \
+            if isinstance(t, dict) else str(t)
+        if text:
+            scanned += 1
+            found.update(m.group(0) for m in pat.finditer(text))
+    return {"value": sorted(found), "count": len(found),
+            "passages_scanned": scanned,
+            "method": f"regex extract {kind} ids from {scanned} passages"}
+
+
+def products_per_customer(items: list, **_) -> dict:
+    """Per-customer product sets from a bounded-iteration step result.
+
+    Consumes items of the shape produced by a foreach step over
+    view_customer_orders: {params: {customer_id}, status, data:
+    {orders: [...]}}. Non-OK iterations are skipped and counted — they
+    are never presented as 'no products'.
+    """
+    out, skipped = [], 0
+    for it in items or []:
+        cid = (it.get("params") or {}).get("customer_id")
+        if it.get("status") != "ok":
+            skipped += 1
+            continue
+        orders = ((it.get("data") or {}).get("orders")) or []
+        prods = distinct_products(orders=orders)["value"]
+        out.append({"customer_id": cid, "order_count": len(orders),
+                    "products": prods})
+    return {"value": out, "iterations_skipped": skipped,
+            "method": f"distinct products per customer over "
+                      f"{len(out)} customer result sets "
+                      f"({skipped} iterations skipped, not silent)"}
+
+
 CALC_OPS = {
     "count": count,
     "distinct_products": distinct_products,
@@ -144,4 +243,8 @@ CALC_OPS = {
     "average": average,
     "min_max": min_max,
     "percent_change": percent_change,
+    "rank": rank,
+    "group_by_key": group_by_key,
+    "extract_ids": extract_ids,
+    "products_per_customer": products_per_customer,
 }

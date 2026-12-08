@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 from datetime import date as _date
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 
@@ -54,6 +55,39 @@ _GROUP_REL = {
     ("SalesOrder", "product"): ("REFERENCES_PRODUCT", "dst", "Product"),
     ("InventoryRecord", "product"): ("INVENTORY_OF", "dst", "Product"),
 }
+
+
+def _enrich_groups(con, ent: str, items: list[dict]) -> None:
+    """Attach entity_id / display label / source identifier to group
+    rows (in place). Deterministic pick where an entity has several
+    confirmed aliases: ORDER BY (source_system, raw_value), first one.
+    Chunked to stay under SQLite's variable limit."""
+    keys = [it["group"] for it in items if it.get("group")]
+    if not keys:
+        return
+    info: dict[str, sqlite3.Row] = {}
+    for i in range(0, len(keys), 400):
+        chunk = keys[i:i + 400]
+        qm = ",".join("?" * len(chunk))
+        for r in con.execute(
+                f"SELECT e.canonical_key AS k, e.id AS eid,"
+                f" e.display_name AS dname,"
+                f" (SELECT ea.raw_value FROM entity_alias ea"
+                f"   WHERE ea.entity_id = e.id"
+                f"     AND ea.enterprise_id = e.enterprise_id"
+                f"     AND ea.revoked_at IS NULL"
+                f"   ORDER BY ea.source_system, ea.raw_value"
+                f"   LIMIT 1) AS src_id"
+                f" FROM entity e"
+                f" WHERE e.enterprise_id=? AND e.canonical_key IN ({qm})",
+                [ent] + chunk).fetchall():
+            info[r["k"]] = r
+    for it in items:
+        r = info.get(str(it.get("group") or ""))
+        if r:
+            it["entity_id"] = r["eid"]
+            it["group_label"] = r["dname"]
+            it["group_source_id"] = r["src_id"]
 
 
 def _base_rows(con, ent: str, m: MetricDef, date_from: str | None,
@@ -309,6 +343,13 @@ def compute(con, ent: str, metric: str, *, date_from: str | None = None,
                 raise MetricError("top_n must be 1..100")
             truncated = len(items) > top_n
             items = items[:top_n]
+        # CD3-007: enrich surviving groups with entity identity so the
+        # rows are consumable downstream (and readable by humans). A
+        # canonical_key hash is an internal key; consumers of a
+        # grouped metric need the entity id and the SOURCE identifier
+        # to continue the investigation (bounded iteration over top-N
+        # results). Additive fields; hashes unchanged.
+        _enrich_groups(con, ent, items)
         data["groups"] = items
         data["groups_total_before_topn"] = len(per_group)
         data["truncated"] = truncated

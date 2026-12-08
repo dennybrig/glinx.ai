@@ -74,6 +74,58 @@ _FUTURE = [
         r"\bcurrent balance in (the|el) (erp|sistema)\b")),
 ]
 
+# CD3-007 period parsing: month names in both locales
+_MONTHS = {
+    "january": 1, "february": 2, "march": 3, "april": 4, "may": 5,
+    "june": 6, "july": 7, "august": 8, "september": 9, "october": 10,
+    "november": 11, "december": 12,
+    "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5,
+    "junio": 6, "julio": 7, "agosto": 8, "septiembre": 9, "octubre": 10,
+    "noviembre": 11, "diciembre": 12,
+}
+_MONTH_ALT = "|".join(sorted(_MONTHS, key=len, reverse=True))
+_PERIOD_PAT = re.compile(
+    rf"(?:{_MONTH_ALT})(?:\s+\d{{4}})|\d{{4}}-\d{{2}}")
+_METRIC_WORDS = [
+    (re.compile(r"purchase order value|valor de (las )?compras|"
+                r"importe de (las )?(orden|pedidos) de compra"),
+     "purchase_order_value"),
+    (re.compile(r"invoiced value|value invoiced|valor facturado|"
+                r"importe facturado"), "invoiced_value"),
+    (re.compile(r"sales order value|order value|valor (de )?(los )?"
+                r"pedidos|ventas totales|valor de ventas"),
+     "sales_order_value"),
+    (re.compile(r"(number|count) of orders|\border count\b|"
+                r"numero de pedidos|cantidad de pedidos"),
+     "order_count"),
+    (re.compile(r"inventory (quantity|available)|cantidad "
+                r"disponible|inventario disponible"),
+     "inventory_available_qty"),
+]
+
+_NUMWORD = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+            "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+            "un": 1, "una": 1, "dos": 2, "tres": 3, "cuatro": 4,
+            "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9,
+            "diez": 10}
+
+
+def _period_bounds(token: str) -> tuple[str, str]:
+    """'january 2025' / 'enero 2025' / '2025-01' -> ISO month bounds."""
+    import calendar
+    t = token.strip()
+    m = re.match(r"(\d{4})-(\d{2})$", t)
+    if m:
+        y, mo = int(m.group(1)), int(m.group(2))
+    else:
+        mm = re.match(rf"({_MONTH_ALT})\s+(\d{{4}})", t)
+        if not mm:
+            raise ValueError(f"unparsable period {token!r}")
+        mo, y = _MONTHS[mm.group(1)], int(mm.group(2))
+    last = calendar.monthrange(y, mo)[1]
+    return (f"{y:04d}-{mo:02d}-01", f"{y:04d}-{mo:02d}-{last:02d}")
+
+
 # (intent, patterns, required_args, priority) — all patterns match on
 # normalized (lowercase, de-accented) text. Higher priority wins ties.
 _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
@@ -156,6 +208,42 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
                  r"qu[eé] (dice|dicen) (el|la|los|las) "
                  r"(correo|documento|aviso|politica|nota)")],
      [], 26),
+    ("complaint_inventory_research",
+     [re.compile(r"(complaint|queja|non.?conformity|no conformidad|"
+                 r"quality|calidad)[^?.;]*(product|producto)"
+                 r"[^?.;]*(inventory|inventario|stock|available|"
+                 r"disponible)"),
+      re.compile(r"(inventory|inventario|stock)[^?.;]*"
+                 r"(product|producto)[^?.;]*(complaint|queja|"
+                 r"quality|calidad)"),
+      re.compile(r"(product|producto)[^?.;]*(complaint|queja|"
+                 r"quality|calidad)[^?.;]*(inventory|inventario|"
+                 r"stock|available|disponible)")],
+     [], 35),
+    ("metric_period_comparison",
+     [re.compile(r"(compare|compara\w*)[^?.;]*(between|entre)"),
+      re.compile(r"(change|cambio|difference|diferencia|delta)"
+                 r"[^?.;]*(between|entre)")],
+     [], 36),
+    ("top_customers_with_products",
+     [re.compile(r"top\s+\w+\s+customers?[^?.;]*"
+                 r"(product|purchas|compr)"),
+      re.compile(r"(los|las)\s+\w+\s+clientes[^?.;]*"
+                 r"(producto|compr)"),
+      re.compile(r"(highest|mayor)[^?.;]*clientes?[^?.;]*producto"),
+      # "the five customers with the highest ... value ... retrieve
+      # their purchased products" — no literal 'top' needed
+      re.compile(r"customers?[^?.;]*(highest|top|largest|biggest|"
+                 r"mayor)[^?.;]*(value|amount|valor)"
+                 r"[^?.;]*(product|purchas|compr)")],
+     [], 40),
+    ("top_customers_by_value",
+     [re.compile(r"top\s+\w+\s+customers?"),
+      re.compile(r"(highest|largest|biggest|mayor|mayores)"
+                 r"[^?.;]*customer[^?.;]*(value|sales|order)"),
+      re.compile(r"(los|las)\s+\w+\s+clientes[^?.;]*"
+                 r"(mayor|mayores|alto)[^?.;]*(valor|importe|ventas)")],
+     [], 38),
     ("candidate_relationships",
      [re.compile(r"(candidate|tentative|suspected|possible|unconfirmed|"
                  r"unverified)[^.?;]*(relationship|relation|link|"
@@ -287,8 +375,11 @@ def interpret(question: str,
             res.matched.append(f"future:{name}")
             return res
 
-    # 2) all-products-inventory clarification (interface granularity)
-    if _ALL_PRODUCTS_INV.search(t) and not ids.get("part_no"):
+    # 2) all-products-inventory clarification (interface granularity);
+    # NOT when a complaint-research question legitimately spans several
+    # products (CD3-007 composite intent)
+    if _ALL_PRODUCTS_INV.search(t) and not ids.get("part_no") \
+            and not re.search(r"queja|calidad|complaint|quality", t):
         res.clarify = (
             "Inventory can be reported for a specific product "
             "(e.g. SYN-PRT-9001). Which product do you mean?")
@@ -400,6 +491,68 @@ def interpret(question: str,
         elif re.search(r"\b(polic(y|ies)|politicas?|procedures?|"
                        r"procedimientos?|markdown)\b", t):
             args["doc_type"] = "md"
+    # ---- CD3-007 argument derivation for the composite intents -------
+    if intent in ("top_customers_by_value",
+                  "top_customers_with_products"):
+        n = None
+        m = (re.search(r"top\s+(\d{1,2}|one|two|three|four|five|six|"
+                       r"seven|eight|nine|ten)\b", t)
+             or re.search(r"(?:los|las|del los|de los)\s+(\d{1,2}|un|"
+                          r"una|dos|tres|cuatro|cinco|seis|siete|ocho|"
+                          r"nueve|diez)\b", t)
+             or re.search(r"(?:the\s+)?(\d{1,2}|one|two|three|four|"
+                          r"five|six|seven|eight|nine|ten)\s+"
+                          r"(?:customers?|clientes?)", t))
+        if m:
+            tok = m.group(1)
+            n = int(tok) if tok.isdigit() else _NUMWORD[tok]
+        if n is None:
+            n = 5
+        if not 1 <= n <= 10:
+            res.clarify = ("Bounded top-N investigation is capped at 10 "
+                           "customers; name a number from 1 to 10.")
+            res.matched.append("bounded:n")
+            return res
+        args = {"n": n}
+        toks = _PERIOD_PAT.findall(t)
+        if len(toks) == 1:
+            df, dt = _period_bounds(toks[0])
+            args["date_from"], args["date_to"] = df, dt
+        elif len(toks) > 1:
+            res.clarify = ("A top-N ranking accepts a single period; this "
+                           "question named several. Which one period?")
+            res.matched.append("period:ambiguous")
+            return res
+    elif intent == "metric_period_comparison":
+        toks = _PERIOD_PAT.findall(t)
+        metric = next((name for pat, name in _METRIC_WORDS
+                       if pat.search(t)), None)
+        if len(toks) < 2:
+            res.clarify = ("A period comparison needs TWO explicit "
+                           "periods (e.g. 'January 2025 and February "
+                           f"2025'); found {len(toks)}. I will not "
+                           "invent a baseline period.")
+            res.matched.append("periods:insufficient")
+            return res
+        if len(toks) > 2:
+            res.clarify = ("More than two periods were named; which two "
+                           "should be compared?")
+            res.matched.append("periods:too-many")
+            return res
+        if metric is None:
+            res.clarify = ("Which governed metric should be compared? "
+                           "Supported: sales_order_value, invoiced_value, "
+                           "order_count, purchase_order_value, "
+                           "inventory_available_qty.")
+            res.matched.append("metric:unspecified")
+            return res
+        (af, at_), (bf, bt) = (_period_bounds(toks[0]),
+                               _period_bounds(toks[1]))
+        args = {"metric": metric, "period_a_from": af,
+                "period_a_to": at_, "period_b_from": bf,
+                "period_b_to": bt}
+    elif intent == "complaint_inventory_research":
+        args = {"query": raw.strip().rstrip("?!.:")}
     missing = [a for a in reqs if a not in args]
     if missing:
         res.clarify = (f"The question needs a concrete "

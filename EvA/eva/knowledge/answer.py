@@ -598,6 +598,220 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
                 f"{str(cands[0]['explanation'])[:200]}")
         lim.append("candidate scores are heuristic 0..1 signals, NOT "
                    "calibrated probabilities")
+    elif intent == "top_customers_by_value":
+        s1 = R.get("s1", {})
+        if s1.get("status") != "ok":
+            return nodata_answer(
+                "No governed sales-order-value ranking could be computed "
+                "for the requested scope.",
+                "No se pudo calcular una clasificación gobernada de valor "
+                "de pedidos para el alcance solicitado.")
+        d = core("s1")
+        groups = d.get("groups") or []
+        n = int(args.get("n", 5))
+        ans["facts"].append({
+            "claim": f"top {len(groups)} customers by "
+                     f"{d.get('metric', 'sales_order_value')}"
+                     + (f" {d['period']['from']}..{d['period']['to']}"
+                        if d.get("period") else " (whole snapshot)"),
+            "value": [{"customer": g.get("group_source_id")
+                       or g.get("display") or g.get("group"),
+                       "value": g.get("value"),
+                       "orders": g.get("count")} for g in groups],
+            "level": "calculation"})
+        for g in groups:
+            ans["entities"].append({
+                "etype": "Customer",
+                "source_id": g.get("group_source_id"),
+                "canonical_id": g.get("entity_id"),
+                "display": g.get("display") or g.get("group")})
+        lines = "; ".join(
+            f"{i + 1}. {g.get('group_source_id') or g.get('group')}: "
+            f"{g.get('value')}" for i, g in enumerate(groups))
+        ans["direct_answer"] = (
+            (f"Principales clientes por valor de pedidos registrado: "
+             f"{lines}.") if locale == "es" else
+            (f"Top customers by recorded sales-order value: {lines}."))
+        ans["coverage_notes"].append(
+            f"governed formula: {d.get('formula')}; metric is ORDER "
+            "VALUE (not revenue, not invoiced value)")
+        if d.get("truncated"):
+            ans["coverage_notes"].append(
+                f"ranking truncated to top {n} of "
+                f"{d.get('groups_total_before_topn')} groups")
+        ans["limitations"].append(
+            "ranking is over the available data snapshot; ties beyond the "
+            "cut are disclosed by groups_total_before_topn, not guessed")
+        ans["evidence_refs"].append(
+            _src_ref("metric_query", execres, "governed grouped metric"))
+    elif intent == "top_customers_with_products":
+        s1 = R.get("s1", {})
+        if s1.get("status") != "ok":
+            return nodata_answer(
+                "No governed sales-order-value ranking could be computed, "
+                "so there is no top-N customer set to expand.",
+                "No se pudo calcular la clasificación de valor de pedidos; "
+                "no hay conjunto top-N que ampliar.")
+        s2, s3 = R.get("s2", {}), R.get("s3", {})
+        per_cust = (s3.get("data") or {}).get("value") or []
+        for pc in per_cust[:CAP]:
+            prods = pc.get("products") or []
+            shown = prods[:8]
+            extra = (f" (+{len(prods) - len(shown)} more)"
+                     if len(prods) > len(shown) else "")
+            ans["facts"].append({
+                "claim": f"products purchased by top customer "
+                         f"{pc.get('customer_id')} "
+                         f"({pc.get('order_count')} orders)",
+                "value": shown, "level": "calculation"})
+        rows = "; ".join(
+            f"{pc.get('customer_id')}: "
+            f"{', '.join((pc.get('products') or [])[:8])}" for pc in
+            per_cust[:CAP]) or "no expansions succeeded"
+        ans["direct_answer"] = (
+            (f"Clientes principales y productos comprados — {rows}.")
+            if locale == "es" else
+            (f"Top customers and the products they purchased — {rows}."))
+        s2d = s2.get("data") or {}
+        if s2d.get("list_truncated"):
+            ans["limitations"].append(
+                "bounded iteration cap reached; lower-ranked customers "
+                "were not expanded (limit is deliberate, not an error)")
+        skipped = (s3.get("data") or {}).get("iterations_skipped") or 0
+        if skipped:
+            ans["limitations"].append(
+                f"{skipped} customer expansion(s) did not succeed and are "
+                "NOT presented as 'purchased nothing'")
+        if s2.get("status") != "ok" or per_cust:
+            ans["evidence_refs"].append(
+                _src_ref("view_customer_orders", execres,
+                         "per-customer orders behind each expansion"))
+        ans["coverage_notes"].append(
+            "expansion is bounded (one call per top customer, hard cap); "
+            "absence of an expansion means NOT INVESTIGATED, not no data")
+    elif intent == "metric_period_comparison":
+        s1 = R.get("s1", {})
+        d = core("s1")
+        if s1.get("status") != "ok":
+            refusal = d.get("refusal") or "governed comparison refused"
+            ans["answer_status"] = "no_data"
+            ans["direct_answer"] = (
+                (f"Comparación no disponible: {refusal}.")
+                if locale == "es" else
+                f"Comparison unavailable: {refusal}.")
+            ans["missing"].append(refusal)
+            return _finalize(ans, execres)
+        pc = d.get("percent_change")
+        pc_disp = None
+        if pc is not None:
+            from decimal import Decimal as _D
+            pc_disp = str(_D(pc).quantize(_D("0.0001")))
+        ans["facts"].append({
+            "claim": f"{d['metric']} {d['period_a']['from']}.."
+                     f"{d['period_a']['to']} vs "
+                     f"{d['period_b']['from']}..{d['period_b']['to']}",
+            "value": {"period_a": d["value_a"], "period_b": d["value_b"],
+                      "delta_a_minus_b": d["delta"],
+                      "direction": d["direction"],
+                      "percent_change": pc},
+            "level": "calculation"})
+        ans["direct_answer"] = (
+            (f"{d['metric']} — período A {d['period_a']['from']}.."
+             f"{d['period_a']['to']}: {d['value_a']}; período B "
+             f"{d['period_b']['from']}..{d['period_b']['to']}: "
+             f"{d['value_b']}; diferencia (A − B) {d['delta']}"
+             + (f"; porcentaje (respecto a B) {pc_disp}%"
+                if pc_disp is not None else
+                "; porcentaje no reportado.")
+             if locale == "es" else
+             f"{d['metric']} — period A {d['period_a']['from']}.."
+             f"{d['period_a']['to']}: {d['value_a']}; period B "
+             f"{d['period_b']['from']}..{d['period_b']['to']}: "
+             f"{d['value_b']}; difference (A − B) {d['delta']}"
+             + (f"; percent (relative to B) {pc_disp}%"
+                if pc_disp is not None else
+                "; percent not reported.")))
+        if pc is None:
+            ans["limitations"].append(
+                "percent change intentionally not reported (zero or empty "
+                "baseline); the absolute delta stands")
+        ans["coverage_notes"].append(
+            "periods were independently scoped by the governed metric "
+            "engine; Decimal arithmetic; method: "
+            + str(d.get("method")))
+        ans["evidence_refs"].append(
+            _src_ref("metric_compare", execres,
+                     "governed period comparison"))
+    elif intent == "complaint_inventory_research":
+        s1, s2, s3 = R.get("s1", {}), R.get("s2", {}), R.get("s3", {})
+        passages = (core("s1").get("passages")
+                    or core("s1").get("results") or [])
+        ids = (core("s2").get("value") or [])
+        if s1.get("status") == "no_data":
+            return nodata_answer(
+                "No documents in the ingested corpus match the complaint "
+                "topic, so there is no documentary evidence to reason from.",
+                "Ningún documento del corpus coincide con el tema de "
+                "quejas; no hay evidencia documental con la que razonar.")
+        for p in passages[:CAP]:
+            ans["facts"].append({
+                "claim": f"documentary mention ({p.get('doc_key', '?')})",
+                "value": _doc_excerpt(p, 160),
+                "level": "documentary_assertion"})
+        if ids:
+            ans["facts"].append({
+                "claim": "part identifiers named inside the complaint "
+                         "documents (regex over document text, not an "
+                         "inferred link)",
+                "value": ids, "level": "documentary_assertion"})
+        if s3.get("status") in ("skipped",) or not ids:
+            ans["direct_answer"] = (
+                (f"Se encontraron {len(passages)} pasaje(s) documental(es) "
+                 "relevantes, pero NO nombran partes por identificador de "
+                 "origen: el vínculo con inventario queda "
+                 "explícitamente no establecido y no se consultó "
+                 "inventario alguno.") if locale == "es" else
+                (f"{len(passages)} documentary passage(s) matched, but "
+                 "they do not name parts by source identifier: the "
+                 "inventory linkage is explicitly UNESTABLISHED and no "
+                 "inventory was queried."))
+            ans["missing"].append(
+                "no source part identifiers inside complaint documents; "
+                "linkage was not invented")
+        else:
+            rows, unknown = [], []
+            for it in core("s3").get("items") or []:
+                pn = (it.get("params") or {}).get("part_no")
+                if it.get("status") == "ok":
+                    inv = ((it.get("data") or {}).get("inventory")) or []
+                    tot = {}
+                    for r_ in inv:
+                        q = r_.get("quantity_available")
+                        tot[r_.get("warehouse")] = q
+                    rows.append(f"{pn}: {tot or 'no inventory rows'}")
+                else:
+                    unknown.append(pn)
+            ans["direct_answer"] = (
+                (f"Quejas documentadas e inventario — {'; '.join(rows) or 'sin datos'}"
+                 + (f". Partes sin respuesta de inventario: "
+                    f"{', '.join(unknown)}." if unknown else ".")
+                 ) if locale == "es" else
+                (f"Documented complaints and inventory — "
+                 f"{'; '.join(rows) or 'none returned'}"
+                 + (f". Parts with no inventory answer: "
+                    f"{', '.join(unknown)}." if unknown else ".")))
+            ans["evidence_refs"].append(
+                _src_ref("view_product_inventory", execres,
+                         "inventory rows for document-named parts"))
+            if unknown:
+                ans["limitations"].append(
+                    "some document-named parts had no inventory record; "
+                    "absence is reported, not converted to zero")
+        lim.append(DOC_TRUST_NOTE)
+        ans["limitations"].append(
+            "the documents→parts step is regex identity, NOT semantic "
+            "matching; a part is linked only because the document itself "
+            "carries its source identifier")
     else:  # unknown intent reaching answer stage: abstain explicitly
         ans["answer_status"] = "abstain"
         ans["direct_answer"] = (

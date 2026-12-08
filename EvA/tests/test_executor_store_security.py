@@ -261,6 +261,15 @@ class BuildPlanSafetyTests(unittest.TestCase):
             "order_documentary_context":
                 {"sales_order_no": "SYN-SO-30250011"},
             "candidate_relationships": {"limit": 20},
+            # CD3-007 composite intents
+            "top_customers_by_value": {"n": 5},
+            "top_customers_with_products": {"n": 3},
+            "metric_period_comparison": {
+                "metric": "sales_order_value",
+                "period_a_from": "2025-01-01", "period_a_to": "2025-01-31",
+                "period_b_from": "2025-02-01", "period_b_to": "2025-02-28"},
+            "complaint_inventory_research": {
+                "query": "quality complaint SYN-PRT-9001"},
         }
         for intent in vocab:
             args = sample_args.get(intent, {})

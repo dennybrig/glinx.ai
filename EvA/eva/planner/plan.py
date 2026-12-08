@@ -12,16 +12,31 @@ _CONTRACT_OPS = frozenset(json.loads(
 )["operations"])
 CALC_OPS = frozenset({"count", "distinct_products", "sum_order_totals",
                       "order_value_from_lines", "average", "min_max",
-                      "percent_change"})
+                      "percent_change", "rank", "group_by_key",
+                      "extract_ids", "products_per_customer"})
 
 MAX_STEPS = 8
 MAX_TOOL_CALLS = 10
+# CD3-007: bounded iterative investigation. A foreach step fans out
+# into at most FOREACH_MAX tool calls; the executor further bounds the
+# fan-out by the plan's remaining tool-call budget.
+FOREACH_MAX = 10
+WHEN_OPS = frozenset({"eq", "ne", "gt", "gte", "lt", "lte",
+                      "empty", "non_empty", "status"})
 
 
 def _s(step_id: str, tool: str, args: dict, depends: list[str],
-       provides: str) -> dict:
-    return {"id": step_id, "tool": tool, "args": args,
-            "depends_on": depends, "provides": provides}
+       provides: str, *, when: dict | None = None,
+       foreach: dict | None = None, optional: bool = False) -> dict:
+    st = {"id": step_id, "tool": tool, "args": args,
+          "depends_on": depends, "provides": provides}
+    if when is not None:
+        st["when"] = when
+    if foreach is not None:
+        st["foreach"] = foreach
+    if optional:
+        st["optional"] = True
+    return st
 
 
 def build_plan(intent: str, args: dict) -> dict:
@@ -145,6 +160,66 @@ def build_plan(intent: str, args: dict) -> dict:
         steps = [_s("s1", "sophie.view_candidates",
                     {"limit": int(a.get("limit", 20))}, [], "candidates")]
         obj = "Candidate (unverified) relationships and their evidence"
+    # ---- CD3-007: advanced multi-step reasoning -----------------------
+    elif intent == "top_customers_by_value":
+        n = int(a.get("n", 5))
+        p: dict = {"metric": "sales_order_value", "group_by": "customer",
+                   "top_n": n}
+        if a.get("date_from"):
+            p["date_from"] = a["date_from"]
+        if a.get("date_to"):
+            p["date_to"] = a["date_to"]
+        steps = [_s("s1", "sophie.metric_query", p, [], "ranking")]
+        obj = f"Top {n} customers by recorded sales-order value"
+    elif intent == "top_customers_with_products":
+        n = int(a.get("n", 5))
+        p = {"metric": "sales_order_value", "group_by": "customer",
+             "top_n": n}
+        if a.get("date_from"):
+            p["date_from"] = a["date_from"]
+        if a.get("date_to"):
+            p["date_to"] = a["date_to"]
+        steps = [
+            _s("s1", "sophie.metric_query", p, [], "ranking"),
+            # bounded iteration: exactly one call per top customer,
+            # capped again below; never an unbounded fan-out.
+            _s("s2", "sophie.view_customer_orders",
+               {"customer_id": {"item": "group_source_id"}}, ["s1"],
+               "orders_per_customer",
+               foreach={"from": "s1.groups", "max_items": n}),
+            _s("s3", "calc.products_per_customer",
+               {"items": {"from": "s2.items"}}, ["s2"], "products_map"),
+        ]
+        obj = (f"Top {n} customers by sales-order value and the products "
+               f"each purchased")
+    elif intent == "metric_period_comparison":
+        steps = [_s("s1", "sophie.metric_compare",
+                    {"metric": a["metric"],
+                     "period_a_from": a["period_a_from"],
+                     "period_a_to": a["period_a_to"],
+                     "period_b_from": a["period_b_from"],
+                     "period_b_to": a["period_b_to"]}, [],
+                    "comparison")]
+        obj = (f"Compare metric {a['metric']} between "
+               f"{a['period_a_from']}..{a['period_a_to']} and "
+               f"{a['period_b_from']}..{a['period_b_to']}")
+    elif intent == "complaint_inventory_research":
+        steps = [
+            _s("s1", "sophie.search_documents",
+               {"query": a["query"], "limit": 8}, [], "passages"),
+            _s("s2", "calc.extract_ids",
+               {"texts": {"from": "s1.passages"}, "kind": "part"},
+               ["s1"], "part_ids"),
+            # conditional bounded iteration: only runs when the
+            # documents actually named parts by SOURCE identifier;
+            # otherwise the linkage stays honestly unestablished.
+            _s("s3", "sophie.view_product_inventory",
+               {"part_no": {"item": "this"}}, ["s2"], "inventory",
+               foreach={"from": "s2.value", "max_items": 5},
+               when={"from": "s2.count", "op": "non_empty"}),
+        ]
+        obj = ("Quality complaints documented for products, with their "
+               "available inventory where the documents name the parts")
     else:
         raise PlanValidationError(f"no plan for intent {intent!r}")
 
@@ -156,18 +231,38 @@ def build_plan(intent: str, args: dict) -> dict:
     return plan
 
 
-def _check_arg_values(vals) -> None:
+def _check_arg_values(vals, item_ok: bool = False) -> None:
     for v in vals:
         if isinstance(v, dict):
-            if set(v) != {"from"} or not isinstance(v["from"], str):
+            if set(v) == {"from"} and isinstance(v["from"], str):
+                continue
+            if item_ok and set(v) == {"item"} \
+                    and isinstance(v["item"], str):
+                continue
+            if set(v) == {"item"}:
                 raise PlanValidationError(
-                    "arg dicts may only be {'from': '<step.path>'}; "
-                    f"got keys {sorted(v)}")
+                    f"{{'item': ...}} args are only valid inside a "
+                    f"foreach step; got {v!r}")
+            raise PlanValidationError(
+                "arg dicts may only be {'from': '<step.path>'}"
+                + (" or {'item': '<field>'} inside a foreach step"
+                   if item_ok else "")
+                + f"; got keys {sorted(v)}")
         elif isinstance(v, list):
-            _check_arg_values(v)
+            _check_arg_values(v, item_ok)
         elif not isinstance(v, (str, int, bool, type(None))):
             raise PlanValidationError(
                 f"arg value type {type(v).__name__} not permitted")
+
+
+def _check_step_ref(ref: str, seen: set[str], ctx: str) -> str:
+    if not isinstance(ref, str) or "." not in ref and ref not in seen:
+        raise PlanValidationError(f"{ctx}: malformed reference {ref!r}")
+    sid = ref.split(".", 1)[0]
+    if sid not in seen:
+        raise PlanValidationError(
+            f"{ctx}: reference to unknown or later step {sid!r}")
+    return sid
 
 
 def validate_plan(plan: dict) -> None:
@@ -200,15 +295,65 @@ def validate_plan(plan: dict) -> None:
                 f"tool namespace not allowed: {tool!r}")
         if not isinstance(st.get("args"), dict):
             raise PlanValidationError(f"{sid}: args must be an object")
-        _check_arg_values(st["args"].values())
+        if "optional" in st and not isinstance(st["optional"], bool):
+            raise PlanValidationError(f"{sid}: optional must be boolean")
+        # ---- CD3-007: conditional execution ----
+        when = st.get("when")
+        if when is not None:
+            if not isinstance(when, dict) \
+                    or not set(when) <= {"from", "op", "value"}:
+                raise PlanValidationError(
+                    f"{sid}: when must be an object over keys "
+                    f"from/op/value")
+            if str(when.get("op")) not in WHEN_OPS:
+                raise PlanValidationError(
+                    f"{sid}: when.op {when.get('op')!r} not in "
+                    f"{sorted(WHEN_OPS)}")
+            _check_step_ref(str(when.get("from") or ""), seen,
+                            f"{sid}.when")
+        # ---- CD3-007: bounded iteration ----
+        fe = st.get("foreach")
+        if fe is not None:
+            if not tool.startswith("sophie."):
+                raise PlanValidationError(
+                    f"{sid}: foreach may only fan out sophie.* calls "
+                    f"(calculations run once over the collected items)")
+            if not isinstance(fe, dict) \
+                    or set(fe) != {"from", "max_items"}:
+                raise PlanValidationError(
+                    f"{sid}: foreach must hold exactly from + max_items")
+            _check_step_ref(str(fe.get("from") or ""), seen,
+                            f"{sid}.foreach")
+            mi = fe.get("max_items")
+            if not isinstance(mi, int) or not 1 <= mi <= FOREACH_MAX:
+                raise PlanValidationError(
+                    f"{sid}: foreach.max_items must be 1..{FOREACH_MAX}")
+        _check_arg_values(st["args"].values(), item_ok=fe is not None)
+        if fe is None and any(
+                isinstance(v, dict) and "item" in v
+                for v in st["args"].values()):
+            raise PlanValidationError(
+                f"{sid}: {{'item': ...}} args are only valid inside a "
+                f"foreach step")
         deps = st.get("depends_on") or []
         if not isinstance(deps, list) or any(d not in seen for d in deps):
             raise PlanValidationError(
                 f"{sid}: dependency unknown or later step (must be acyclic"
                 f" and forward-referencing only)")
-        call_key = (tool, json.dumps(st["args"], sort_keys=True,
-                                     ensure_ascii=False))
-        if call_key in seen_calls:
-            raise PlanValidationError(
-                f"{sid}: duplicate tool call (loop prevention)")
-        seen_calls.add(call_key)
+        if fe is not None:
+            # a foreach step fans out at runtime; static duplicate
+            # detection still applies (identical fan-out twice is a bug)
+            call_key = (tool, json.dumps(st["args"], sort_keys=True,
+                                         ensure_ascii=False),
+                        str(fe.get("from")))
+            if call_key in seen_calls:
+                raise PlanValidationError(
+                    f"{sid}: duplicate fan-out (loop prevention)")
+            seen_calls.add(call_key)
+        else:
+            call_key = (tool, json.dumps(st["args"], sort_keys=True,
+                                         ensure_ascii=False))
+            if call_key in seen_calls:
+                raise PlanValidationError(
+                    f"{sid}: duplicate tool call (loop prevention)")
+            seen_calls.add(call_key)

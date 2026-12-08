@@ -584,3 +584,53 @@ separate evidence class from deterministic results.
   `sophie docs ingest` — a build-only fabric legitimately answers the
   6 document-grounded questions no_data (55/61 observed exactly this
   way; not a regression).
+
+## D-3.7 Advanced multi-step reasoning (cd3-03, CD3-007)
+
+- Plan language (validated before execution): `when` conditional
+  (closed ops eq/ne/gt/gte/lt/lte/empty/non_empty/status; unevaluable
+  → conservative skip + disclosed reason), `foreach` bounded iteration
+  (sophie-only fan-out, max_items 1..10, remaining-budget cap,
+  duplicate parameter sets executed once, missing-field items counted,
+  `list_truncated` disclosed), `optional` steps (no_data/failure marks
+  the answer partial, never poisons the plan). `_s()` emits the new
+  keys only when set → all pre-existing plans byte-identical
+  (regression-tested).
+- Safety closure found while wiring: CD-002 batch coalescing must not
+  swallow the new constructs — conditional and foreach steps are now
+  excluded from literal batch groups, and `{'item': …}` counts as a
+  binding, so no transport batch can execute an unevaluated condition
+  or ship an unresolved item template (explicit tests).
+- Executor: `_run_foreach` expands with per-item status accounting and
+  uses batch transport when available; `_eval_when` is closed and
+  side-effect-free; `_dig` gained digit path indexing (`s2.items.0…`).
+- New calc ops (registered): `extract_ids` (regex identity over
+  documents; absence is a real empty answer) and
+  `products_per_customer` (skips failed iterations and SAYS so).
+- Intent vocabulary v1.1 (22 intents): top_customers_by_value,
+  top_customers_with_products, metric_period_comparison (two explicit
+  periods required; "I will not invent a baseline"),
+  complaint_inventory_research (inventory queried ONLY when documents
+  name parts by source id; current synthetic corpus legitimately
+  takes the UNESTABLISHED branch — the firing branch is exercised by
+  executor tests; a corpus that names ids is a cd3-09 item).
+- Interpretation: EN/ES rules incl. month-name period parsing, top-N
+  word/digit capture (cap 10 → clarify above), governed metric word
+  map; ALL_PRODUCTS_INV clarification no longer steals composite
+  complaint questions.
+- Independent grounding (raw CSVs, not the fabric): top-3 customer
+  values (SYN-CLI-1003 2776730.0 / -1006 2690103.0 / -1008 2495924.0),
+  Jan 1967431.0, Feb 2000521.0, delta (A−B) −33090.0; invoiced Jan
+  919899.72 / Feb 996618.64. Exact match with live answers.
+- Renderer honesty fix: period comparison now labels the arithmetic
+  explicitly ("difference (A − B)", "percent (relative to B)") and
+  quantizes display to 4 dp; facts keep the raw Decimal strings.
+- Tests: tests/test_reasoning_advanced.py (31): when-gate semantics,
+  foreach bounds/dedup/budget/skips/optional, batch-coalescing safety,
+  validation negatives (foreach on calc, max_items bounds/keys,
+  when op set, forward refs, item-outside-foreach, optional type),
+  old-plans-unchanged, new calc ops, interpreter contract.
+- Gates at this checkpoint: EvA 189 OK (+31); SOPHiE 211 OK; EDDiE
+  312 OK (sk=18); evaluate 61/61 | abstain 10/10 | 0 disclosures;
+  metrics GT ALL MATCH; -X dev 0 warnings; live EN+ES composite
+  answers on the smoke fabric.
