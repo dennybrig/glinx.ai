@@ -163,6 +163,42 @@ def cmd_evaluate(args, ctx, out) -> int:
     return EXIT_OK if res["unauthorized_disclosures"] == 0 else EXIT_ERROR
 
 
+def cmd_analyze(args, ctx, out) -> int:
+    """Governed analytical execution with persistent analytical memory
+    (CD3-003)."""
+    from .analysis import AnalysisMemory, analyze
+    apath = Path(args.analysis_db or os.environ.get(
+        "EVA_ANALYSIS_DB", "data/analysis_memory.db"))
+    apath.parent.mkdir(parents=True, exist_ok=True)
+    adapter = _build_adapter(args, ctx)
+    memory = AnalysisMemory(apath)
+    try:
+        if args.history:
+            rows = memory.history(enterprise=ctx.enterprise,
+                                  user=ctx.user, metric=args.metric,
+                                  limit=args.limit or 20)
+            out({"artifacts": rows},
+                f"{len(rows)} analytical artifact(s) in history")
+            return EXIT_OK
+        params = {}
+        for kv in args.param or []:
+            k, _, v = kv.partition("=")
+            try:
+                params[k] = json.loads(v)
+            except json.JSONDecodeError:
+                params[k] = v
+        res = analyze(adapter, memory, enterprise=ctx.enterprise,
+                      user=ctx.user, metric=args.metric, params=params,
+                      allow_reuse=not args.no_reuse)
+        prov = (res.get("provenance") or {}).get("analysis") or {}
+        note = ("reused artifact " + str(prov.get("artifact_id", ""))[:8]
+                if prov.get("reused") else "computed fresh")
+        out(res, f"{args.metric}: {res.get('status')} ({note})")
+        return EXIT_OK
+    finally:
+        memory.close()
+
+
 def cmd_report(args, ctx, out) -> int:
     adapter = _build_adapter(args, ctx)
     fresh = adapter.freshness()
@@ -282,6 +318,7 @@ def _make_parser() -> argparse.ArgumentParser:
                    choices=["deterministic", "qwen-local"])
     p.add_argument("--session", default=None)
     p.add_argument("--session-db", default=None)
+    p.add_argument("--analysis-db", default=None)
     p.add_argument("--no-session", action="store_true")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -298,6 +335,14 @@ def _make_parser() -> argparse.ArgumentParser:
     sp.add_argument("--transcript", default=None)
     sp = sub.add_parser("chat")
     sp = sub.add_parser("evaluate")
+    sa = sub.add_parser("analyze")
+    sa.add_argument("--metric", required=True)
+    sa.add_argument("--param", action="append",
+                    help="name=value (JSON value allowed), repeatable")
+    sa.add_argument("--no-reuse", action="store_true",
+                    help="force recomputation (still stores artifact)")
+    sa.add_argument("--history", action="store_true")
+    sa.add_argument("--limit", type=int, default=None)
     sp.add_argument("--question-set", default=None)
     sp.add_argument("--out", default=None)
     return p
@@ -326,7 +371,7 @@ def main(argv: list[str]) -> int:
     handlers = {"validate": cmd_validate, "capabilities": cmd_capabilities,
                 "ask": cmd_ask, "chat": cmd_chat, "sessions": cmd_sessions,
                 "evaluate": cmd_evaluate, "status": cmd_status,
-                "report": cmd_report}
+                "report": cmd_report, "analyze": cmd_analyze}
     try:
         return handlers[args.cmd](args, ctx, out)
     except SecurityRefusal as e:

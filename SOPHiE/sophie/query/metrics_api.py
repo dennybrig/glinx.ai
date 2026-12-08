@@ -11,7 +11,8 @@ from __future__ import annotations
 from typing import Any
 
 from ..metrics import METRICS, NOT_REGISTERED, describe
-from ..metrics.engine import MetricError, compare, compute
+from ..metrics.engine import (MetricError, compare, compute,
+                              dependency_snapshot, snapshot_equal)
 
 
 class MetricsApiBase:
@@ -66,6 +67,31 @@ class MetricsApiBase:
         return self._env(op, {**res["data"],
                               "evidence_ids": res["evidence_ids"]},
                          status=res["status"], limitations=lim)
+
+    def metric_snapshot(self, metric: str,
+                        compare_snapshot: dict | None = None) -> dict:
+        """Dependency snapshot for analytical-memory reuse (CD3-003).
+
+        With `compare_snapshot`, returns whether a previously computed
+        artifact's supporting knowledge is unchanged plus the reasons it
+        is not; without it, returns the current snapshot to store
+        alongside a new result."""
+        op = "metric_snapshot"
+        try:
+            snap = dependency_snapshot(self.store.con, self.ent, metric)
+        except MetricError as e:
+            return self._env(op, {"refusal": str(e),
+                                   "registered": sorted(METRICS)},
+                             status="no_data")
+        if compare_snapshot is None:
+            return self._env(op, snap)
+        ok, reasons = snapshot_equal(compare_snapshot, snap)
+        return self._env(op, {
+            "metric": metric, "valid": ok, "reasons": reasons,
+            "current_snapshot": snap,
+            "policy": ("reuse an analytical result only while this "
+                       "snapshot is unchanged; a changed snapshot means "
+                       "recompute before answering")})
 
     def metric_compare(self, metric: str, period_a_from: str,
                        period_a_to: str, period_b_from: str,

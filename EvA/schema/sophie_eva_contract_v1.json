@@ -1,6 +1,6 @@
 {
  "name": "sophie_eva_contract",
- "version": "1.1",
+ "version": "1.2",
  "description": "How EvA consumes SOPHiE through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All runtime transport is subprocess invocation of `bin/sophie query` (or `bin/sophie batch`) with --json; envelopes are validated against this contract before any consumer sees them. Contract↔implementation drift is checked automatically by EvA/tests/test_contract_drift.py and SOPHiE/tests/test_contract_sync.py.",
  "transport": {
   "kind": "subprocess-cli",
@@ -258,17 +258,27 @@
    "semantics": "governed definitions; unregistered metrics are named in explicitly_not_registered with the reason they do not exist"
   },
   "metric_query": {
-   "params": {
-    "metric": "string",
-    "date_from": "string|null",
-    "date_to": "string|null",
-    "group_by": "string|null",
-    "top_n": "int|null"
-   },
-   "data": {
-    "metric": "string"
-   },
-   "semantics": "deterministic Decimal aggregation over DISTINCT entity ids; refusals (unknown metric, period filter on dateless metric, bad top_n) return status=no_data with data.refusal and NEVER a guessed or zero answer; values carry formula, completeness and evidence_ids"
+    "params": {
+      "metric": "string",
+      "date_from": "string|null",
+      "date_to": "string|null",
+      "group_by": "string|null",
+      "top_n": "int|null"
+    },
+    "data": {
+      "metric": "string"
+    },
+    "semantics": "deterministic Decimal aggregation over DISTINCT entity ids; refusals (unknown metric, period filter on dateless metric, bad top_n) return status=no_data with data.refusal and NEVER a guessed or zero answer; values carry formula, completeness and evidence_ids"
+  },
+  "metric_snapshot": {
+    "params": {
+      "metric": "string",
+      "compare_snapshot": "object|null"
+    },
+    "data": {
+      "metric": "string"
+    },
+    "semantics": "conservative dependency snapshot of everything the metric computation reads (current facts on the read surface, all verified relationships, entity set, knowledge generation); over-approximated by design. Without compare_snapshot returns the current snapshot to store with an analytical result; with it returns data.valid plus data.reasons. An analytical artifact may be reused only while its snapshot is unchanged; invalid means recompute before answering, never reuse a stale result"
   },
   "metric_compare": {
    "params": {

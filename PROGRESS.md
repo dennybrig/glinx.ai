@@ -460,3 +460,36 @@ separate evidence class from deterministic results.
   follow-up with fresh evidence).
 - Gates: EvA 149 OK (134+15), evaluate still 61/61 | abstain 10/10 |
   0 disclosures.
+
+### D-3.4 Persistent analytical memory (cd3-05, CD3-003)
+- SOPHiE `metric_snapshot` op (allowlist/contract now 21, both drift
+  suites guard it): CONSERVATIVE dependency snapshot of everything a
+  metric reads — current facts on the read surface (canonical-key
+  digests, stable across rebuilds), all verified relationships, entity
+  set, knowledge generation. Over-approximated by design: wrong reuse
+  is a governance failure; unnecessary recomputation is only work.
+  `snapshot_equal` returns per-part reasons for every difference.
+- EvA `eva/analysis/memory.py`: artifact store (id, scope, signature =
+  enterprise+metric+params, result, snapshot, evidence, reuse counters,
+  status active|invalidated + reason). `analyze()` governs the whole
+  lifecycle: lookup → revalidate snapshot via SOPHiE → reuse ONLY if
+  valid AND scope matches, with mandatory disclosure + knowledge-class
+  label (`historical_analytical_result`); on any change the artifact is
+  marked invalidated (reason kept), recomputed, and BOTH versions kept
+  — history is never overwritten.
+- Six knowledge classes kept distinct by construction: authoritative
+  facts stay in the fabric (artifacts never cited as facts), historical
+  results in artifact store, conversation memory separate (D-3.3),
+  procedural = skills, user assertions and hypotheses never stored.
+- CLI: `eva analyze --metric M [--param k=v ...] [--no-reuse]
+  [--history]` with `--analysis-db` / `EVA_ANALYSIS_DB`.
+- Tests: SOPHiE +5 snapshot tests (determinism, entity-set change
+  invalidates, fact-value change changes fact digest with reason,
+  unknown metric refused, api compare); EvA +6 lifecycle tests
+  (fresh→reused+disclosed, cross-user/cross-enterprise never reuse,
+  mid-record change invalidates→recomputes→history preserved, reuse
+  counter, period is part of artifact identity, refusals never poison
+  cache). Live CLI proof: fresh → reused → fact edited → invalidated
+  ("fact surface SalesOrder.amount_total changed") → recomputed.
+- Gates: SOPHiE 182 OK, EvA 155 OK, evaluate 61/61 | abstain 10/10 |
+  0 disclosures, metrics ground truth ALL MATCH, -X dev 0 warnings.

@@ -260,6 +260,87 @@ class MetricReconciliationTests(_BuiltDB):
         self.assertTrue(r["evidence_ids"])
 
 
+class SnapshotDependencyTests(_BuiltDB):
+    """CD3-003: analytical artifacts may be reused only while the
+    dependency snapshot is unchanged."""
+
+    def test_snapshot_is_deterministic(self):
+        from sophie.metrics.engine import dependency_snapshot, \
+            snapshot_equal
+        a = dependency_snapshot(self.store.con, "SYN-MR",
+                                "sales_order_value")
+        b = dependency_snapshot(self.store.con, "SYN-MR",
+                                "sales_order_value")
+        ok, reasons = snapshot_equal(a, b)
+        self.assertTrue(ok, reasons)
+        self.assertTrue(a["fact_digests"])
+        self.assertTrue(a["rel_digest"])
+        self.assertIn("SalesOrder.amount_total", a["read_surface"])
+
+    def test_changing_a_read_fact_invalidates(self):
+        from sophie.metrics.engine import dependency_snapshot, \
+            snapshot_equal
+        snap = dependency_snapshot(self.store.con, "SYN-MR",
+                                   "order_count")
+        # order_count reads ENTITIES, not amount facts: adding an
+        # entity must change the snapshot (conservative model)
+        before = dependency_snapshot(self.store.con, "SYN-MR",
+                                     "order_count")
+        cur = self.store.con.execute(
+            "INSERT INTO entity(enterprise_id,etype,canonical_key,"
+            "display_name,status,first_seen,updated_at)"
+            " VALUES('SYN-MR','SalesOrder','snapshot-test-x',NULL,"
+            "'active',datetime('now'),datetime('now'))")
+        after = dependency_snapshot(self.store.con, "SYN-MR",
+                                    "order_count")
+        ok, reasons = snapshot_equal(before, after)
+        self.assertFalse(ok)
+        self.assertTrue(any("entities" in r or "generation" in r
+                            for r in reasons))
+        self.store.con.execute("DELETE FROM entity WHERE id=?",
+                               (cur.lastrowid,))
+        self.store.con.commit()
+        ok2, _ = snapshot_equal(snap, before)
+        self.assertTrue(ok2)
+
+    def test_fact_value_change_changes_fact_digest(self):
+        from sophie.metrics.engine import dependency_snapshot, \
+            snapshot_equal
+        before = dependency_snapshot(self.store.con, "SYN-MR",
+                                     "sales_order_value")
+        row = self.store.con.execute(
+            "SELECT f.id, f.value_json FROM fact f JOIN entity e"
+            " ON e.id=f.entity_id WHERE e.etype='SalesOrder'"
+            " AND f.attr='amount_total' AND f.status='current'"
+            " LIMIT 1").fetchone()
+        self.store.con.execute(
+            "UPDATE fact SET value_json='\"1.25\"' WHERE id=?",
+            (row["id"],))
+        after = dependency_snapshot(self.store.con, "SYN-MR",
+                                    "sales_order_value")
+        self.store.con.execute(
+            "UPDATE fact SET value_json=? WHERE id=?",
+            (row["value_json"], row["id"]))
+        self.store.con.commit()
+        ok, reasons = snapshot_equal(before, after)
+        self.assertFalse(ok)
+        self.assertTrue(any("SalesOrder.amount_total" in r
+                            for r in reasons))
+
+    def test_unknown_metric_refused(self):
+        from sophie.metrics.engine import MetricError, \
+            dependency_snapshot
+        with self.assertRaises(MetricError):
+            dependency_snapshot(self.store.con, "SYN-MR", "revenue")
+
+    def test_api_snapshot_compare_op(self):
+        env = self.api.metric_snapshot("order_count")
+        self.assertEqual(env["status"], "ok")
+        cmp_ = self.api.metric_snapshot(
+            "order_count", compare_snapshot=env["data"])
+        self.assertTrue(cmp_["data"]["valid"])
+
+
 class MetricRefusalTests(_BuiltDB):
     def test_unknown_metric(self):
         with self.assertRaises(MetricError):

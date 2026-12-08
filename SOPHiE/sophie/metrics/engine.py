@@ -10,6 +10,7 @@ name+version, formula, scope, completeness report, evidence ids
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import date as _date
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
@@ -366,3 +367,99 @@ def compare(con, ent: str, metric: str, *, a_from: str, a_to: str,
     return {"status": "ok", "data": out,
             "limitations": sorted(set(lim)),
             "evidence_ids": ev[:MAX_EVIDENCE_IDS]}
+
+
+# ---------------------------------------------------------------------------
+# Dependency snapshot for analytical memory (CD3-003)
+# ---------------------------------------------------------------------------
+
+# Additional fact surfaces read by special metric computations beyond the
+# metric's own (etype, value_attr, date_attr). Anything not listed is
+# covered by the conservative whole-graph relationship digest.
+_SPECIAL_READS = {
+    "avg_order_value": [("SalesOrder", "amount_total")],
+    "inventory_valuation": [("InventoryRecord", "quantity_available"),
+                            ("Product", "unit_cost")],
+    "order_invoice_coverage": [("SalesOrder", "amount_total")],
+}
+
+
+def _sha(rows) -> str:
+    h = hashlib.sha256()
+    for r in rows:
+        h.update("\x1f".join("" if v is None else str(v)
+                             for v in r).encode("utf-8"))
+        h.update(b"\x1e")
+    return h.hexdigest()
+
+
+def dependency_snapshot(con, ent: str, metric: str) -> dict:
+    """Conservative snapshot of everything a metric computation reads.
+
+    An analytical artifact may be reused iff this snapshot is unchanged.
+    The model is deliberately OVER-approximating (any change to a read
+    fact, to the entity set, or to ANY verified relationship
+    invalidates): wrong-reuse is a governance failure, over-eager
+    recomputation is merely extra work. Values are canonical keys, not
+    internal row ids, so equivalent rebuilds hash identically.
+    """
+    m = METRICS.get(metric)
+    if m is None:
+        raise MetricError(f"unknown metric {metric!r}")
+    surface = set()
+    if m.etype and m.value_attr:
+        surface.add((m.etype, m.value_attr))
+    if m.etype and m.date_attr:
+        surface.add((m.etype, m.date_attr))
+    for pair in _SPECIAL_READS.get(metric, ()):
+        surface.add(pair)
+    fact_digests = {}
+    for etype, attr in sorted(surface):
+        rows = con.execute(
+            "SELECT e.canonical_key, f.value_json FROM fact f"
+            " JOIN entity e ON e.id=f.entity_id"
+            " WHERE e.enterprise_id=? AND e.etype=? AND f.attr=?"
+            "   AND f.status='current' ORDER BY 1,2",
+            (ent, etype, attr)).fetchall()
+        fact_digests[f"{etype}.{attr}"] = _sha(rows)
+    ent_rows = con.execute(
+        "SELECT canonical_key, status FROM entity"
+        " WHERE enterprise_id=? ORDER BY 1,2", (ent,)).fetchall()
+    rel_rows = con.execute(
+        "SELECT r.rel_type, s.canonical_key, d.canonical_key"
+        " FROM relationship r"
+        " JOIN entity s ON s.id=r.src_entity"
+        " JOIN entity d ON d.id=r.dst_entity"
+        " WHERE r.enterprise_id=? AND r.status='verified'"
+        " ORDER BY 1,2,3", (ent,)).fetchall()
+    gen = con.execute(
+        "SELECT COALESCE(MAX(generation),0) FROM knowledge_generation"
+        " WHERE stage='build' AND status='committed'").fetchone()[0]
+    return {
+        "metric": metric,
+        "generation": gen,
+        "entity_count": len(ent_rows),
+        "entities_digest": _sha(ent_rows),
+        "rel_digest": _sha(rel_rows),
+        "fact_digests": fact_digests,
+        "read_surface": [f"{e}.{a}" for e, a in sorted(surface)],
+        "model": ("conservative: current facts on the read surface + all"
+                  " verified relationships + entity set; over-approximated"
+                  " by design (see docstring)"),
+    }
+
+
+def snapshot_equal(a: dict, b: dict) -> tuple[bool, list[str]]:
+    """Compare two dependency_snapshot() dicts; returns
+    (equal, reasons_for_each_difference)."""
+    reasons: list[str] = []
+    for key in ("generation", "entity_count", "entities_digest",
+                "rel_digest"):
+        if a.get(key) != b.get(key):
+            reasons.append(f"{key} changed "
+                           f"({a.get(key)!r} -> {b.get(key)!r})")
+    fa, fb = a.get("fact_digests", {}), b.get("fact_digests", {})
+    for k in sorted(set(fa) | set(fb)):
+        if fa.get(k) != fb.get(k):
+            reasons.append(f"fact surface {k} changed")
+    return (not reasons), reasons
