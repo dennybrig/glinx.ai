@@ -1229,3 +1229,26 @@ Architectural decisions:
 - NEXT: EvA intents for anomaly + "what changed" questions; then
   CD4-010 organizational memory (human-approved additions only) +
   CD4-011 operational observability status contract.
+
+## D-4.8 CD4-012+013 UI contracts, architecture drift (2026-12-08)
+- Commit 9a6af96 (CD4-010+011 memory+observability) preceded this;
+  see that message. Here: sync_deliveries read op (UI sync-monitoring
+  feed; sync mutations deliberately stay operator CLI) — contract
+  v1.15 = 58 ops drift-green.
+- EvA/schema/glinx_ui_contracts_v1.json (v1.0): 10 screens mapped to
+  contracted ops with honesty principles (envelope status = UI state;
+  limitations always rendered; absent != zero; writes need accountable
+  actor; static != live).
+- reports/UI_ARCHITECTURE.md: stdlib-only future path, no frontend
+  deps installed, blockers enumerated (auth service, transport,
+  audited conflict_decide op, settings governance, per-user scoping).
+- test_architecture_cd4.py (11 checks): screens<->contract mapping,
+  vocabulary<->planner<->answer-layer intent coverage both directions,
+  NO cross-engine imports (eva/sophie/eddie pairwise), no fourth
+  engine package. This is the automated contract-drift guard CD4-013
+  required, on top of the existing SOPHiE<->EvA drift suite.
+- SOPHiE 331 OK; EvA 229 OK; evaluate 110/110 | 15/15 | 0 disclosures.
+- NEXT: cd4-12 (CD4-014 recovery fault-injection over new modules +
+  CD4-015 benchmarks for sync/dq/anomaly/workflow/generations/
+  ops_status + CD4-016 security expansion: memory governance abuse,
+  workflow param injection into new ops, status-leak checks).

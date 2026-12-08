@@ -1,0 +1,144 @@
+{
+  "name": "glinx_ui_contracts",
+  "version": "1.0",
+  "status": "backend contracts only — NO frontend is implemented or implied; technology-agnostic by design (CD4-012)",
+  "principles": [
+    "every screen consumes ONLY versioned operation envelopes (the same allowlist EvA uses; no raw SQL, no engine internals)",
+    "every screen renders envelope limitations verbatim; a screen never presents static fabric data as live",
+    "write operations require an accountable actor identity string and are audited engine-side",
+    "statuses: ok | no_data | partial | error | refused drive the UI's honest states (absent ≠ zero; partial ≠ complete)"
+  ],
+  "screens": {
+    "enterprise_overview": {
+      "reads": [
+        "ops_status",
+        "freshness",
+        "coverage"
+      ],
+      "renders": [
+        "schema_version",
+        "knowledge_generation",
+        "counts",
+        "data_quality_by_severity",
+        "sources",
+        "last_delivery",
+        "limitations"
+      ]
+    },
+    "ask_eva": {
+      "engine": "eva",
+      "reads": [
+        "eva.ask (CLI/JSON envelope)",
+        "eva.sessions"
+      ],
+      "renders": [
+        "direct_answer",
+        "facts",
+        "evidence_refs",
+        "conflicts",
+        "missing",
+        "limitations",
+        "answer_status",
+        "provider disclosure"
+      ]
+    },
+    "data_sources": {
+      "reads": [
+        "source_list",
+        "source_get",
+        "sync_deliveries"
+      ],
+      "writes": [
+        "source_register",
+        "source_update",
+        "source_observation"
+      ]
+    },
+    "knowledge_explorer": {
+      "reads": [
+        "list_entities",
+        "get_entity",
+        "traverse",
+        "view_history",
+        "search_documents",
+        "search_hybrid",
+        "evidence",
+        "generations_list",
+        "generations_compare"
+      ]
+    },
+    "data_quality_dashboard": {
+      "reads": [
+        "dq_summary",
+        "dq_findings",
+        "anomaly_scan",
+        "anomaly_exceptions_list",
+        "view_stale_dependencies"
+      ],
+      "writes": [
+        "dq_resolve",
+        "dq_assess",
+        "anomaly_exception_add",
+        "anomaly_exception_remove"
+      ]
+    },
+    "candidate_review": {
+      "reads": [
+        "view_candidates",
+        "view_review_queue"
+      ],
+      "writes": [
+        "candidate_decide"
+      ]
+    },
+    "conflict_review": {
+      "reads": [
+        "view_conflicts",
+        "view_history"
+      ],
+      "writes": [],
+      "notes": "conflict decisions require an audited review op that does not exist yet; operator CLI only for now (disclosed gap, not silently wired to a raw table)"
+    },
+    "analytical_workflows": {
+      "reads": [
+        "workflow_list",
+        "workflow_runs",
+        "workflow_result"
+      ],
+      "writes": [
+        "workflow_run",
+        "workflow_register"
+      ]
+    },
+    "sync_monitoring": {
+      "reads": [
+        "sync_deliveries",
+        "ops_events",
+        "ops_status"
+      ],
+      "writes": [],
+      "notes": "sync plan/apply remain operator CLI operations; deliberately not query ops — a UI screen must not trigger mutation without the operator workflow"
+    },
+    "administrative_controls": {
+      "reads": [
+        "memory_list",
+        "memory_audit",
+        "capabilities",
+        "ops_status"
+      ],
+      "writes": [
+        "memory_propose",
+        "memory_approve",
+        "memory_reject"
+      ],
+      "governance": "approvals require 'human:<id>' principal; proposals are visibly NOT truth until approved"
+    },
+    "evaluation_reports": {
+      "engine": "eva",
+      "reads": [
+        "evaluate-v2 JSON output (files; per-track numbers only, never aggregated as NL understanding)"
+      ]
+    }
+  },
+  "settings_note": "no mutable admin settings surface exists yet; adding one requires the same governance review as organizational memory (deferred, disclosed)"
+}

@@ -147,7 +147,7 @@ class QueryAPI(MetricsApiBase):
                 "generations_list", "generations_compare",
                 "memory_propose", "memory_approve", "memory_reject",
                 "memory_get", "memory_list", "memory_audit",
-                "ops_status", "ops_events",
+                "ops_status", "ops_events", "sync_deliveries",
                 "metric_describe", "metric_query", "metric_compare",
                 "metric_snapshot"],
             "limits": {"max_limit": MAX_LIMIT, "max_depth": MAX_DEPTH},
@@ -962,6 +962,20 @@ class QueryAPI(MetricsApiBase):
         return self._env("memory_audit",
                          audit_log(self.store, self.ent,
                                    limit=_bounded(limit, hi=200)))
+
+    def sync_deliveries(self, limit: int = 30) -> dict:
+        rows = self.store.con.execute(
+            "SELECT source_key, delivery_id, seq, kind, status,"
+            " generation, created_at, completed_at, error"
+            " FROM sync_delivery WHERE enterprise_id=?"
+            " ORDER BY id DESC LIMIT ?",
+            (self.ent, _bounded(limit, hi=200))).fetchall()
+        return self._env("sync_deliveries",
+                         {"deliveries": [dict(r) for r in rows],
+                          "count": len(rows),
+                          "note": "read-only sync monitoring feed;"
+                                  " apply/register remain operator"
+                                  " CLI operations"})
 
     def ops_status(self) -> dict:
         from .. import ops

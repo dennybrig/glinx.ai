@@ -342,7 +342,7 @@ ALLOWED_OPS = {"capabilities", "list_entities", "get_entity",
                "generations_list", "generations_compare",
                "memory_propose", "memory_approve", "memory_reject",
                "memory_get", "memory_list", "memory_audit",
-               "ops_status", "ops_events",
+               "ops_status", "ops_events", "sync_deliveries",
                "metric_describe",
                "metric_query", "metric_compare", "metric_snapshot"}
 
