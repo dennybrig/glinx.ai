@@ -877,3 +877,21 @@ now to keep this file truthful about order of events.)
 - Gates at this checkpoint: evaluate 110/110 | abstain 15/15 | 0
   unauthorized disclosures | evidence_validity 0, EvA 200 OK (guards
   hardened, no regressions).
+
+## D-3.15 CD-003 close-out (capability acquisition + report 003 + final gates)
+
+- Final gates re-measured on HEAD (no engine-code change since
+  3adca46; this commit is docs/skills only): SOPHiE 252 OK, EvA 200
+  OK, EDDiE 312 OK (sk=18), python3 -X dev 0 warnings both suites,
+  evaluate 110/110 | abstain 15/15 | 0 disclosures, ir_eval RESULT:
+  PASS, bench_scale PASS (10k re-run; 100k/1M recorded at 5df89e1),
+  secrets scan over the full CD-003 diff clean.
+- Mirror skills updated (repo proposals, intentionally ahead of the
+  active lib, human review pending): glinx-knowledge-fabric 1.1.0,
+  glinx-semantic-retrieval 1.1.0, glinx-evidence-backed-qa 1.2.0,
+  glinx-sqlite-performance 1.2.0.
+- reports/GLINX_CONTINUOUS_DEVELOPMENT_003.md written: objectives->
+  commits map, 6 defects found+fixed, reproduction commands, limits,
+  human actions, CD-004 recommendations.
+- CD-003 engineering: COMPLETE. Corporate pilot still NO-GO (human
+  OS-isolation + model authorization). GitHub not pushed.

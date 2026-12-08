@@ -1,7 +1,7 @@
 ---
 name: glinx-semantic-retrieval
 description: "Use when adding document or vector retrieval to a knowledge fabric."
-version: 1.0.0
+version: 1.1.0
 author: Hermes Agent (GLINX CD-002)
 license: MIT
 metadata:
@@ -117,6 +117,34 @@ changed document → versioned with prior generation intact, interrupted
 ingest leaves prior state, embedded row with changed hash invisible to
 vector search, stub hits carry semantic:false + limitation, candidate
 edges never in verified counts.
+
+## CD-003 upgrades (VERIFIED: RRF fusion + IR gating — glinx.ai
+## commits ceda185, tests/test_retrieval.py, scripts/ir_eval.py)
+
+- **Fuse with Reciprocal Rank Fusion (k=60), never score blends.**
+  Ranks are calibration-free: a lexical bm25 score and a dense
+  similarity from different (or unknown) providers cannot be added, so
+  combine ORDERS: score = Σ 1/(k + rank). Deterministic tie-break by
+  id; dedupe within a modality; structurally no passage absent from
+  every modality ranking can appear — fusion cannot invent.
+- **Degrade with disclosure.** Null/unknown provider or empty vector
+  store → lexical-only, and the envelope SAYS so (fusion_applied,
+  modalities, limitations). A stub provider's vectors are labelled
+  NON-SEMANTIC in storage, in every hit, and in the envelope.
+- **Gated IR evaluation:** hand-label relevance from corpus INTENT
+  before any run (labels written after seeing results are
+  self-fulfilling), score recall@5/MRR/MAP@10 at document
+  granularity, set gates at measurement−0.05 — and only ever RAISE
+  them (a future authorized model must beat the bar, never negotiate
+  it down). One label error caught pre-gate (label from stereotype vs
+  document text) is normal; catching it after gates is the disaster.
+- **FTS5 accent pitfall:** unicode61 does NOT fold accents — a query
+  'política' never matches document text 'politica' (or vice versa).
+  Either keep accent forms identical query↔corpus, or add
+  remove_diacritics=2 to the tokenizer, and probe both forms in tests.
+- **Superseded versions:** dense search must JOIN the document and
+  filter status='current' — per-passage hash checks alone still serve
+  vectors of old document versions.
 
 ## Provenance / reference implementation
 

@@ -1,7 +1,7 @@
 ---
 name: glinx-sqlite-performance
 description: "Use when SQLite workloads scale badly or need tuning."
-version: 1.1.0
+version: 1.2.0
 author: Hermes Agent (SOPHiE v0.1.0; CD-002 additions)
 license: MIT
 metadata:
@@ -110,6 +110,30 @@ Benchmarks at 3+ sizes with per-row cost reported; EXPLAIN-plan tests in
 CI for each hot path; before/after numbers recorded in the release
 (SOPHiE: 398s → 4.1s → 0.91s at 10k; 505s → 5.67s at 100k; CD-002 batch
 transport: see procedure 8 numbers).
+
+## CD-003 measured ladder (VERIFIED on aarch64, 1M-entity tier —
+## glinx.ai commit 5df89e1, SOPHiE/scripts/bench_scale.py,
+## reports/CD3-012_SCALE.md)
+
+- Deterministic seeded load (entities + 3 facts + ~1 rel each + docs
+  + FTS) at 10k/100k/1M: indexed point lookups are FLAT across 100x
+  growth — 22 µs p95 at 1M entities (1.1 GB file, ~4.0M rows loaded at
+  ~460k rows/s with executemany + periodic commits); FTS5 bm25 top-10
+  0.44 ms p95 over 300k passages. B+tree paths do not degrade quietly;
+  if they move, an index or plan regressed.
+- **Deferred-index discipline:** the review-queue query
+  (status='candidate' ORDER BY id LIMIT) is a full scan and scales
+  linearly (0.39→4.0→57.7 ms). It stays under gate because it is
+  human-opened, not per-request. Write the index lever
+  ((enterprise_id,status,id)) and its write-amplification cost into
+  the report BEFORE it becomes a problem — and only add it when a
+  measured consumer needs it. The measurement precedes the claim; the
+  claim precedes the index.
+- Bench harness rules that keep numbers honest: fixed seed, refuse to
+  overwrite the DB file (evidence discipline), hard caps on tier and
+  iterations (bounded by construction), absolute ms ceilings for the
+  host class (regression detectors, not marketing), gates re-baselined
+  only by raising them with new measurements.
 
 ## Provenance / reference implementation
 

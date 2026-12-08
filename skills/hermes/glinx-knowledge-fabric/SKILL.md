@@ -1,7 +1,7 @@
 ---
 name: glinx-knowledge-fabric
 description: "Use when turning discovered data into queryable knowledge."
-version: 1.0.0
+version: 1.1.0
 author: Hermes Agent (SOPHiE v0.1.0)
 license: MIT
 metadata:
@@ -140,6 +140,45 @@ Suite must include: contract negatives; accounting-invariant per dataset;
 corrupt-id gap fixtures; cross-tenant identical no_data; leakage audit
 with planted secrets; business queries vs raw-source ground truth;
 100k-scale accuracy run (P/R exact-pair, invented-entity count == 0).
+
+## CD-003 additions (VERIFIED: governance, memory, temporal,
+## lifecycle, maintenance — glinx.ai CD3 commits c502eb9..3adca46)
+
+- **Governed metrics over ad-hoc aggregates.** A named registry
+  (definition, formula, unit, owner, digest) fronts every business
+  number; answers cite the metric id and the registry digest. Why:
+  two engines computing "margen bruto" differently is a data-integrity
+  incident waiting to happen; the registry makes divergence a test
+  failure (contract drift), not a meeting.
+- **Memory is tenant-keyed or it is a leak.** Conversational and
+  analytical memory are keyed (enterprise, user) at the storage layer;
+  analytical artifacts revalidate against a dependency snapshot
+  (fact hashes) at reuse and recompute on drift. Never key by session
+  alone.
+- **Conflicts keep the losers.** Every competing claim persists
+  (status='conflicted') with provenance and evidence weight; one
+  resolution row per (entity,attr,generation) records whether a policy
+  actually decided it (resolved=0 = OPEN, source-order fallback is
+  disclosed, not hidden). Silent reconciliation is the failure mode.
+- **Bitemporal facts:** valid-time (effective_from/to) beside
+  known-time (observed_at); view_history answers as-of questions by
+  replaying generations — no UPDATE-in-place destroys history.
+- **Candidate lifecycle:** proposed→confirmed|rejected→reopened, every
+  transition a candidate_review row with an accountable principal
+  (decided_by mandatory; machine plans are refused by contract).
+  Rejected edges are never resurrected by rebuilds.
+- **Maintenance = detection with named predicates.** A
+  view_stale_dependencies-style report lists stale embeddings (hash
+  moved OR passage's document version superseded), orphaned vectors,
+  dangling candidates (target revoked/merged), superseded-version
+  mentions — and mutates nothing. Critical: the QUERY side must
+  exclude exactly what the report lists; a CD3 bug was dense search
+  still serving superseded-version embeddings (per-passage hash
+  checked, document version not). Exclusion and report must share one
+  SQL truth.
+- **Ingest pitfall:** Path.rglob + is_file() FOLLOWS symlinks — a doc
+  root can be made to read outside the declared boundary. Filter
+  `not p.is_symlink()`, count them, disclose in limitations.
 
 ## Provenance / reference implementation
 
