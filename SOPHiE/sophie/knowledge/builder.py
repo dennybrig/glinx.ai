@@ -647,8 +647,10 @@ def _retract_absent(store, snap, snap_id, built_paths, gen, stats,
         if (r["entity_id"], r["attr"]) in seen_facts:
             continue
         if snap["kind"] == "full":
-            store.con.execute("UPDATE fact SET status='retracted' WHERE id=?",
-                              (r["id"],))
+            store.con.execute(
+                "UPDATE fact SET status='retracted',"
+                " retracted_at_generation=? WHERE id=?",
+                (gen, r["id"],))
             stats["facts_retracted"] += 1
         else:
             stats["absent_in_partial_not_retracted"] += 1
@@ -662,8 +664,10 @@ def _retract_absent(store, snap, snap_id, built_paths, gen, stats,
         if (r["rel_type"], r["src_entity"], r["dst_entity"]) in seen_rels:
             continue
         if snap["kind"] == "full":
-            store.con.execute("UPDATE relationship SET status='superseded'"
-                              " WHERE id=?", (r["id"],))
+            store.con.execute("UPDATE relationship SET"
+                              " status='superseded',"
+                              " retracted_at_generation=?"
+                              " WHERE id=?", (gen, r["id"],))
             stats["relationships_superseded"] += 1
         else:
             stats["absent_in_partial_not_retracted"] += 1

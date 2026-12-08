@@ -71,11 +71,13 @@ class TemporalStampTests(unittest.TestCase):
         self.assertNotEqual(row["observed_at"], row["effective_from"])
 
     def test_undeclared_source_effective_time_is_unknown(self):
-        # orders: no effective-date column declared → NULL = UNKNOWN,
-        # never the ingestion timestamp
+        # invoices: no effective-date column declared → NULL = UNKNOWN,
+        # never the ingestion timestamp. (CD4-009: sales orders now DO
+        # declare fecha_orden, so they can no longer serve as the
+        # undeclared example.)
         r = self.store.con.execute(
             "SELECT COUNT(*) FROM fact f JOIN entity e ON e.id=f.entity_id"
-            " WHERE e.etype='SalesOrder' AND f.attr='amount_total'"
+            " WHERE e.etype='Invoice' AND f.attr='amount_total'"
             " AND f.status='current' AND f.effective_from IS NOT NULL"
         ).fetchone()[0]
         self.assertEqual(r, 0)
@@ -177,14 +179,14 @@ class BitemporalHistoryTests(unittest.TestCase):
         self.assertIsNone(node2["value"])
 
     def test_unknown_effective_time_never_substituted(self):
-        # orders dataset declares NO effective-date column: historical
+        # invoices dataset declares NO effective-date column: historical
         # business-date questions must answer UNKNOWN, never substitute
         # ingestion time
-        so = self.store.con.execute(
+        inv = self.store.con.execute(
             "SELECT id FROM entity WHERE enterprise_id='SYN-MR'"
-            " AND etype='SalesOrder' LIMIT 1").fetchone()
-        assert so is not None
-        env = self.api.view_history(so["id"], attr="amount_total",
+            " AND etype='Invoice' LIMIT 1").fetchone()
+        assert inv is not None
+        env = self.api.view_history(inv["id"], attr="amount_total",
                                     as_of="2020-01-01")
         node = env["data"]["attributes"][0]["valid_on_business_date"]
         self.assertIsNone(node["value"])

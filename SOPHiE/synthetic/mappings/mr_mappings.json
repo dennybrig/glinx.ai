@@ -27,6 +27,7 @@
      "entities": [{"type": "Product", "id_from": ["part_no"], "display": "descripcion",
                    "attrs": {"costo_unitario": "unit_cost", "precio_venta": "price"}}]},
     {"rel_path": "Ventas/ordenes_venta_2025.csv", "system": "ERP-CSV",
+     "effective_date_column": "fecha_orden",
      "entities": [
        {"type": "SalesOrder", "id_from": ["sales_order_no"], "display": "sales_order_no",
         "attrs": {"fecha_orden": "order_date", "importe_total": "amount_total",
@@ -39,6 +40,7 @@
                    "attrs": {"fecha": "invoice_date", "subtotal": "amount_subtotal",
                               "iva": "tax_amount", "total": "amount_total"}}]},
     {"rel_path": "Compras/ordenes_compra_2025.csv", "system": "ERP-CSV",
+     "effective_date_column": "fecha_orden",
      "entities": [{"type": "PurchaseOrder", "id_from": ["orden_compra_no"], "display": "orden_compra_no",
                    "attrs": {"fecha_orden": "order_date",
                               "importe_total": "amount_total", "status": "status"}}]},

@@ -25,7 +25,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -481,14 +481,23 @@ CREATE INDEX IF NOT EXISTS ix_wfrun
   ON workflow_run(enterprise_id, workflow_id, id);
 """
 
+SCHEMA_V10 = """
+-- CD4-009: point-in-time knowledge state requires retraction timing;
+-- value-supersession timing already exists (new row's generation),
+-- absence-retraction now records the generation that retracted.
+ALTER TABLE fact ADD COLUMN retracted_at_generation INTEGER;
+ALTER TABLE relationship ADD COLUMN retracted_at_generation INTEGER;
+"""
+
 SCHEMA = (SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4 + SCHEMA_V5 +
-          SCHEMA_V6 + SCHEMA_V7 + SCHEMA_V8 + SCHEMA_V9)
+          SCHEMA_V6 + SCHEMA_V7 + SCHEMA_V8 + SCHEMA_V9 + SCHEMA_V10)
 
 # Incremental migrations for EXISTING databases (a full SCHEMA script is
 # never replayed blindly: v1 databases must gain v2 objects in place).
 # MIGRATIONS is keyed by the SOURCE version it upgrades FROM.
 MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3, 3: SCHEMA_V4, 4: SCHEMA_V5,
-              5: SCHEMA_V6, 6: SCHEMA_V7, 7: SCHEMA_V8, 8: SCHEMA_V9}
+              5: SCHEMA_V6, 6: SCHEMA_V7, 7: SCHEMA_V8, 8: SCHEMA_V9,
+              9: SCHEMA_V10}
 
 
 class Store:

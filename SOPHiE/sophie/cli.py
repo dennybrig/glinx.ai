@@ -339,6 +339,7 @@ ALLOWED_OPS = {"capabilities", "list_entities", "get_entity",
                "workflow_runs", "workflow_result",
                "anomaly_scan", "anomaly_exception_add",
                "anomaly_exception_remove", "anomaly_exceptions_list",
+               "generations_list", "generations_compare",
                "metric_describe",
                "metric_query", "metric_compare", "metric_snapshot"}
 

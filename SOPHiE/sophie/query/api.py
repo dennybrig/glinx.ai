@@ -144,6 +144,7 @@ class QueryAPI(MetricsApiBase):
                 "anomaly_scan", "anomaly_exception_add",
                 "anomaly_exception_remove",
                 "anomaly_exceptions_list",
+                "generations_list", "generations_compare",
                 "metric_describe", "metric_query", "metric_compare",
                 "metric_snapshot"],
             "limits": {"max_limit": MAX_LIMIT, "max_depth": MAX_DEPTH},
@@ -858,6 +859,27 @@ class QueryAPI(MetricsApiBase):
         if not res.get("ok"):
             return self._env("dq_resolve", res, status="error")
         return self._env("dq_resolve", res)
+
+    def generations_list(self) -> dict:
+        from ..knowledge import longitudinal as L
+        return self._env("generations_list",
+                         L.generations_list(self.store, self.ent))
+
+    def generations_compare(self, generation_a: int | None = None,
+                            generation_b: int | None = None,
+                            limit: int = 50) -> dict:
+        from ..knowledge import longitudinal as L
+        try:
+            res = L.compare(self.store, self.ent,
+                            None if generation_a is None
+                            else int(generation_a),
+                            None if generation_b is None
+                            else int(generation_b),
+                            limit=_bounded(limit, hi=200))
+        except L.LongitudinalError as e:
+            return self._env("generations_compare",
+                             {"refusal": str(e)}, status="error")
+        return self._env("generations_compare", res)
 
     def anomaly_scan(self, rule: str | None = None) -> dict:
         from ..anomalies import scan

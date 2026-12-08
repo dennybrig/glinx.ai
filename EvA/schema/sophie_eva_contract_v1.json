@@ -1,6 +1,6 @@
 {
   "name": "sophie_eva_contract",
-  "version": "1.12",
+  "version": "1.13",
   "description": "How EvA consumes SOPHiE through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All runtime transport is subprocess invocation of `bin/sophie query` (or `bin/sophie batch`) with --json; envelopes are validated against this contract before any consumer sees them. Contract↔implementation drift is checked automatically by EvA/tests/test_contract_drift.py and SOPHiE/tests/test_contract_sync.py.",
   "transport": {
     "kind": "subprocess-cli",
@@ -616,6 +616,33 @@
       "data": {
         "exceptions": "list[object]",
         "note": "string"
+      }
+    },
+    "generations_list": {
+      "params": {},
+      "data": {
+        "generations": "list[object (generation, committed_at, facts_created, facts_retracted, relationships_created, deliveries)]",
+        "count": "int"
+      }
+    },
+    "generations_compare": {
+      "params": {
+        "generation_a": "int (optional; default previous)",
+        "generation_b": "int (optional; default latest)",
+        "limit": "int"
+      },
+      "data": {
+        "generation_a": "int",
+        "generation_b": "int",
+        "horizon_a": "ISO date|null",
+        "facts": "object",
+        "entities": "object",
+        "relationships": "object",
+        "classification": "object (new_business_activity / late_arriving_history / cause_unknown counts)",
+        "added_detail": "list[object]",
+        "value_changes": "list[object]",
+        "removed_detail": "list[object]",
+        "deliveries": "list[object]"
       }
     }
   },
