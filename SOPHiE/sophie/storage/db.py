@@ -25,7 +25,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -489,15 +489,68 @@ ALTER TABLE fact ADD COLUMN retracted_at_generation INTEGER;
 ALTER TABLE relationship ADD COLUMN retracted_at_generation INTEGER;
 """
 
+SCHEMA_V11 = """
+-- CD4-010: governed organizational memory. DISTINCT from raw facts,
+-- conversation history, unverified user statements and model output:
+-- an entry becomes authoritative ONLY through an explicit,
+-- attributable human approval (synthetic identity fixtures this
+-- cycle; no production authentication exists — disclosed).
+CREATE TABLE IF NOT EXISTS org_memory (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  enterprise_id TEXT NOT NULL REFERENCES enterprise(id),
+  kind TEXT NOT NULL CHECK (kind IN ('business_definition',
+       'methodology','source_authority_policy','confirmed_relationship',
+       'conflict_decision','procedure','workflow_reference',
+       'investigation_record','documented_limitation')),
+  key TEXT NOT NULL,                -- stable logical identity
+  version INTEGER NOT NULL DEFAULT 1,
+  title TEXT NOT NULL,
+  body_json TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('proposed','approved',
+       'rejected','superseded')),
+  evidence_json TEXT,               -- JSON array of evidence refs
+  proposed_by TEXT NOT NULL,
+  approved_by TEXT,                 -- mandatory for status approved
+  decided_at TEXT,
+  supersedes_id INTEGER REFERENCES org_memory(id),
+  created_at TEXT NOT NULL,
+  UNIQUE (enterprise_id, kind, key, version)
+);
+CREATE INDEX IF NOT EXISTS ix_om_live
+  ON org_memory(enterprise_id, kind, key) WHERE
+  status='approved';
+CREATE TABLE IF NOT EXISTS org_memory_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  enterprise_id TEXT NOT NULL,
+  memory_id INTEGER NOT NULL,
+  action TEXT NOT NULL,             -- propose|approve|reject|supersede
+  actor TEXT NOT NULL,
+  detail TEXT
+);
+-- CD4-011: structured operational events (no credentials, no source
+-- values, no conversation content — kind+ids+bounded detail only).
+CREATE TABLE IF NOT EXISTS op_event (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  enterprise_id TEXT,
+  engine TEXT NOT NULL,             -- eddie|sophie|eva
+  kind TEXT NOT NULL,
+  detail_json TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_opev ON op_event(enterprise_id, kind, id);
+"""
+
 SCHEMA = (SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4 + SCHEMA_V5 +
-          SCHEMA_V6 + SCHEMA_V7 + SCHEMA_V8 + SCHEMA_V9 + SCHEMA_V10)
+          SCHEMA_V6 + SCHEMA_V7 + SCHEMA_V8 + SCHEMA_V9 + SCHEMA_V10 +
+          SCHEMA_V11)
 
 # Incremental migrations for EXISTING databases (a full SCHEMA script is
 # never replayed blindly: v1 databases must gain v2 objects in place).
 # MIGRATIONS is keyed by the SOURCE version it upgrades FROM.
 MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3, 3: SCHEMA_V4, 4: SCHEMA_V5,
               5: SCHEMA_V6, 6: SCHEMA_V7, 7: SCHEMA_V8, 8: SCHEMA_V9,
-              9: SCHEMA_V10}
+              9: SCHEMA_V10, 10: SCHEMA_V11}
 
 
 class Store:

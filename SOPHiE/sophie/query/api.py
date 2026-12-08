@@ -145,6 +145,9 @@ class QueryAPI(MetricsApiBase):
                 "anomaly_exception_remove",
                 "anomaly_exceptions_list",
                 "generations_list", "generations_compare",
+                "memory_propose", "memory_approve", "memory_reject",
+                "memory_get", "memory_list", "memory_audit",
+                "ops_status", "ops_events",
                 "metric_describe", "metric_query", "metric_compare",
                 "metric_snapshot"],
             "limits": {"max_limit": MAX_LIMIT, "max_depth": MAX_DEPTH},
@@ -887,6 +890,91 @@ class QueryAPI(MetricsApiBase):
                              {"refusal": str(e)}, status="error")
         return self._env("generations_compare", res)
 
+    def memory_propose(self, kind: str, key: str, title: str,
+                       body: str, evidence: str = "[]",
+                       proposed_by: str = "",
+                       supersedes_id: int | None = None) -> dict:
+        from ..memory.org import MemoryError, propose
+        try:
+            res = propose(self.store, self.ent, kind=kind, key=key,
+                          title=str(title)[:300],
+                          body=json.loads(body),
+                          evidence=json.loads(evidence),
+                          proposed_by=str(proposed_by),
+                          supersedes_id=None if supersedes_id in
+                          (None, "") else int(supersedes_id))
+        except (MemoryError, json.JSONDecodeError, ValueError) as e:
+            return self._env("memory_propose", {"refusal": str(e)},
+                             status="error")
+        return self._env("memory_propose", res)
+
+    def memory_approve(self, memory_id: int, approved_by: str,
+                       note: str = "") -> dict:
+        from ..memory.org import MemoryError, approve
+        try:
+            res = approve(self.store, self.ent, int(memory_id),
+                          approved_by=str(approved_by),
+                          note=note or None)
+        except (MemoryError, ValueError) as e:
+            return self._env("memory_approve", {"refusal": str(e)},
+                             status="error")
+        from ..ops import emit
+        emit(self.store, "sophie", "memory_approved",
+             enterprise_id=self.ent,
+             detail={"memory_id": int(memory_id)})
+        return self._env("memory_approve", res)
+
+    def memory_reject(self, memory_id: int, rejected_by: str,
+                      reason: str) -> dict:
+        from ..memory.org import MemoryError, reject
+        try:
+            res = reject(self.store, self.ent, int(memory_id),
+                         rejected_by=str(rejected_by),
+                         reason=str(reason))
+        except (MemoryError, ValueError) as e:
+            return self._env("memory_reject", {"refusal": str(e)},
+                             status="error")
+        from ..ops import emit
+        emit(self.store, "sophie", "memory_rejected",
+             enterprise_id=self.ent,
+             detail={"memory_id": int(memory_id)})
+        return self._env("memory_reject", res)
+
+    def memory_get(self, memory_id: int) -> dict:
+        from ..memory.org import MemoryError, get
+        try:
+            return self._env("memory_get",
+                             get(self.store, self.ent, int(memory_id)))
+        except MemoryError as e:
+            return self._env("memory_get", {"refusal": str(e)},
+                             status="error")
+
+    def memory_list(self, kind: str | None = None,
+                    include_nonapproved: bool = False) -> dict:
+        from ..memory.org import list_memory
+        return self._env(
+            "memory_list",
+            list_memory(self.store, self.ent, kind=kind or None,
+                        include_nonapproved=bool(include_nonapproved)))
+
+    def memory_audit(self, limit: int = 50) -> dict:
+        from ..memory.org import audit_log
+        return self._env("memory_audit",
+                         audit_log(self.store, self.ent,
+                                   limit=_bounded(limit, hi=200)))
+
+    def ops_status(self) -> dict:
+        from .. import ops
+        return self._env("ops_status", ops.status(self.store, self.ent))
+
+    def ops_events(self, kind: str | None = None,
+                   limit: int = 50) -> dict:
+        from .. import ops
+        return self._env("ops_events",
+                         ops.events(self.store, self.ent,
+                                    kind=kind or None,
+                                    limit=_bounded(limit, hi=500)))
+
     def anomaly_scan(self, rule: str | None = None) -> dict:
         from ..anomalies import scan
         try:
@@ -894,6 +982,11 @@ class QueryAPI(MetricsApiBase):
         except ValueError as e:
             return self._env("anomaly_scan", {"refusal": str(e)},
                              status="error")
+        from ..ops import emit
+        emit(self.store, "sophie", "anomaly_scanned",
+             enterprise_id=self.ent,
+             detail={"total": res.get("anomalies_total"),
+                     "generation": res.get("generation")})
         return self._env("anomaly_scan", res)
 
     def anomaly_exception_add(self, rule: str, record: str,
@@ -948,6 +1041,11 @@ class QueryAPI(MetricsApiBase):
         except (WorkflowError, TypeError) as e:
             return self._env("workflow_run", {"refusal": str(e)},
                              status="error")
+        from ..ops import emit
+        emit(self.store, "sophie", "workflow_ran",
+             enterprise_id=self.ent,
+             detail={"workflow_id": workflow_id,
+                     "status": res.get("status")})
         return self._env("workflow_run", res)
 
     def workflow_runs(self, workflow_id: str | None = None,

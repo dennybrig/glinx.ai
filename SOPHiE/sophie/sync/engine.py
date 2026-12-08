@@ -303,6 +303,12 @@ class SyncEngine:
                     " report_json=?, generation=?, completed_at=?,"
                     " error=NULL WHERE id=?",
                     (json.dumps(report), gen, self.store.now(), row["id"]))
+            from ..ops import emit
+            emit(self.store, "sophie", "sync_applied",
+                 enterprise_id=self.ent,
+                 detail={"source_key": source_key,
+                         "delivery_id": delivery_id, "kind": kind,
+                         "generation": gen})
             return {"status": "applied", "delivery_id": delivery_id,
                     "generation": gen, "report": report}
         except Exception as e:
@@ -314,6 +320,12 @@ class SyncEngine:
                     "UPDATE sync_delivery SET status='failed', error=?,"
                     " completed_at=? WHERE id=?",
                     (err, self.store.now(), row["id"]))
+            from ..ops import emit
+            emit(self.store, "sophie", "sync_failed",
+                 enterprise_id=self.ent,
+                 detail={"source_key": source_key,
+                         "delivery_id": delivery_id,
+                         "error": err[:300]})
             return {"status": "failed", "delivery_id": delivery_id,
                     "error": err,
                     "note": "previous knowledge generation remains valid;"

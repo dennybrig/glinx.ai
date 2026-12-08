@@ -1,6 +1,6 @@
 {
   "name": "sophie_eva_contract",
-  "version": "1.13",
+  "version": "1.14",
   "description": "How EvA consumes SOPHiE through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All runtime transport is subprocess invocation of `bin/sophie query` (or `bin/sophie batch`) with --json; envelopes are validated against this contract before any consumer sees them. Contract↔implementation drift is checked automatically by EvA/tests/test_contract_drift.py and SOPHiE/tests/test_contract_sync.py.",
   "transport": {
     "kind": "subprocess-cli",
@@ -643,6 +643,111 @@
         "value_changes": "list[object]",
         "removed_detail": "list[object]",
         "deliveries": "list[object]"
+      }
+    },
+    "memory_propose": {
+      "params": {
+        "kind": "string",
+        "key": "string",
+        "title": "string",
+        "body": "JSON string",
+        "evidence": "JSON array string",
+        "proposed_by": "string",
+        "supersedes_id": "int (optional)"
+      },
+      "data": {
+        "memory_id": "int",
+        "status": "string",
+        "kind": "string",
+        "key": "string",
+        "version": "int",
+        "note": "string"
+      }
+    },
+    "memory_approve": {
+      "params": {
+        "memory_id": "int",
+        "approved_by": "string",
+        "note": "string"
+      },
+      "data": {
+        "memory_id": "int",
+        "status": "string",
+        "approved_by": "string"
+      }
+    },
+    "memory_reject": {
+      "params": {
+        "memory_id": "int",
+        "rejected_by": "string",
+        "reason": "string"
+      },
+      "data": {
+        "memory_id": "int",
+        "status": "string"
+      }
+    },
+    "memory_get": {
+      "params": {
+        "memory_id": "int"
+      },
+      "data": {
+        "id": "int",
+        "kind": "string",
+        "key": "string",
+        "version": "int",
+        "title": "string",
+        "body": "object",
+        "status": "string",
+        "evidence": "list",
+        "proposed_by": "string",
+        "approved_by": "string|null"
+      }
+    },
+    "memory_list": {
+      "params": {
+        "kind": "string (optional)",
+        "include_nonapproved": "bool"
+      },
+      "data": {
+        "entries": "list[object]",
+        "count": "int",
+        "pending_or_rejected": "list[object]",
+        "limitations": "list[string]"
+      }
+    },
+    "memory_audit": {
+      "params": {
+        "limit": "int"
+      },
+      "data": {
+        "events": "list[object]",
+        "note": "string"
+      }
+    },
+    "ops_status": {
+      "params": {},
+      "data": {
+        "enterprise": "string",
+        "schema_version": "int",
+        "knowledge_generation": "int|null",
+        "committed_generations": "list[int]",
+        "counts": "object",
+        "data_quality_by_severity": "object",
+        "sources": "list[object]",
+        "last_delivery": "object|null",
+        "workflow_recent_runs": "list[object]",
+        "limitations": "list[string]"
+      }
+    },
+    "ops_events": {
+      "params": {
+        "kind": "string (optional)",
+        "limit": "int"
+      },
+      "data": {
+        "events": "list[object (ts, engine, kind, detail)]",
+        "count": "int"
       }
     }
   },

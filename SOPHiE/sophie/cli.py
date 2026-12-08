@@ -340,6 +340,9 @@ ALLOWED_OPS = {"capabilities", "list_entities", "get_entity",
                "anomaly_scan", "anomaly_exception_add",
                "anomaly_exception_remove", "anomaly_exceptions_list",
                "generations_list", "generations_compare",
+               "memory_propose", "memory_approve", "memory_reject",
+               "memory_get", "memory_list", "memory_audit",
+               "ops_status", "ops_events",
                "metric_describe",
                "metric_query", "metric_compare", "metric_snapshot"}
 
