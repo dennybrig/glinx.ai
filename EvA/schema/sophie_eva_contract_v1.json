@@ -1,479 +1,499 @@
 {
- "name": "sophie_eva_contract",
- "version": "1.8",
- "description": "How EvA consumes SOPHiE through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All runtime transport is subprocess invocation of `bin/sophie query` (or `bin/sophie batch`) with --json; envelopes are validated against this contract before any consumer sees them. Contract↔implementation drift is checked automatically by EvA/tests/test_contract_drift.py and SOPHiE/tests/test_contract_sync.py.",
- "transport": {
-  "kind": "subprocess-cli",
-  "command_template": [
-   "<python>",
-   "<sophie_root>/bin/sophie",
-   "query",
-   "--db",
-   "<db>",
-   "--op",
-   "<op>",
-   "--param",
-   "<key>=<json_value>",
-   "--enterprise",
-   "<enterprise>",
-   "--json",
-   "--quiet"
+  "name": "sophie_eva_contract",
+  "version": "1.9",
+  "description": "How EvA consumes SOPHiE through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All runtime transport is subprocess invocation of `bin/sophie query` (or `bin/sophie batch`) with --json; envelopes are validated against this contract before any consumer sees them. Contract↔implementation drift is checked automatically by EvA/tests/test_contract_drift.py and SOPHiE/tests/test_contract_sync.py.",
+  "transport": {
+    "kind": "subprocess-cli",
+    "command_template": [
+      "<python>",
+      "<sophie_root>/bin/sophie",
+      "query",
+      "--db",
+      "<db>",
+      "--op",
+      "<op>",
+      "--param",
+      "<key>=<json_value>",
+      "--enterprise",
+      "<enterprise>",
+      "--json",
+      "--quiet"
+    ],
+    "one_param_flag_per_argument": true,
+    "stdout_contract": "single JSON envelope object on stdout with --json",
+    "batch": {
+      "command_template": [
+        "<python>",
+        "<sophie_root>/bin/sophie",
+        "batch",
+        "--db",
+        "<db>",
+        "--calls",
+        "<json_array_of_op_args>",
+        "--enterprise",
+        "<enterprise>",
+        "--json",
+        "--quiet"
+      ],
+      "max_calls_per_process": 20,
+      "per_call_validation": "each call passes the identical allowlist and execution path as query; a bad call is an error child envelope at its index, never a side door",
+      "stdout_contract": "single envelope with operation='batch'; data.results[i] is the child envelope for calls[i]; count MUST match",
+      "exit_code_semantics": "same as query; 4 when any child failed",
+      "client_guarantees": "SophieAdapter.call_batch validates every op/param before dispatch and every child envelope after receipt; falls back to per-call on transport failure"
+    },
+    "resource_limits": {
+      "timeout_seconds_default": 30,
+      "max_response_bytes_default": 8000000
+    }
+  },
+  "upstream_spec": "sophie_tool_spec_v1 (/home/glinx-admin/Desktop/SOPHiE/schema/sophie_tool_spec_v1.json)",
+  "exit_code_mapping": {
+    "0": "ok (includes status=no_data — absence is a complete answer, never zero)",
+    "4": "partial — upstream discovery/ingestion was partial; consume with propagated limitations",
+    "5": "security_refusal — abort; never retry with different scope",
+    "2": "auth_error",
+    "3": "usage_error (EvA programming bug if emitted)",
+    "6": "interrupted",
+    "1": "error"
+  },
+  "envelope": {
+    "required": {
+      "ok": "bool",
+      "operation": "string equal to requested op",
+      "status": "enum: ok|no_data|error",
+      "limitations": "list[string]",
+      "provenance": "object with keys generation (int|null) and snapshot (object|null)"
+    },
+    "data_rule": "data may be null with status=no_data; null means ABSENCE, never zero, never fabricated",
+    "violation_policy": "any structural violation -> ContractViolation; response is REJECTED, never partially consumed"
+  },
+  "operations": {
+    "candidate_decide": {
+      "params": {
+        "relationship_id": "int",
+        "decision": "string",
+        "decided_by": "string",
+        "reason": "string|null"
+      },
+      "data": {
+        "relationship_id": "int",
+        "decision": "string",
+        "status_now": "string",
+        "decided_by": "string",
+        "reason": "string|null",
+        "review_history": "list",
+        "policy": "string"
+      },
+      "human_only": true,
+      "notes": "HUMAN-ONLY: EvA must NEVER place this in a machine-executed plan. Confirming/rejecting a candidate is an accountable human decision (mandatory decided_by principal, append-only candidate_review ledger). LLM agreement is not evidence."
+    },
+    "capabilities": {
+      "params": {},
+      "data": {
+        "engine": "string",
+        "operations": "list",
+        "limits": "object",
+        "arbitrary_sql": "false"
+      }
+    },
+    "coverage": {
+      "params": {},
+      "data": {
+        "rows": "list"
+      }
+    },
+    "evidence": {
+      "params": {
+        "evidence_id": "int"
+      },
+      "data": {
+        "id": "int",
+        "rel_path": "string",
+        "record_no": "int|null",
+        "content_sha256": "string|null",
+        "quality": "string",
+        "enterprise_id": "string"
+      }
+    },
+    "freshness": {
+      "params": {},
+      "data": {
+        "generation": "int",
+        "snapshot": "object"
+      },
+      "notes": "ALWAYS static export (envelope-level limitations carry it); never live"
+    },
+    "get_entity": {
+      "params": {
+        "entity_id": "int"
+      },
+      "data": {
+        "entity": "object",
+        "facts": "list",
+        "conflicting_facts": "list",
+        "superseded_or_retracted_facts": "list",
+        "resolved_via_merge": "bool"
+      }
+    },
+    "list_entities": {
+      "params": {
+        "etype": "string|null",
+        "limit": "int<=1000",
+        "offset": "int>=0"
+      },
+      "data": {
+        "total": "int",
+        "entities": "list"
+      }
+    },
+    "metric_compare": {
+      "params": {
+        "metric": "string",
+        "period_a_from": "string",
+        "period_a_to": "string",
+        "period_b_from": "string",
+        "period_b_to": "string"
+      },
+      "data": {
+        "metric": "string",
+        "delta": "string"
+      },
+      "semantics": "period-over-period Decimal difference; percent_change null when baseline zero or period empty (disclosed)"
+    },
+    "metric_describe": {
+      "params": {
+        "metric": "string|null"
+      },
+      "data": {
+        "metrics": "list"
+      },
+      "semantics": "governed definitions; unregistered metrics are named in explicitly_not_registered with the reason they do not exist"
+    },
+    "metric_query": {
+      "params": {
+        "metric": "string",
+        "date_from": "string|null",
+        "date_to": "string|null",
+        "group_by": "string|null",
+        "top_n": "int|null"
+      },
+      "data": {
+        "metric": "string"
+      },
+      "semantics": "deterministic Decimal aggregation over DISTINCT entity ids; refusals (unknown metric, period filter on dateless metric, bad top_n) return status=no_data with data.refusal and NEVER a guessed or zero answer; values carry formula, completeness and evidence_ids"
+    },
+    "metric_snapshot": {
+      "params": {
+        "metric": "string",
+        "compare_snapshot": "object|null"
+      },
+      "data": {
+        "metric": "string"
+      },
+      "semantics": "conservative dependency snapshot of everything the metric computation reads (current facts on the read surface, all verified relationships, entity set, knowledge generation); over-approximated by design. Without compare_snapshot returns the current snapshot to store with an analytical result; with it returns data.valid plus data.reasons. An analytical artifact may be reused only while its snapshot is unchanged; invalid means recompute before answering, never reuse a stale result"
+    },
+    "resolve_source_identifier": {
+      "params": {
+        "source_system": "string",
+        "id_type": "string",
+        "raw_value": "string"
+      },
+      "data": {
+        "canonical_entity_id": "int",
+        "source_decision": "string"
+      }
+    },
+    "search_documents": {
+      "params": {
+        "query": "string",
+        "doc_type": "string|null",
+        "entity_id": "int|null",
+        "limit": "int<=100"
+      },
+      "data": {
+        "query": "string",
+        "results": "list"
+      }
+    },
+    "search_hybrid": {
+      "params": {
+        "query": "string",
+        "limit": "int<=50",
+        "provider": "string (registered embedding provider name; unknown/null degrades to lexical WITH disclosure, never silently)"
+      },
+      "data": {
+        "query": "string",
+        "fusion": "\"reciprocal_rank_fusion\", model-independent (CD3-010)",
+        "rrf_k": "int (60)",
+        "modalities": "list of modality names actually contributed",
+        "fusion_applied": "lexical-only | lexical-only (dense returned nothing) | lexical+dense RRF - the honest statement of what happened",
+        "modality_stats": "object",
+        "dense_provider": "null | {name, semantic:false must never be presented as semantic}",
+        "results": "list of passage rows + rrf_score + modality_ranks"
+      }
+    },
+    "traverse": {
+      "params": {
+        "entity_id": "int",
+        "direction": "in|out|both",
+        "rel_types": "list|null",
+        "depth": "int<=3",
+        "limit": "int<=1000",
+        "include_candidates": "bool(default false)"
+      },
+      "data": {
+        "root": "int",
+        "nodes": "list",
+        "edges": "list",
+        "truncated": "bool",
+        "edge_statuses": "list"
+      }
+    },
+    "view_candidates": {
+      "params": {
+        "entity_id": "int|null",
+        "rel_type": "string|null",
+        "limit": "int<=200"
+      },
+      "data": {
+        "total_candidates": "int",
+        "candidates": "list"
+      }
+    },
+    "view_conflicts": {
+      "params": {
+        "entity_id": "int|null",
+        "attr": "string|null",
+        "limit": "int<=200"
+      },
+      "data": {
+        "total_conflicts": "int",
+        "conflicts": "list"
+      }
+    },
+    "view_customer_orders": {
+      "params": {
+        "customer_id": "string (source identifier, ERP namespace)"
+      },
+      "data": {
+        "customer_id": "string",
+        "orders": "list[{sales_order_no, order_date, amount_total, lines[], invoices[]}]"
+      }
+    },
+    "view_document": {
+      "params": {
+        "document_id": "int|null",
+        "doc_key": "string|null"
+      },
+      "data": {
+        "document": "object",
+        "passages": "list",
+        "version_history": "list",
+        "mentions": "list of {dst_entity, display_name, etype, source_id} - candidate DOC_MENTIONS links; source_id is the target's confirmed alias when one exists (CD3-09: lets consumers continue document->entity investigations)"
+      }
+    },
+    "view_history": {
+      "params": {
+        "entity_id": "int",
+        "attr": "string|null",
+        "as_of": "string|null",
+        "as_of_observed": "string|null",
+        "limit": "int<=500"
+      },
+      "data": {
+        "entity": "object|null",
+        "attributes": "list",
+        "temporal_coverage": "object"
+      }
+    },
+    "view_order_invoice_trace": {
+      "params": {
+        "sales_order_no": "string"
+      },
+      "data": {
+        "sales_order_no": "string",
+        "invoices": "list"
+      }
+    },
+    "view_order_total": {
+      "params": {
+        "sales_order_no": "string"
+      },
+      "data": {
+        "sales_order_no": "string",
+        "recomputed_total": "decimal-string",
+        "header_total": "decimal-string|null",
+        "matches_header": "bool|null",
+        "calculation": "string"
+      }
+    },
+    "view_product_inventory": {
+      "params": {
+        "part_no": "string (SOURCE product identifier resolved via confirmed alias, e.g. 'SYN-PRT-9001'; display names do NOT resolve)"
+      },
+      "data": {
+        "part_no": "string",
+        "inventory": "list[{warehouse, quantity_available}]",
+        "suppliers": "list"
+      }
+    },
+    "view_review_queue": {
+      "params": {
+        "limit": "int<=200",
+        "rel_type": "string|null"
+      },
+      "data": {
+        "queue": "list",
+        "counts_by_status": "object",
+        "rejected_with_new_support": "int",
+        "decision_policy": "string"
+      }
+    },
+    "view_stale_dependencies": {
+      "params": {
+        "sample_limit": "int<=100"
+      },
+      "data": {
+        "stale_embeddings": "{count, predicate, action, examples} - vectors whose passage hash moved (CD3-011)",
+        "orphaned_embeddings": "{count, predicate, examples}",
+        "dangling_candidate_edges": "{count, predicate, examples} - candidates pointing at merged/revoked entities",
+        "superseded_document_mentions": "{count, predicate, examples} - mention evidence only in a superseded version and identifier provably absent from the current version",
+        "policy": "\"detection only; never mutates\""
+      }
+    },
+    "view_supplier_orders": {
+      "params": {
+        "supplier_id": "string"
+      },
+      "data": {
+        "supplier_id": "string",
+        "purchase_orders": "list"
+      }
+    },
+    "view_unresolved_references": {
+      "params": {
+        "limit": "int<=1000"
+      },
+      "data": {
+        "gaps_by_target_type": "object",
+        "conflicted_attributes": "int",
+        "samples": "list"
+      }
+    },
+    "source_register": {
+      "params": {
+        "source_key": "string",
+        "name": "string",
+        "source_type": "string (closed vocab: csv_dataset|erp_export|...)",
+        "registered_by": "string (mandatory; never anonymous)",
+        "business_function": "string|null",
+        "data_owner": "string|null",
+        "responsible_department": "string|null",
+        "refresh_frequency": "string|null",
+        "access_scope": "string",
+        "authority": "int 0..100",
+        "coverage_from": "string|null",
+        "coverage_to": "string|null",
+        "schema_version": "string|null",
+        "limitations": "list[string]"
+      },
+      "data": {
+        "source_key": "string",
+        "version": "int"
+      },
+      "notes": "metadata only; no credentials/connection strings; closed vocabularies"
+    },
+    "source_update": {
+      "params": {
+        "source_key": "string",
+        "changed_by": "string (mandatory)"
+      },
+      "data": {
+        "source_key": "string",
+        "version": "int (incremented)"
+      },
+      "notes": "source_key identity immutable; every edit appends source_registry_audit",
+      "updatable_fields": [
+        "name",
+        "source_type",
+        "business_function",
+        "data_owner",
+        "responsible_department",
+        "refresh_frequency",
+        "access_scope",
+        "authority",
+        "coverage_from",
+        "coverage_to",
+        "schema_version",
+        "limitations",
+        "availability",
+        "status"
+      ]
+    },
+    "source_observation": {
+      "params": {
+        "source_key": "string",
+        "kind": "discovery|sync",
+        "actor": "string",
+        "availability": "string|null (closed vocab)",
+        "detail": "object|null"
+      },
+      "data": {
+        "last_observed_at|last_sync_at": "ISO8601 UTC"
+      },
+      "notes": "observations require prior registration"
+    },
+    "source_get": {
+      "params": {
+        "source_key": "string"
+      },
+      "data": {
+        "source": "object (full registration)"
+      }
+    },
+    "source_list": {
+      "params": {
+        "status": "string|null (closed vocab)",
+        "availability": "string|null (closed vocab)"
+      },
+      "data": {
+        "sources": "list",
+        "count": "int"
+      }
+    },
+    "impact_analysis": {
+      "params": {
+        "paths": "list[string] | comma-separated string (1..200)"
+      },
+      "data": {
+        "impact": "object (conservative dependency closure: datasets, evidence, facts_current, entities, relationships, candidates, conflicts, documents, passages, stale_analytical_artifacts, limitations)"
+      }
+    },
+    "invalidate_affected": {
+      "params": {
+        "paths": "list[string] | comma-separated string (1..200)",
+        "actor": "string (mandatory accountable principal)"
+      },
+      "data": {
+        "recorded": "bool",
+        "generation": "int",
+        "artifacts_invalidated": "int",
+        "impact": "object (same closure as impact_analysis)"
+      }
+    }
+  },
+  "security_rules": [
+    "enterprise identity is injected by EvA's trusted context, never taken from model output or user text",
+    "no SQL, shell, or file paths ever reach the tool layer from an interpretation",
+    "include_candidates=true is permitted only for explicit candidate-inspection answers and results must be labelled candidate, never verified",
+    "status=no_data must be surfaced as missing information, never coerced to zero/empty truth",
+    "cross-enterprise probes get identical no_data envelopes (SOPHiE guarantees no existence oracle)"
   ],
-  "one_param_flag_per_argument": true,
-  "stdout_contract": "single JSON envelope object on stdout with --json",
-  "batch": {
-   "command_template": [
-    "<python>",
-    "<sophie_root>/bin/sophie",
-    "batch",
-    "--db",
-    "<db>",
-    "--calls",
-    "<json_array_of_op_args>",
-    "--enterprise",
-    "<enterprise>",
-    "--json",
-    "--quiet"
-   ],
-   "max_calls_per_process": 20,
-   "per_call_validation": "each call passes the identical allowlist and execution path as query; a bad call is an error child envelope at its index, never a side door",
-   "stdout_contract": "single envelope with operation='batch'; data.results[i] is the child envelope for calls[i]; count MUST match",
-   "exit_code_semantics": "same as query; 4 when any child failed",
-   "client_guarantees": "SophieAdapter.call_batch validates every op/param before dispatch and every child envelope after receipt; falls back to per-call on transport failure"
-  },
-  "resource_limits": {
-   "timeout_seconds_default": 30,
-   "max_response_bytes_default": 8000000
+  "known_upstream_observations": [
+    "QUERY_INTERFACE.md does not document that view_product_inventory.part_no expects the source part number (alias-resolved); EvA adapter documents this locally",
+    "edges for 'customer placed order' point INTO the customer (SalesOrder PLACED_BY Customer); use direction='in' from a Customer"
+  ],
+  "quirks": {
+    "traverse_direction_both": "SOPHiE-BUG-001 — FIXED in canonical SOPHiE (glinx.ai repo, continuous-development cycle 001). Original defect: query op traverse with direction='both' exited 1 with ProgrammingError 'Incorrect number of bindings supplied. The current statement uses 4, and there are 3 supplied.' Root cause: query/api.py _edges() built two entity placeholders for the OR condition but bound the id once. Fix: bind eid twice when direction='both'; regression test: SOPHiE tests test_traverse_both_regression_sophie_bug_001. EvA now plans a single 'both' traversal. Against a v0.1.0 release build the defect still exists — use the in+out two-step there."
   }
- },
- "upstream_spec": "sophie_tool_spec_v1 (/home/glinx-admin/Desktop/SOPHiE/schema/sophie_tool_spec_v1.json)",
- "exit_code_mapping": {
-  "0": "ok (includes status=no_data — absence is a complete answer, never zero)",
-  "4": "partial — upstream discovery/ingestion was partial; consume with propagated limitations",
-  "5": "security_refusal — abort; never retry with different scope",
-  "2": "auth_error",
-  "3": "usage_error (EvA programming bug if emitted)",
-  "6": "interrupted",
-  "1": "error"
- },
- "envelope": {
-  "required": {
-   "ok": "bool",
-   "operation": "string equal to requested op",
-   "status": "enum: ok|no_data|error",
-   "limitations": "list[string]",
-   "provenance": "object with keys generation (int|null) and snapshot (object|null)"
-  },
-  "data_rule": "data may be null with status=no_data; null means ABSENCE, never zero, never fabricated",
-  "violation_policy": "any structural violation -> ContractViolation; response is REJECTED, never partially consumed"
- },
- "operations": {
-  "candidate_decide": {
-   "params": {
-    "relationship_id": "int",
-    "decision": "string",
-    "decided_by": "string",
-    "reason": "string|null"
-   },
-   "data": {
-    "relationship_id": "int",
-    "decision": "string",
-    "status_now": "string",
-    "decided_by": "string",
-    "reason": "string|null",
-    "review_history": "list",
-    "policy": "string"
-   },
-   "human_only": true,
-   "notes": "HUMAN-ONLY: EvA must NEVER place this in a machine-executed plan. Confirming/rejecting a candidate is an accountable human decision (mandatory decided_by principal, append-only candidate_review ledger). LLM agreement is not evidence."
-  },
-  "capabilities": {
-   "params": {},
-   "data": {
-    "engine": "string",
-    "operations": "list",
-    "limits": "object",
-    "arbitrary_sql": "false"
-   }
-  },
-  "coverage": {
-   "params": {},
-   "data": {
-    "rows": "list"
-   }
-  },
-  "evidence": {
-   "params": {
-    "evidence_id": "int"
-   },
-   "data": {
-    "id": "int",
-    "rel_path": "string",
-    "record_no": "int|null",
-    "content_sha256": "string|null",
-    "quality": "string",
-    "enterprise_id": "string"
-   }
-  },
-  "freshness": {
-   "params": {},
-   "data": {
-    "generation": "int",
-    "snapshot": "object"
-   },
-   "notes": "ALWAYS static export (envelope-level limitations carry it); never live"
-  },
-  "get_entity": {
-   "params": {
-    "entity_id": "int"
-   },
-   "data": {
-    "entity": "object",
-    "facts": "list",
-    "conflicting_facts": "list",
-    "superseded_or_retracted_facts": "list",
-    "resolved_via_merge": "bool"
-   }
-  },
-  "list_entities": {
-   "params": {
-    "etype": "string|null",
-    "limit": "int<=1000",
-    "offset": "int>=0"
-   },
-   "data": {
-    "total": "int",
-    "entities": "list"
-   }
-  },
-  "metric_compare": {
-   "params": {
-    "metric": "string",
-    "period_a_from": "string",
-    "period_a_to": "string",
-    "period_b_from": "string",
-    "period_b_to": "string"
-   },
-   "data": {
-    "metric": "string",
-    "delta": "string"
-   },
-   "semantics": "period-over-period Decimal difference; percent_change null when baseline zero or period empty (disclosed)"
-  },
-  "metric_describe": {
-   "params": {
-    "metric": "string|null"
-   },
-   "data": {
-    "metrics": "list"
-   },
-   "semantics": "governed definitions; unregistered metrics are named in explicitly_not_registered with the reason they do not exist"
-  },
-  "metric_query": {
-   "params": {
-    "metric": "string",
-    "date_from": "string|null",
-    "date_to": "string|null",
-    "group_by": "string|null",
-    "top_n": "int|null"
-   },
-   "data": {
-    "metric": "string"
-   },
-   "semantics": "deterministic Decimal aggregation over DISTINCT entity ids; refusals (unknown metric, period filter on dateless metric, bad top_n) return status=no_data with data.refusal and NEVER a guessed or zero answer; values carry formula, completeness and evidence_ids"
-  },
-  "metric_snapshot": {
-   "params": {
-    "metric": "string",
-    "compare_snapshot": "object|null"
-   },
-   "data": {
-    "metric": "string"
-   },
-   "semantics": "conservative dependency snapshot of everything the metric computation reads (current facts on the read surface, all verified relationships, entity set, knowledge generation); over-approximated by design. Without compare_snapshot returns the current snapshot to store with an analytical result; with it returns data.valid plus data.reasons. An analytical artifact may be reused only while its snapshot is unchanged; invalid means recompute before answering, never reuse a stale result"
-  },
-  "resolve_source_identifier": {
-   "params": {
-    "source_system": "string",
-    "id_type": "string",
-    "raw_value": "string"
-   },
-   "data": {
-    "canonical_entity_id": "int",
-    "source_decision": "string"
-   }
-  },
-  "search_documents": {
-   "params": {
-    "query": "string",
-    "doc_type": "string|null",
-    "entity_id": "int|null",
-    "limit": "int<=100"
-   },
-   "data": {
-    "query": "string",
-    "results": "list"
-   }
-  },
-  "search_hybrid": {
-   "params": {
-    "query": "string",
-    "limit": "int<=50",
-    "provider": "string (registered embedding provider name; unknown/null degrades to lexical WITH disclosure, never silently)"
-   },
-   "data": {
-    "query": "string",
-    "fusion": "\"reciprocal_rank_fusion\", model-independent (CD3-010)",
-    "rrf_k": "int (60)",
-    "modalities": "list of modality names actually contributed",
-    "fusion_applied": "lexical-only | lexical-only (dense returned nothing) | lexical+dense RRF - the honest statement of what happened",
-    "modality_stats": "object",
-    "dense_provider": "null | {name, semantic:false must never be presented as semantic}",
-    "results": "list of passage rows + rrf_score + modality_ranks"
-   }
-  },
-  "traverse": {
-   "params": {
-    "entity_id": "int",
-    "direction": "in|out|both",
-    "rel_types": "list|null",
-    "depth": "int<=3",
-    "limit": "int<=1000",
-    "include_candidates": "bool(default false)"
-   },
-   "data": {
-    "root": "int",
-    "nodes": "list",
-    "edges": "list",
-    "truncated": "bool",
-    "edge_statuses": "list"
-   }
-  },
-  "view_candidates": {
-   "params": {
-    "entity_id": "int|null",
-    "rel_type": "string|null",
-    "limit": "int<=200"
-   },
-   "data": {
-    "total_candidates": "int",
-    "candidates": "list"
-   }
-  },
-  "view_conflicts": {
-   "params": {
-    "entity_id": "int|null",
-    "attr": "string|null",
-    "limit": "int<=200"
-   },
-   "data": {
-    "total_conflicts": "int",
-    "conflicts": "list"
-   }
-  },
-  "view_customer_orders": {
-   "params": {
-    "customer_id": "string (source identifier, ERP namespace)"
-   },
-   "data": {
-    "customer_id": "string",
-    "orders": "list[{sales_order_no, order_date, amount_total, lines[], invoices[]}]"
-   }
-  },
-  "view_document": {
-   "params": {
-    "document_id": "int|null",
-    "doc_key": "string|null"
-   },
-   "data": {
-    "document": "object",
-    "passages": "list",
-    "version_history": "list",
-    "mentions": "list of {dst_entity, display_name, etype, source_id} - candidate DOC_MENTIONS links; source_id is the target's confirmed alias when one exists (CD3-09: lets consumers continue document->entity investigations)"
-   }
-  },
-  "view_history": {
-   "params": {
-    "entity_id": "int",
-    "attr": "string|null",
-    "as_of": "string|null",
-    "as_of_observed": "string|null",
-    "limit": "int<=500"
-   },
-   "data": {
-    "entity": "object|null",
-    "attributes": "list",
-    "temporal_coverage": "object"
-   }
-  },
-  "view_order_invoice_trace": {
-   "params": {
-    "sales_order_no": "string"
-   },
-   "data": {
-    "sales_order_no": "string",
-    "invoices": "list"
-   }
-  },
-  "view_order_total": {
-   "params": {
-    "sales_order_no": "string"
-   },
-   "data": {
-    "sales_order_no": "string",
-    "recomputed_total": "decimal-string",
-    "header_total": "decimal-string|null",
-    "matches_header": "bool|null",
-    "calculation": "string"
-   }
-  },
-  "view_product_inventory": {
-   "params": {
-    "part_no": "string (SOURCE product identifier resolved via confirmed alias, e.g. 'SYN-PRT-9001'; display names do NOT resolve)"
-   },
-   "data": {
-    "part_no": "string",
-    "inventory": "list[{warehouse, quantity_available}]",
-    "suppliers": "list"
-   }
-  },
-  "view_review_queue": {
-   "params": {
-    "limit": "int<=200",
-    "rel_type": "string|null"
-   },
-   "data": {
-    "queue": "list",
-    "counts_by_status": "object",
-    "rejected_with_new_support": "int",
-    "decision_policy": "string"
-   }
-  },
-  "view_stale_dependencies": {
-   "params": {
-    "sample_limit": "int<=100"
-   },
-   "data": {
-    "stale_embeddings": "{count, predicate, action, examples} - vectors whose passage hash moved (CD3-011)",
-    "orphaned_embeddings": "{count, predicate, examples}",
-    "dangling_candidate_edges": "{count, predicate, examples} - candidates pointing at merged/revoked entities",
-    "superseded_document_mentions": "{count, predicate, examples} - mention evidence only in a superseded version and identifier provably absent from the current version",
-    "policy": "\"detection only; never mutates\""
-   }
-  },
-  "view_supplier_orders": {
-   "params": {
-    "supplier_id": "string"
-   },
-   "data": {
-    "supplier_id": "string",
-    "purchase_orders": "list"
-   }
-  },
-  "view_unresolved_references": {
-   "params": {
-    "limit": "int<=1000"
-   },
-   "data": {
-    "gaps_by_target_type": "object",
-    "conflicted_attributes": "int",
-    "samples": "list"
-   }
-  },
-  "source_register": {
-   "params": {
-    "source_key": "string",
-    "name": "string",
-    "source_type": "string (closed vocab: csv_dataset|erp_export|...)",
-    "registered_by": "string (mandatory; never anonymous)",
-    "business_function": "string|null",
-    "data_owner": "string|null",
-    "responsible_department": "string|null",
-    "refresh_frequency": "string|null",
-    "access_scope": "string",
-    "authority": "int 0..100",
-    "coverage_from": "string|null",
-    "coverage_to": "string|null",
-    "schema_version": "string|null",
-    "limitations": "list[string]"
-   },
-   "data": {
-    "source_key": "string",
-    "version": "int"
-   },
-   "notes": "metadata only; no credentials/connection strings; closed vocabularies"
-  },
-  "source_update": {
-   "params": {
-    "source_key": "string",
-    "changed_by": "string (mandatory)"
-   },
-   "data": {
-    "source_key": "string",
-    "version": "int (incremented)"
-   },
-   "notes": "source_key identity immutable; every edit appends source_registry_audit",
-   "updatable_fields": [
-    "name",
-    "source_type",
-    "business_function",
-    "data_owner",
-    "responsible_department",
-    "refresh_frequency",
-    "access_scope",
-    "authority",
-    "coverage_from",
-    "coverage_to",
-    "schema_version",
-    "limitations",
-    "availability",
-    "status"
-   ]
-  },
-  "source_observation": {
-   "params": {
-    "source_key": "string",
-    "kind": "discovery|sync",
-    "actor": "string",
-    "availability": "string|null (closed vocab)",
-    "detail": "object|null"
-   },
-   "data": {
-    "last_observed_at|last_sync_at": "ISO8601 UTC"
-   },
-   "notes": "observations require prior registration"
-  },
-  "source_get": {
-   "params": {
-    "source_key": "string"
-   },
-   "data": {
-    "source": "object (full registration)"
-   }
-  },
-  "source_list": {
-   "params": {
-    "status": "string|null (closed vocab)",
-    "availability": "string|null (closed vocab)"
-   },
-   "data": {
-    "sources": "list",
-    "count": "int"
-   }
-  }
- },
- "security_rules": [
-  "enterprise identity is injected by EvA's trusted context, never taken from model output or user text",
-  "no SQL, shell, or file paths ever reach the tool layer from an interpretation",
-  "include_candidates=true is permitted only for explicit candidate-inspection answers and results must be labelled candidate, never verified",
-  "status=no_data must be surfaced as missing information, never coerced to zero/empty truth",
-  "cross-enterprise probes get identical no_data envelopes (SOPHiE guarantees no existence oracle)"
- ],
- "known_upstream_observations": [
-  "QUERY_INTERFACE.md does not document that view_product_inventory.part_no expects the source part number (alias-resolved); EvA adapter documents this locally",
-  "edges for 'customer placed order' point INTO the customer (SalesOrder PLACED_BY Customer); use direction='in' from a Customer"
- ],
- "quirks": {
-  "traverse_direction_both": "SOPHiE-BUG-001 — FIXED in canonical SOPHiE (glinx.ai repo, continuous-development cycle 001). Original defect: query op traverse with direction='both' exited 1 with ProgrammingError 'Incorrect number of bindings supplied. The current statement uses 4, and there are 3 supplied.' Root cause: query/api.py _edges() built two entity placeholders for the OR condition but bound the id once. Fix: bind eid twice when direction='both'; regression test: SOPHiE tests test_traverse_both_regression_sophie_bug_001. EvA now plans a single 'both' traversal. Against a v0.1.0 release build the defect still exists — use the in+out two-step there."
- }
 }

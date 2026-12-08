@@ -25,7 +25,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -382,13 +382,33 @@ CREATE TABLE IF NOT EXISTS sync_file_state (
 );
 """
 
-SCHEMA = SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4 + SCHEMA_V5 + SCHEMA_V6
+SCHEMA_V7 = """
+-- CD4-005: dependency-aware maintenance. Invalidation is an auditable
+-- EVENT, never a silent deletion: every conservative invalidation
+-- records what changed, what the closure touched, and against which
+-- generation it was decided.
+CREATE TABLE IF NOT EXISTS invalidation_event (
+  id INTEGER PRIMARY KEY,
+  enterprise_id TEXT NOT NULL,
+  cause TEXT NOT NULL,
+  paths_json TEXT NOT NULL,
+  detail_json TEXT NOT NULL,
+  generation INTEGER NOT NULL,
+  actor TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_invalgen
+  ON invalidation_event(enterprise_id, generation);
+"""
+
+SCHEMA = (SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4 + SCHEMA_V5 +
+          SCHEMA_V6 + SCHEMA_V7)
 
 # Incremental migrations for EXISTING databases (a full SCHEMA script is
 # never replayed blindly: v1 databases must gain v2 objects in place).
 # MIGRATIONS is keyed by the SOURCE version it upgrades FROM.
 MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3, 3: SCHEMA_V4, 4: SCHEMA_V5,
-              5: SCHEMA_V6}
+              5: SCHEMA_V6, 6: SCHEMA_V7}
 
 
 class Store:

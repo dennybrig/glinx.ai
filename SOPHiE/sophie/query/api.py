@@ -137,6 +137,7 @@ class QueryAPI(MetricsApiBase):
                 "view_stale_dependencies",
                 "source_register", "source_update", "source_observation",
                 "source_get", "source_list",
+                "impact_analysis", "invalidate_affected",
                 "metric_describe", "metric_query", "metric_compare",
                 "metric_snapshot"],
             "limits": {"max_limit": MAX_LIMIT, "max_depth": MAX_DEPTH},
@@ -781,6 +782,39 @@ class QueryAPI(MetricsApiBase):
         if not ok:
             return self._env("source_observation", res, status="error")
         return self._env("source_observation", res)
+
+    def impact_analysis(self, paths) -> dict:
+        """Conservative dependency closure of changed source paths
+        (CD4-005). Read-only; over-approximated and self-declared."""
+        from ..dependencies import impact_of_paths
+        if isinstance(paths, str):
+            paths = [p.strip() for p in paths.split(",") if p.strip()]
+        if not isinstance(paths, list) or not paths:
+            return self._no_data("impact_analysis",
+                                 "paths: non-empty list or comma string")
+        try:
+            imp = impact_of_paths(self.store, self.ent, paths[:200])
+        except ValueError as e:
+            return self._no_data("impact_analysis", str(e))
+        return self._env("impact_analysis", {"impact": imp},
+                         limitations=imp["limitations"])
+
+    def invalidate_affected(self, paths, actor: str) -> dict:
+        """Record a conservative invalidation event for changed paths
+        and flip superseded-generation analytical artifacts to
+        invalidated. Non-destructive; mandatory accountable actor."""
+        from ..dependencies import invalidate_for_paths
+        if isinstance(paths, str):
+            paths = [p.strip() for p in paths.split(",") if p.strip()]
+        if not isinstance(paths, list) or not paths:
+            return self._no_data("invalidate_affected",
+                                 "paths: non-empty list or comma string")
+        try:
+            res = invalidate_for_paths(self.store, self.ent, paths[:200],
+                                       actor=actor)
+        except ValueError as e:
+            return self._no_data("invalidate_affected", str(e))
+        return self._env("invalidate_affected", res)
 
     def source_get(self, source_key: str) -> dict:
         row = registry.get(self.store, self.ent, source_key)

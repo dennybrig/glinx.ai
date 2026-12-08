@@ -1075,3 +1075,31 @@ Architectural decisions:
 - EDU: EDDiE `--source` belongs AFTER the subcommand; `report --out` is a
   DIRECTORY (glob newest eddie_report_*.json); source_register requires an
   existing enterprise row (FK by design).
+
+## D-4.5 CD4-005 dependency-aware maintenance (2026-12-08)
+- Schema v7: invalidation_event (append-only audit of conservative
+  invalidations: cause, paths, closure detail, generation, actor).
+- sophie/dependencies/impact.py:
+  * impact_of_paths: CONSERVATIVE closure over real provenance
+    (dataset→evidence→facts→entities; relationship via evidence_id OR
+    dataset_ref; candidates; conflicts via winner_evidence; doc/passage;
+    entity set widened by rel endpoints). Limitations self-declared.
+  * stale_artifacts_active: ACTIVE EvA analytical artifacts whose stored
+    dependency snapshot predates the current committed generation
+    (feature-detected when EvA artifacts table absent).
+  * invalidate_for_paths: records event + flips only SUPERSEDED-GENERATION
+    active artifacts to invalidated; current-generation artifacts
+    untouched; nothing deleted.
+- Reuse safety already enforced at read time by
+  metrics.dependency_snapshot equality (CD-003) — this cycle makes
+  impact/staleness visible and auditable BEFORE the gate fires; documented
+  in module docstring rather than duplicating the gate.
+- Ops: impact_analysis + invalidate_affected (QueryAPI + capabilities +
+  ALLOWED_OPS; contract v1.9 = 34 ops, both drift suites green; EvA
+  contract-drift shape requires params AND data dicts — learned).
+- Tests: tests/test_dependencies.py 7 (closure over real provenance with
+  relationships>0 on the gate fixture corpus, unknown-path honesty,
+  staleness without artifact store, stale detection + non-destructive
+  invalidation with event audit, mandatory actor, QueryAPI surface,
+  v6→v7 chained migration). SOPHiE 282 OK; EvA 215 OK; evaluate
+  110/110 | abstain 15/15 | 0 disclosures.
