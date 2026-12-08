@@ -1132,3 +1132,30 @@ Architectural decisions:
 - EDU: EvA model gate validates provider intents against
   schema/eva_intents_v1.json — a new intent needs the vocabulary entry
   (answer_kind/tools fields keep drift tests happy).
+
+## D-4.7 CD4-008 reusable analytical workflows (2026-12-08)
+- Schema v9: workflow_def (versioned definitions: objective, purpose,
+  params_schema, declarative plan, coverage/metric/evidence
+  requirements, known limitations, resource limits, authorization note,
+  status draft|active|retired) + workflow_run (immutable,
+  generation-stamped results).
+- sophie/workflows/engine.py: plans are DATA — every step op must be in
+  the QueryAPI allowlist (exec/sql/anything else refused at REGISTER
+  time: "arbitrary code/SQL is not executable here"); params validated
+  against declared schema (type, bounds, required, no undeclared keys);
+  bounded steps; results persisted, never overwritten.
+- Definitions vs results separated: after a sync delivery created
+  generation 2, the workflow definition row was byte-identical and the
+  re-run produced a NEW run stamped gen 2 while the gen-1 run stayed
+  readable (test_05).
+- Seeds (scripts/seed_workflows.py, idempotent, applied to gate fabric):
+  data_quality_assessment, purchasing_concentration,
+  sales_execution_snapshot — composed only of governed ops.
+- Ops: workflow_register/list/run/runs/result (contract v1.11 = 43 ops,
+  drift-green).
+- Tests: test_workflows.py 9 (non-allowlisted op refused incl. eval/SQL
+  injection shapes; param type/bounds/undeclared rejected; accountable
+  + unique-version registration; persisted stamped run; workflow
+  outlives generations; history+result fetch; enterprise isolation; API
+  surface; v8->v9 migration). SOPHiE 299 OK; EvA 224 OK; evaluate
+  110/110 | 15/15 | 0 disclosures.

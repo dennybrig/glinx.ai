@@ -25,7 +25,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -436,14 +436,59 @@ CREATE INDEX IF NOT EXISTS ix_dqfind
   ON dq_finding(enterprise_id, status, severity);
 """
 
+SCHEMA_V9 = """
+-- CD4-008: reusable analytical workflows. Definitions are versioned
+-- and declarative (plans reference allowlisted ops only — no code);
+-- runs are immutable, generation-stamped results. A workflow stays
+-- valid while its runs age.
+CREATE TABLE IF NOT EXISTS workflow_def (
+  enterprise_id TEXT NOT NULL,
+  workflow_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  objective TEXT NOT NULL,
+  purpose TEXT,
+  params_schema_json TEXT NOT NULL,
+  plan_json TEXT NOT NULL,
+  coverage_requirements_json TEXT NOT NULL,
+  metric_definitions_json TEXT NOT NULL,
+  evidence_requirements_json TEXT NOT NULL,
+  known_limitations_json TEXT NOT NULL,
+  resource_limits_json TEXT NOT NULL,
+  authorization_note TEXT,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN
+    ('draft','active','retired')),
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY(enterprise_id, workflow_id, version)
+);
+CREATE TABLE IF NOT EXISTS workflow_run (
+  id INTEGER PRIMARY KEY,
+  enterprise_id TEXT NOT NULL,
+  workflow_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  params_json TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN
+    ('running','completed','partial','failed')),
+  generation INTEGER NOT NULL,
+  triggered_by TEXT NOT NULL,
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  result_json TEXT,
+  evidence_json TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_wfrun
+  ON workflow_run(enterprise_id, workflow_id, id);
+"""
+
 SCHEMA = (SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4 + SCHEMA_V5 +
-          SCHEMA_V6 + SCHEMA_V7 + SCHEMA_V8)
+          SCHEMA_V6 + SCHEMA_V7 + SCHEMA_V8 + SCHEMA_V9)
 
 # Incremental migrations for EXISTING databases (a full SCHEMA script is
 # never replayed blindly: v1 databases must gain v2 objects in place).
 # MIGRATIONS is keyed by the SOURCE version it upgrades FROM.
 MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3, 3: SCHEMA_V4, 4: SCHEMA_V5,
-              5: SCHEMA_V6, 6: SCHEMA_V7, 7: SCHEMA_V8}
+              5: SCHEMA_V6, 6: SCHEMA_V7, 7: SCHEMA_V8, 8: SCHEMA_V9}
 
 
 class Store:

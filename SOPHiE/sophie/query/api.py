@@ -139,6 +139,8 @@ class QueryAPI(MetricsApiBase):
                 "source_get", "source_list",
                 "impact_analysis", "invalidate_affected",
                 "dq_assess", "dq_findings", "dq_summary", "dq_resolve",
+                "workflow_register", "workflow_list", "workflow_run",
+                "workflow_runs", "workflow_result",
                 "metric_describe", "metric_query", "metric_compare",
                 "metric_snapshot"],
             "limits": {"max_limit": MAX_LIMIT, "max_depth": MAX_DEPTH},
@@ -853,6 +855,53 @@ class QueryAPI(MetricsApiBase):
         if not res.get("ok"):
             return self._env("dq_resolve", res, status="error")
         return self._env("dq_resolve", res)
+
+    def workflow_register(self, definition, actor: str) -> dict:
+        """Register a versioned, declarative analytical workflow
+        (plan = allowlisted ops only; no code execution path)."""
+        from ..workflows import WorkflowError, register
+        try:
+            res = register(self.store, self.ent, definition,
+                           actor=actor)
+        except (WorkflowError, TypeError) as e:
+            return self._env("workflow_register",
+                             {"refusal": str(e)}, status="error")
+        return self._env("workflow_register", res)
+
+    def workflow_list(self) -> dict:
+        from ..workflows import list_workflows
+        rows = list_workflows(self.store, self.ent)
+        return self._env("workflow_list", {"workflows": rows,
+                                           "count": len(rows)})
+
+    def workflow_run(self, workflow_id: str, actor: str,
+                     params: dict | None = None,
+                     version: int | None = None) -> dict:
+        """Bounded execution; the run is persisted, generation-stamped,
+        and never overwritten."""
+        from ..workflows import WorkflowError, run
+        try:
+            res = run(self.store, self.ent, workflow_id, params,
+                      actor=actor, version=version)
+        except (WorkflowError, TypeError) as e:
+            return self._env("workflow_run", {"refusal": str(e)},
+                             status="error")
+        return self._env("workflow_run", res)
+
+    def workflow_runs(self, workflow_id: str | None = None,
+                      limit: int = 20) -> dict:
+        from ..workflows import runs
+        rows = runs(self.store, self.ent, workflow_id,
+                    limit=_bounded(limit, hi=200))
+        return self._env("workflow_runs", {"runs": rows})
+
+    def workflow_result(self, run_id: int) -> dict:
+        from ..workflows import get_run
+        r = get_run(self.store, self.ent, int(run_id))
+        if r is None:
+            return self._no_data("workflow_result",
+                                 f"run {run_id} not found")
+        return self._env("workflow_result", {"run": r})
 
     def source_get(self, source_key: str) -> dict:
         row = registry.get(self.store, self.ent, source_key)
