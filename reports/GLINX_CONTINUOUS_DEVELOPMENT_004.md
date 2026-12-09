@@ -12,7 +12,8 @@ dependencies, services or models installed.
 - Final proposed commit: close-out commit on top of `1edc946`
   (this report + skills mirror; engine unchanged since `d62ca4f`)
 - Active development elapsed time: 06:33 -> 11:40 CST (~5.1 h) single
-  session, 17 commits, 70 files, +13,142 lines
+  session, 17 commits, 82 files, +13,849 lines (final `git diff
+  --shortstat fcb88f7..4922384`; interim figures were measured mid-cycle)
 - Chain: `7a5f4a6` 001 -> `c7975f1` 002 -> `e6a371b` 003 ->
   `ca70a62` 004 -> `a71c468` 005 -> `fe66747` 006 -> `7d9527c` 008 ->
   `52b79c3` 007 -> `a5bca6d` 007+009 -> `f26d89e` 009 ->
@@ -79,6 +80,9 @@ audited conflict-decision op for UI review flows; per-user scoping.
 - SOPHiE: 350 tests OK (was 252 at baseline; +98).
 - EvA: 229 tests OK (was 200; +29).
 - Total 791 registered, 0 failures.
+  *(Correction, CD5-001 reconciliation: the arithmetic above was wrong —
+  312+350+229 = **891** registered tests, 873 passing + 18 skipped.
+  Individual engine counts were correct; the sum was not.)*
 - `evaluate`: correct 110/110 | abstain ok 15/15 | unauthorized
   disclosures 0.
 

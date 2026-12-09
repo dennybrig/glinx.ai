@@ -1320,3 +1320,42 @@ Architectural decisions:
   of fcb88f7..HEAD clean; no runtime DBs committed.
 - reports/GLINX_CONTINUOUS_DEVELOPMENT_004.md written. CD-004 cycle
   COMPLETE — stopped for human review per brief.
+
+# CD-005 — Enterprise Application Foundations, Advanced Business
+# Intelligence and Reasoning Quality (started 2026-12-08 CST)
+
+## E-0. CD5-001 baseline verification
+- HEAD `4922384` confirmed, working tree clean; 17 CD-004 commits
+  re-counted (`git rev-list fcb88f7..4922384`); true diff stat
+  82 files/+13,849.
+- Suites reproduced exactly: EDDiE 312 OK/18 skipped · SOPHiE 350 OK ·
+  EvA 229 OK = **891 registered / 873 passing** (0 failures).
+- Discrepancy found and corrected (with visible correction note, not a
+  silent rewrite): report 004 stated "791 total" — arithmetic error;
+  per-engine counts were always right.
+- Frozen eval datasets, UI contracts, capability registry reviewed;
+  CD-004 acceptance evidence preserved untouched.
+
+## E-1. CD5-002 governed invoice & financial intelligence
+- Metric registry 1.0 -> **1.1**: added `invoice_count`,
+  `invoiced_tax_total`, `orders_vs_invoiced` (never-netted two-sided
+  report), `invoice_reconciliation` (orders-without-invoices,
+  invoices-without-orders, multi-invoice orders, duplicate numbers,
+  subtotal+tax vs total Decimal consistency).
+- Every metric now declares an explicit **dedup rule** (dataclass
+  field, surfaced by metric_describe).
+- Engine: governed customer scoping (verified single-hop relationship;
+  unknown customer REFUSED, never zero), currency-boundary grouping
+  (undeclared bucket reported as-is, never assumed MXN/USD),
+  customer_id/recon_kind through metric_query; unknown metrics refused
+  with the do-not-invent reason.
+- Do-not-invent list extended: recognized_revenue, accounts_receivable,
+  outstanding_balance, net_profit, tax_liability,
+  invoice_count_by_supplier (CFDI is customer-side only).
+- Independent ground truth: `scripts/finance_ground_truth.py` recomputes
+  from raw CSVs (Decimal) and reconciles against the live engine —
+  **ALL PASS** on the gate fabric (invoiced grand 11,924,990.24/130;
+  SYN-CLI-1003 1,995,583.96/14; 130 orders without invoices; 0 dup
+  numbers; 0 value mismatches; refusals hold).
+- Tests: `tests/test_finance_cd5.py` (24). SOPHiE suite 350 -> **374
+  OK**.

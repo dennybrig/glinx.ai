@@ -51,12 +51,26 @@ class MetricsApiBase:
     def metric_query(self, metric: str, date_from: str | None = None,
                      date_to: str | None = None,
                      group_by: str | None = None,
-                     top_n: int | None = None) -> dict:
+                     top_n: int | None = None,
+                     customer_id: str | None = None,
+                     recon_kind: str | None = None) -> dict:
         op = "metric_query"
+        if metric not in METRICS:
+            near = {k: v for k, v in NOT_REGISTERED.items()
+                    if metric.lower() in k or k in metric.lower()}
+            return self._env(op, {
+                "refusal": f"metric {metric!r} is not registered",
+                "registered": sorted(METRICS),
+                "explicitly_not_registered": near or None,
+            }, status="no_data",
+                limitations=["do not invent metrics: only registered "
+                             "definitions may be computed"])
         try:
             res = compute(self.store.con, self.ent, metric,
                           date_from=date_from, date_to=date_to,
-                          group_by=group_by, top_n=top_n)
+                          group_by=group_by, top_n=top_n,
+                          customer_id=customer_id,
+                          recon_kind=recon_kind)
         except MetricError as e:
             return self._env(op, {"refusal": str(e),
                                   "registered": sorted(METRICS)},

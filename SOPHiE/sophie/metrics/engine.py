@@ -56,6 +56,24 @@ _GROUP_REL = {
     ("InventoryRecord", "product"): ("INVENTORY_OF", "dst", "Product"),
 }
 
+# CD5-002: entity types that may be scoped to a customer via a verified
+# single-hop relationship (the ONLY governed customer scoping).
+_CUSTOMER_REL = {"SalesOrder": "PLACED",
+                 "Invoice": "INVOICE_TO_CUSTOMER"}
+
+
+def _resolve_party(con, ent: str, etype: str, ident: str):
+    """Resolve a party (customer/supplier) by display name or by a live
+    source identifier alias. Returns entity id or None. Display-name and
+    alias lookups are exact; nothing is guessed."""
+    row = con.execute(
+        "SELECT e.id FROM entity e WHERE e.enterprise_id=? AND e.etype=?"
+        " AND e.status != 'merged_into' AND (e.display_name=? OR EXISTS"
+        "  (SELECT 1 FROM entity_alias a WHERE a.entity_id=e.id"
+        "    AND a.raw_value=? AND a.revoked_at IS NULL))"
+        " ORDER BY e.id LIMIT 1", (ent, etype, ident, ident)).fetchone()
+    return row["id"] if row else None
+
 
 def _enrich_groups(con, ent: str, items: list[dict]) -> None:
     """Attach entity_id / display label / source identifier to group
@@ -91,9 +109,12 @@ def _enrich_groups(con, ent: str, items: list[dict]) -> None:
 
 
 def _base_rows(con, ent: str, m: MetricDef, date_from: str | None,
-               date_to: str | None, group_by: str | None):
+               date_to: str | None, group_by: str | None, *,
+               customer_id: str | None = None):
     """SELECT DISTINCT entity value rows (+ group key), enterprise-
-    scoped, period-filtered on the metric's governed date attr."""
+    scoped, period-filtered on the metric's governed date attr, and
+    optionally scoped to one customer via the governed verified
+    relationship (CD5-002)."""
     sel_grp = ""
     join_grp = ""
     if group_by and group_by != "none":
@@ -138,14 +159,33 @@ def _base_rows(con, ent: str, m: MetricDef, date_from: str | None,
     if m.value_attr:
         val_join = (" JOIN fact fv ON fv.entity_id=e.id AND fv.attr=?"
                     " AND fv.status='current'")
-    val_sel = ("fv.value_json AS val, fv.provenance_id AS val_prov"
-               if m.value_attr else "NULL AS val, NULL AS val_prov")
+    val_sel = ("fv.value_json AS val, fv.provenance_id AS val_prov,"
+               " fv.currency AS val_ccy"
+               if m.value_attr else
+               "NULL AS val, NULL AS val_prov, NULL AS val_ccy")
+    cust_where = ""
+    cust_params: list = []
+    if customer_id:
+        rel = _CUSTOMER_REL.get(m.etype or "")
+        if rel is None:
+            raise MetricError(
+                f"metric {m.name!r} cannot be scoped to a customer "
+                f"(no governed customer relationship for {m.etype})")
+        cid = _resolve_party(con, ent, "Customer", customer_id)
+        if cid is None:
+            raise MetricError(
+                f"customer {customer_id!r} not known; nothing was assumed")
+        cust_where = (f" AND EXISTS (SELECT 1 FROM relationship rc"
+                      f" WHERE rc.rel_type='{rel}'"
+                      f" AND rc.src_entity=e.id AND rc.status='verified'"
+                      f" AND rc.enterprise_id=? AND rc.dst_entity=?)")
+        cust_params = [ent, cid]
     sql = (f"SELECT DISTINCT e.id AS eid, e.canonical_key AS ekey,"
            f" {val_sel}"
            f"{sel_grp} FROM entity e"
            f"{val_join}{date_join}{join_grp}"
            f" WHERE e.enterprise_id=? AND e.etype=? AND e.status!='merged_into'"
-           f"{date_where}")
+           f"{date_where}{cust_where}")
     params: list = []
     if m.value_attr:
         params.append(m.value_attr)
@@ -163,6 +203,7 @@ def _base_rows(con, ent: str, m: MetricDef, date_from: str | None,
             params.append(date_from)
         if date_to:
             params.append(date_to)
+    params.extend(cust_params)   # binds last: clause appended after dates
     return con.execute(sql, params).fetchall()
 
 
@@ -203,7 +244,8 @@ def _aggregate(rows, group_field="gkey"):
 
 def compute(con, ent: str, metric: str, *, date_from: str | None = None,
             date_to: str | None = None, group_by: str | None = None,
-            top_n: int | None = None) -> dict:
+            top_n: int | None = None, customer_id: str | None = None,
+            recon_kind: str | None = None) -> dict:
     """Compute one governed metric. Raises MetricError for misuse."""
     m = METRICS.get(metric)
     if m is None:
@@ -212,12 +254,17 @@ def compute(con, ent: str, metric: str, *, date_from: str | None = None,
             f"{sorted(METRICS)}")
     date_from = _iso_or_none(date_from, "date_from")
     date_to = _iso_or_none(date_to, "date_to")
+    if customer_id is not None and "customer" not in m.supported_filters:
+        raise MetricError(
+            f"metric {m.name!r} does not support customer scoping "
+            f"(governed filters: {m.supported_filters})")
     limitations = list(m.limitations)
 
     # specials that are not simple entity sums
     if m.special == "avg_order_value":
         base = compute(con, ent, "sales_order_value",
-                       date_from=date_from, date_to=date_to)
+                       date_from=date_from, date_to=date_to,
+                       customer_id=customer_id)
         # denominator: orders THAT HAVE amount_total (consistent scope —
         # never all orders, which would silently dilute the average)
         n = base["data"]["count"]
@@ -268,6 +315,237 @@ def compute(con, ent: str, metric: str, *, date_from: str | None = None,
                       "COUNT(orders)"},
             "limitations": limitations,
             "evidence_ids": sorted(ev)[:MAX_EVIDENCE_IDS]}
+    if m.special == "orders_vs_invoiced":
+        oc = compute(con, ent, "order_count", date_from=date_from,
+                     date_to=date_to, customer_id=customer_id)
+        sv = compute(con, ent, "sales_order_value", date_from=date_from,
+                     date_to=date_to, customer_id=customer_id)
+        ic = compute(con, ent, "invoice_count", date_from=date_from,
+                     date_to=date_to, customer_id=customer_id)
+        iv = compute(con, ent, "invoiced_value", date_from=date_from,
+                     date_to=date_to, customer_id=customer_id)
+        ev = set()
+        for part in (oc, sv, ic, iv):
+            ev.update(part["evidence_ids"])
+        linked = {r["s"] for r in con.execute(
+            "SELECT r.dst_entity AS s FROM relationship r WHERE"
+            " r.rel_type='INVOICE_FOR_ORDER' AND r.status='verified'"
+            " AND r.enterprise_id=?", (ent,))}
+        order_scope_rows = _base_rows(
+            con, ent, METRICS["order_count"], date_from, date_to, None,
+            customer_id=customer_id)
+        owi = sum(1 for r in order_scope_rows if r["eid"] not in linked)
+        data: dict = {"metric": m.name, "unit": m.unit,
+                      "orders": {"count": oc["data"].get("count", 0),
+                                 "value": sv["data"].get("total", "0"),
+                                 "without_invoice": owi},
+                      "invoiced": {"count": ic["data"].get("count", 0),
+                                   "value": iv["data"].get("total", "0")},
+                      "period": {"from": date_from, "to": date_to,
+                                 "note": ("order side filtered on"
+                                          " order_date, invoice side on"
+                                          " invoice_date (each side's own"
+                                          " governed date)")},
+                      "method": ("independent governed metrics per side;"
+                                 " never netted into one exposure figure")}
+        if customer_id is None:
+            ocn = compute(con, ent, "order_count", date_from=date_from,
+                          date_to=date_to, group_by="customer")
+            og = compute(con, ent, "sales_order_value",
+                         date_from=date_from, date_to=date_to,
+                         group_by="customer")
+            icn = compute(con, ent, "invoice_count", date_from=date_from,
+                          date_to=date_to, group_by="customer")
+            ig = compute(con, ent, "invoiced_value", date_from=date_from,
+                         date_to=date_to, group_by="customer")
+            for part in (ocn, og, icn, ig):
+                ev.update(part["evidence_ids"])
+            byk: dict[str, dict] = {}
+
+            def _row(it):
+                return byk.setdefault(
+                    it["group"],
+                    {"customer_key": it["group"],
+                     "customer_id": it.get("entity_id"),
+                     "customer": (it.get("group_source_id")
+                                  or it.get("group_label")),
+                     "orders": 0, "order_value": "0",
+                     "invoices": 0, "invoiced_value": "0"})
+            for it in ocn["data"].get("groups", []):
+                _row(it)["orders"] = it["count"]
+            for it in og["data"].get("groups", []):
+                _row(it)["order_value"] = it["value"]
+            for it in icn["data"].get("groups", []):
+                _row(it)["invoices"] = it["count"]
+            for it in ig["data"].get("groups", []):
+                _row(it)["invoiced_value"] = it["value"]
+            rows = sorted(byk.values(),
+                          key=lambda r: (Decimal(r["invoiced_value"]),
+                                         r["customer"] or ""),
+                          reverse=True)
+            truncated = False
+            if top_n:
+                if top_n < 1 or top_n > 100:
+                    raise MetricError("top_n must be 1..100")
+                truncated = len(rows) > top_n
+                rows = rows[:top_n]
+            data["per_customer"] = rows
+            data["customers_total"] = len(byk)
+            data["truncated"] = truncated
+        status = "ok" if (data["orders"]["count"]
+                          or data["invoiced"]["count"]) else "no_data"
+        lim = list(limitations)
+        if status == "no_data":
+            lim.append("both sides are zero in scope; absence reported,"
+                       " nothing assumed")
+        return {"status": status, "data": data, "limitations": lim,
+                "evidence_ids": sorted(ev)[:MAX_EVIDENCE_IDS]}
+    if m.special == "invoice_reconciliation":
+        kind = recon_kind or "all"
+        valid = {"all", "orders_without_invoices",
+                 "invoices_without_orders", "multi_invoice_orders",
+                 "duplicate_invoice_numbers", "value_consistency"}
+        if kind not in valid:
+            raise MetricError(
+                f"unknown reconciliation kind {kind!r}; valid: "
+                f"{sorted(valid)}")
+        ev: set[int] = set()
+        inv_rows = _base_rows(con, ent, METRICS["invoice_count"],
+                              date_from, date_to, None,
+                              customer_id=customer_id)
+        inv_ids = {r["eid"] for r in inv_rows}
+        order_rows = _base_rows(con, ent, METRICS["order_count"],
+                                date_from, date_to, None,
+                                customer_id=customer_id)
+        order_ids = {r["eid"] for r in order_rows}
+        name_of: dict[int, str] = {}
+        for pool in (inv_ids | order_ids,):
+            ids = sorted(pool)
+            for i in range(0, len(ids), 400):
+                ch = ids[i:i + 400]
+                qm = ",".join("?" * len(ch))
+                for r in con.execute(
+                        f"SELECT id, display_name FROM entity WHERE"
+                        f" id IN ({qm})", ch):
+                    name_of[r["id"]] = r["display_name"]
+
+        def _names(ids_):
+            return sorted(name_of.get(i, str(i)) for i in ids_)
+        links = con.execute(
+            "SELECT r.src_entity AS inv, r.dst_entity AS ord,"
+            " r.evidence_id AS ev FROM relationship r WHERE"
+            " r.rel_type='INVOICE_FOR_ORDER' AND r.status='verified'"
+            " AND r.enterprise_id=?", (ent,)).fetchall()
+        for l in links:
+            if isinstance(l["ev"], int):
+                ev.add(l["ev"])
+        inv_to_ords: dict[int, list[int]] = {}
+        ord_to_invs: dict[int, list[int]] = {}
+        for l in links:
+            inv_to_ords.setdefault(l["inv"], []).append(l["ord"])
+            ord_to_invs.setdefault(l["ord"], []).append(l["inv"])
+
+        def _bucket(miss_ids, meaning):
+            return {"count": len(miss_ids),
+                    "sample": _names(miss_ids)[:MAX_LIST_ITEMS],
+                    "truncated": len(miss_ids) > MAX_LIST_ITEMS,
+                    "meaning": meaning}
+        res: dict = {"metric": m.name}
+        if kind in ("all", "orders_without_invoices"):
+            miss = sorted(e for e in order_ids if e not in ord_to_invs)
+            res["orders_without_invoices"] = _bucket(
+                miss, "no verified invoice references this order in the"
+                      " snapshot; it may simply not be invoiced yet —"
+                      " never conclude error from absence")
+        if kind in ("all", "invoices_without_orders"):
+            miss = sorted(e for e in inv_ids if e not in inv_to_ords)
+            res["invoices_without_orders"] = _bucket(
+                miss, "invoice exists with no order reference resolvable"
+                      " in the snapshot; the order may live in a system"
+                      " not yet discovered")
+        if kind in ("all", "multi_invoice_orders"):
+            multi = sorted((o for o, v in ord_to_invs.items()
+                            if len(v) > 1 and o in order_ids))
+            res["multi_invoice_orders"] = {
+                "count": len(multi),
+                "sample": [{"sales_order_no": name_of.get(o, str(o)),
+                            "invoices": _names(ord_to_invs[o])}
+                           for o in multi][:MAX_LIST_ITEMS],
+                "truncated": len(multi) > MAX_LIST_ITEMS,
+                "meaning": "partial or split invoicing is legitimate;"
+                           " listed for documentation only"}
+        if kind in ("all", "duplicate_invoice_numbers"):
+            dups = [r["display_name"] for r in con.execute(
+                "SELECT display_name FROM entity WHERE enterprise_id=?"
+                " AND etype='Invoice' AND status != 'merged_into'"
+                " GROUP BY display_name HAVING COUNT(*)>1"
+                " ORDER BY display_name", (ent,)).fetchall()]
+            res["duplicate_invoice_numbers"] = {
+                "count": len(dups), "sample": dups[:MAX_LIST_ITEMS],
+                "truncated": len(dups) > MAX_LIST_ITEMS,
+                "meaning": "same document number asserted by multiple"
+                           " records; the fabric keeps every assertion"
+                           " and its provenance — human review decides"}
+        if kind in ("all", "value_consistency"):
+            facts: dict[int, dict] = {}
+            ids = sorted(inv_ids)
+            for i in range(0, len(ids), 400):
+                ch = ids[i:i + 400]
+                qm = ",".join("?" * len(ch))
+                for r in con.execute(
+                        f"SELECT entity_id, attr, value_json,"
+                        f" provenance_id FROM fact WHERE entity_id IN"
+                        f" ({qm}) AND attr IN ('amount_subtotal',"
+                        f" 'tax_amount', 'amount_total')"
+                        f" AND status='current'", ch):
+                    facts.setdefault(r["entity_id"], {})[r["attr"]] = \
+                        (r["value_json"], r["provenance_id"])
+            tol = Decimal("0.005")
+            mism, incomplete = [], []
+            for eid in ids:
+                f3 = facts.get(eid, {})
+                if len(f3) < 3:
+                    incomplete.append(name_of.get(eid, str(eid)))
+                    continue
+                vals, bad = {}, False
+                for a, (vj, pid) in f3.items():
+                    d = _dec(vj)
+                    if d is None:
+                        bad = True
+                    vals[a] = d
+                    if isinstance(pid, int):
+                        ev.add(pid)
+                if bad:
+                    incomplete.append(name_of.get(eid, str(eid)))
+                    continue
+                delta = (vals["amount_subtotal"] + vals["tax_amount"]
+                         - vals["amount_total"])
+                if abs(delta) > tol:
+                    mism.append({
+                        "invoice_no": name_of.get(eid, str(eid)),
+                        "subtotal": str(vals["amount_subtotal"]),
+                        "tax": str(vals["tax_amount"]),
+                        "total": str(vals["amount_total"]),
+                        "subtotal_plus_tax_minus_total": str(delta)})
+            res["value_consistency"] = {
+                "checked": len(ids), "mismatches": len(mism),
+                "mismatch_sample": mism[:MAX_LIST_ITEMS],
+                "truncated": len(mism) > MAX_LIST_ITEMS,
+                "incomplete_amount_facts": {
+                    "count": len(incomplete),
+                    "sample": incomplete[:MAX_LIST_ITEMS]},
+                "tolerance": "0.005",
+                "meaning": "arithmetic consistency of what the invoice"
+                           " document states, not a claim the invoice is"
+                           " wrong (restatements may be legitimate)"}
+        res["scope"] = {"customer": customer_id,
+                        "period_from": date_from, "period_to": date_to,
+                        "invoices_in_scope": len(inv_ids),
+                        "orders_in_scope": len(order_ids)}
+        res["method"] = ("set differences over verified INVOICE_FOR_ORDER"
+                         " links; Decimal consistency checks")
+        return {"status": "ok", "data": res, "limitations": limitations,
+                "evidence_ids": sorted(ev)[:MAX_EVIDENCE_IDS]}
     if m.special == "inventory_valuation":
         rows = con.execute(
             "SELECT p.canonical_key AS pkey, q.value_json AS qty_json,"
@@ -325,7 +603,70 @@ def compute(con, ent: str, metric: str, *, date_from: str | None = None,
             f"metric {m.name!r} has no governed date attribute; period "
             f"filtering REFUSED (never approximate a business period with "
             f"ingestion time). Reason: {m.limitations[0] if m.limitations else 'n/a'}")
-    rows = _base_rows(con, ent, m, date_from, date_to, group_by)
+    if group_by == "currency":
+        # CD5-002: currency boundaries. Sums NEVER cross currencies; the
+        # undeclared bucket is reported as-is (never assumed MXN/USD).
+        if m.unit != "currency":
+            raise MetricError(
+                f"metric {m.name!r} is not a monetary metric;"
+                " group_by='currency' refused")
+        rows = _base_rows(con, ent, m, date_from, date_to, None,
+                          customer_id=customer_id)
+        buckets: dict[str, dict] = {}
+        ev = set()
+        skipped = 0
+        for r in rows:
+            key = r["val_ccy"] or "(currency undeclared in source)"
+            b = buckets.setdefault(
+                key, {"total": Decimal("0"), "count": 0, "skipped": 0})
+            v = _dec(r["val"])
+            if v is None:
+                b["skipped"] += 1
+                skipped += 1
+                continue
+            b["total"] += v
+            b["count"] += 1
+            if isinstance(r["val_prov"], int):
+                ev.add(r["val_prov"])
+        items = sorted(
+            ({"group": k, "value": str(b["total"]), "count": b["count"],
+              "skipped_nonnumeric": b["skipped"]}
+             for k, b in buckets.items()),
+            key=lambda x: (Decimal(x["value"]), x["group"]), reverse=True)
+        truncated = False
+        if top_n:
+            if top_n < 1 or top_n > 100:
+                raise MetricError("top_n must be 1..100")
+            truncated = len(items) > top_n
+            items = items[:top_n]
+        grand = sum((b["total"] for b in buckets.values()), Decimal("0"))
+        n = sum(b["count"] for b in buckets.values())
+        data = {"metric": m.name, "unit": m.unit, "formula": m.formula,
+                "method": ("per-currency Decimal bucketing over DISTINCT"
+                           " entity values"),
+                "groups": items,
+                "groups_total_before_topn": len(buckets),
+                "truncated": truncated,
+                "total": str(grand), "count": n,
+                "currency_policy": (
+                    "each bucket sums exactly one currency (or the"
+                    " explicit undeclared state); buckets are never"
+                    " combined across currencies")}
+        if skipped:
+            data["skipped_nonnumeric"] = skipped
+        if date_from or date_to:
+            data["period"] = {"from": date_from, "to": date_to,
+                              "date_attr_used": m.date_attr}
+        lim = list(limitations)
+        if any(k.startswith("(currency undeclared") for k in buckets):
+            lim.append("a currency-undeclared bucket exists: it reflects "
+                       "the source state (no currency tag on those facts), "
+                       "not a currency claim")
+        return ({"status": "ok" if n else "no_data", "data": data,
+                 "limitations": lim,
+                 "evidence_ids": sorted(ev)[:MAX_EVIDENCE_IDS]})
+    rows = _base_rows(con, ent, m, date_from, date_to, group_by,
+                      customer_id=customer_id)
     total, count, skipped, per_group, ev = _aggregate(
         rows, group_field="gkey" if group_by and group_by != "none"
         else "_none")
@@ -422,6 +763,15 @@ _SPECIAL_READS = {
     "inventory_valuation": [("InventoryRecord", "quantity_available"),
                             ("Product", "unit_cost")],
     "order_invoice_coverage": [("SalesOrder", "amount_total")],
+    "orders_vs_invoiced": [("SalesOrder", "amount_total"),
+                           ("SalesOrder", "order_date"),
+                           ("Invoice", "amount_total"),
+                           ("Invoice", "invoice_date")],
+    "invoice_reconciliation": [("Invoice", "amount_total"),
+                               ("Invoice", "amount_subtotal"),
+                               ("Invoice", "tax_amount"),
+                               ("Invoice", "invoice_date"),
+                               ("SalesOrder", "order_date")],
 }
 
 

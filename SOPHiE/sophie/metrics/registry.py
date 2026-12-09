@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-REGISTRY_VERSION = "1.0"
+REGISTRY_VERSION = "1.1"   # CD5-002: invoice intelligence additions
 
 
 @dataclass(frozen=True)
@@ -41,7 +41,13 @@ class MetricDef:
     value_attr: str | None = None    # None => COUNT of entities
     date_attr: str | None = None     # None => period filters refused
     special: str | None = None       # avg_order_value|inventory_valuation|
-                                     # order_invoice_coverage
+                                     # order_invoice_coverage|
+                                     # orders_vs_invoiced|
+                                     # invoice_reconciliation
+    # CD5-002: explicit deduplication rule (never implicit)
+    dedup: str = ("DISTINCT entity headers; group joins are single-hop "
+                  "verified relationships; fan-out can never inflate the "
+                  "sum (aggregate runs over DISTINCT entity ids)")
 
 
 # Monetary standing limitation shared by all currency-unit metrics.
@@ -97,10 +103,108 @@ METRICS: dict[str, MetricDef] = {
             completeness="invoices without amount_total are excluded and "
                          "reported",
             supported_filters=("period", "customer"),
-            group_by=("none", "customer"), comparable=True,
-            limitations=(_CCY,),
+            group_by=("none", "customer", "currency"), comparable=True,
+            limitations=(_CCY,
+                         "invoiced value is NOT cash collected and NOT "
+                         "recognized revenue; invoice existence says "
+                         "nothing about payment status"),
             etype="Invoice", value_attr="amount_total",
             date_attr="invoice_date",
+        ),
+        MetricDef(
+            name="invoice_count",
+            business_meaning="number of CFDI invoices issued in scope "
+                             "(count of invoice documents, NOT quantities "
+                             "sold)",
+            formula="COUNT(DISTINCT Invoice)",
+            grain="invoice header", unit="count", currency=None,
+            required_sources=("Invoice",),
+            required_evidence="invoice entity ids (+customer link ids "
+                              "when scoped to a customer)",
+            completeness="counts invoices visible in the snapshot; a "
+                         "partial export bounds coverage",
+            supported_filters=("period", "customer"),
+            group_by=("none", "customer"), comparable=True,
+            limitations=("static export: an invoice absent here is not "
+                         "proven to not exist",),
+            etype="Invoice", value_attr=None, date_attr="invoice_date",
+        ),
+        MetricDef(
+            name="invoiced_tax_total",
+            business_meaning="sum of tax amounts stated ON issued "
+                             "invoices (a transcription of what the "
+                             "invoice documents, NOT a computed or "
+                             "declared tax liability)",
+            formula="SUM(DISTINCT Invoice.tax_amount)",
+            grain="invoice header", unit="currency", currency=None,
+            required_sources=("Invoice[tax_amount]",),
+            required_evidence="tax_amount facts of the counted invoices",
+            completeness="invoices without tax_amount are excluded and "
+                         "counted in the completeness report",
+            supported_filters=("period", "customer"),
+            group_by=("none", "customer", "currency"), comparable=True,
+            limitations=(_CCY,
+                         "this is stated invoice tax, not a tax "
+                         "obligation: no tax rules, filings or rates "
+                         "authority are modeled"),
+            etype="Invoice", value_attr="tax_amount",
+            date_attr="invoice_date",
+        ),
+        MetricDef(
+            name="orders_vs_invoiced",
+            business_meaning="sales-order book vs invoiced position per "
+                             "customer: order counts/value (order_date "
+                             "period) alongside invoice counts/value "
+                             "(invoice_date period), plus orders with no "
+                             "invoice. The two sides NEVER net into a "
+                             "single 'exposure' figure",
+            formula="per customer: order_count, SUM(SalesOrder."
+                    "amount_total), invoice_count, SUM(Invoice."
+                    "amount_total), orders-without-invoice count",
+            grain="customer (or whole scope when customer-filtered)",
+            unit="report", currency=None,
+            required_sources=("SalesOrder", "Invoice",
+                              "INVOICE_FOR_ORDER (verified)"),
+            required_evidence="component metric evidence ids",
+            completeness="a customer on one side only appears with the "
+                         "other side explicitly zero-counted (absence "
+                         "reported, not assumed)",
+            supported_filters=("period", "customer"),
+            group_by=("customer",), comparable=False,
+            limitations=(
+                _CCY,
+                "period applies to each side's OWN governed date attr "
+                "(order_date vs invoice_date); the delta is a timing "
+                "and coverage difference, not unpaid value",
+                "order value is not revenue; invoiced value is not cash"),
+            special="orders_vs_invoiced",
+        ),
+        MetricDef(
+            name="invoice_reconciliation",
+            business_meaning="documented reconciliation exceptions "
+                             "between orders and CFDI invoices: orders "
+                             "without invoices, invoices without orders, "
+                             "multi-invoice orders, duplicate document "
+                             "numbers, and stated-value inconsistencies "
+                             "(subtotal+tax vs total)",
+            formula="set differences and consistency checks over "
+                    "verified INVOICE_FOR_ORDER links and invoice "
+                    "amount facts",
+            grain="exception row", unit="report", currency=None,
+            required_sources=("SalesOrder", "Invoice",
+                              "INVOICE_FOR_ORDER (verified)"),
+            required_evidence="relationship/fact evidence ids per listed "
+                              "exception (bounded)",
+            completeness="full-population scan of the snapshot; lists "
+                         "bounded at 20 with truncation disclosed",
+            supported_filters=("period", "customer"),
+            group_by=("none",), comparable=False,
+            limitations=(
+                "exceptions are documented gaps between source systems, "
+                "NOT conclusions of error or misconduct",
+                "orders without invoices include orders whose invoicing "
+                "is simply not in this export"),
+            special="invoice_reconciliation",
         ),
         MetricDef(
             name="purchase_order_value",
@@ -215,12 +319,29 @@ METRICS: dict[str, MetricDef] = {
 # metric_describe so humans/EvA see WHY):
 NOT_REGISTERED = {
     "cash_collections": "source contains no payment/cash-receipt records",
+    "cash_received": "see cash_collections: no payment records upstream",
     "gross_profit": "requires a costing convention for cost of goods sold "
                     "(which cost, effective when); product unit_cost exists "
                     "upstream but no costing method has been agreed — not "
                     "invented in v1",
+    "net_profit": "requires expenses, cost allocations and an accounting "
+                  "policy; none exists upstream — not invented",
     "outstanding_receivables": "requires cash collections "
                                "(invoiced - collected); collections absent",
+    "outstanding_balance": "see outstanding_receivables: payment state is "
+                           "not derivable from invoice existence",
+    "accounts_receivable": "requires an accounting source (AR ledger or "
+                           "payments); CFDI documents are not an AR ledger",
+    "recognized_revenue": "requires a revenue-recognition policy source; "
+                          "invoice existence or order value does not "
+                          "establish recognized revenue",
+    "tax_liability": "only tax STATED on invoice documents is observable "
+                     "(invoiced_tax_total); a liability needs tax rules "
+                     "and filing periods, which no source provides",
+    "invoice_count_by_supplier": "the CFDI source covers CUSTOMER-side "
+                                 "invoicing only; supplier purchase "
+                                 "invoices do not exist in any available "
+                                 "dataset — refusing rather than guessing",
 }
 
 
@@ -233,6 +354,7 @@ def describe(name: str | None = None) -> list[dict]:
              "required_sources": list(m.required_sources),
              "required_evidence": m.required_evidence,
              "completeness": m.completeness,
+             "deduplication": m.dedup,
              "supported_filters": list(m.supported_filters),
              "group_by": list(m.group_by), "comparable": m.comparable,
              "limitations": list(m.limitations),

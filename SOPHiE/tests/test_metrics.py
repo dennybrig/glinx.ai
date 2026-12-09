@@ -89,7 +89,7 @@ def gt_inventory_first_seen():
 
 class RegistryTests(unittest.TestCase):
     def test_registry_shape(self):
-        self.assertEqual(len(METRICS), 9)
+        self.assertEqual(len(METRICS), 13)  # CD5-002 adds 4 invoice metrics
         for name, m in METRICS.items():
             self.assertTrue(name and m.business_meaning
                             and m.formula and m.grain, name)
@@ -116,7 +116,8 @@ class RegistryTests(unittest.TestCase):
             self.assertIn(name, NOT_REGISTERED)
             self.assertTrue(NOT_REGISTERED[name])
         d = describe(None)
-        self.assertEqual(len(d), 9)
+        self.assertEqual(len(d), 13)  # CD5-002: +invoice_count,
+        # +invoiced_tax_total, +orders_vs_invoiced, +invoice_reconciliation
 
 
 class _BuiltDB(unittest.TestCase):
