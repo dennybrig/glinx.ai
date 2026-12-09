@@ -27,7 +27,7 @@ documented in the CD-005 report. Corporate deployment remains NO-GO.
 """
 from __future__ import annotations
 
-POLICY_VERSION = "glinx-authz-v1"
+POLICY_VERSION = "glinx-authz-v2"
 
 ROLES = ("enterprise_admin", "data_steward", "business_analyst",
          "read_only_viewer", "auditor")
@@ -47,6 +47,8 @@ PERMISSIONS = {
     "candidate.decide":        "confirm/reject candidate relationships",
     "conflict.decide":         "select conflict policies / decisions",
     "org_memory.approve":      "approve/reject organizational memory",
+    # data-quality governance (v2)
+    "dq.resolve":              "resolve/accept DQ findings",
     # administration
     "source.register":         "register/retire sources",
     "sync.admin":              "deliver/apply synchronizations",
@@ -70,7 +72,7 @@ _MATRIX: dict[str, set[str]] = {
         "evidence.view", "document.view", "lineage.view",
         "status.view", "audit.view", "session.view",
         "candidate.decide", "conflict.decide", "org_memory.approve",
-        "source.register"},
+        "dq.resolve", "source.register"},
     "enterprise_admin": set(PERMISSIONS),
 }
 

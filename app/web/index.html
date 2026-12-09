@@ -44,6 +44,7 @@
     <button data-view="ask" class="tab">Ask EvA</button>
     <button data-view="sources" class="tab">Sources &amp; sync</button>
     <button data-view="quality" class="tab">Data quality</button>
+    <button data-view="review" class="tab">Review</button>
     <button data-view="audit" class="tab" id="tab-audit">Audit</button>
     <button id="logout-btn" class="tab right">Sign out</button>
   </nav>
@@ -77,7 +78,45 @@
 
   <section id="view-quality" class="view" hidden>
     <div class="card"><h2>Data quality findings</h2>
-      <div id="dq-body"></div></div>
+      <div id="dq-body"></div>
+      <h2>Resolve a finding (steward decision, recorded)</h2>
+      <form id="dq-form" class="askrow">
+        <input id="dq-finding" required maxlength="64"
+               placeholder="finding_id">
+        <select id="dq-status">
+          <option value="resolved">resolved</option>
+          <option value="accepted_risk">accepted_risk</option>
+          <option value="reopened">reopened</option>
+        </select>
+        <input id="dq-note" required maxlength="500"
+               placeholder="why (mandatory, audited)">
+        <button type="submit">Resolve</button>
+      </form>
+      <p id="dq-result" class="muted"></p>
+    </div>
+  </section>
+
+  <section id="view-review" class="view" hidden>
+    <div class="card"><h2>Human review queue</h2>
+      <p class="muted">Candidate relationships with why-they-were-
+        proposed, scores labelled as heuristics, evidence and review
+        history. Only an accountable human decision changes status;
+        the reason is mandatory and audited.</p>
+      <div id="review-body"></div>
+      <form id="review-form" class="askrow">
+        <input id="rev-id" required maxlength="12"
+               placeholder="relationship_id">
+        <select id="rev-decision">
+          <option value="confirmed">confirm</option>
+          <option value="rejected">reject</option>
+          <option value="reopened">reopen</option>
+        </select>
+        <input id="rev-reason" required maxlength="500"
+               placeholder="reason (mandatory, audited)">
+        <button type="submit">Decide</button>
+      </form>
+      <p id="rev-result" class="muted"></p>
+    </div>
   </section>
 
   <section id="view-audit" class="view" hidden>

@@ -152,7 +152,8 @@ function selectView(name) {
     t.classList.toggle("active", t.dataset.view === name);
   });
   const loader = { overview: loadOverview, sources: loadSources,
-                   quality: loadQuality, audit: loadAudit };
+                   quality: loadQuality, audit: loadAudit,
+                   review: loadReview };
   if (loader[name]) loader[name]().catch(
     (e) => banner("Load failed: " + e.message));
 }
@@ -244,6 +245,57 @@ async function loadAudit() {
       return;
     }
     throw e;
+  }
+}
+
+/* ---------- human review (CD5-014) ---------- */
+async function loadReview() {
+  const box = $("review-body");
+  box.textContent = "";
+  const res = await api("GET", "/api/review/queue" + entQS());
+  const d = res.data || {};
+  const rows = (d.queue || []).map((q) => ({
+    id: q.relationship_id, rel_type: q.rel_type,
+    src: (q.src || {}).name, dst: (q.dst || {}).name,
+    method: q.method, score: q.score, support: q.support,
+    _full: q,
+  }));
+  renderTable(box, rows, ["id", "rel_type", "src", "dst",
+                          "method", "score", "support"]);
+  (d.queue || []).slice(0, 12).forEach((q) => {
+    const det = el("details");
+    det.appendChild(el("summary", null,
+      "why #" + q.relationship_id + " (" + q.method + ")"));
+    renderValue(det, {
+      explanation: q.explanation,
+      score_meaning: q.score_meaning,
+      competing_candidates: q.competing_candidates,
+      review_history: q.review_history,
+    }, 1);
+    box.appendChild(det);
+  });
+  if (d.decision_policy) {
+    const dp = el("div", "muted");
+    dp.appendChild(el("b", null, "Decision policy: "));
+    renderValue(dp, d.decision_policy, 2);
+    box.appendChild(dp);
+  }
+}
+
+async function qualityResolve(status) {
+  const out = $("dq-result");
+  try {
+    const res = await api("POST", "/api/quality/resolve", {
+      finding_id: $("dq-finding").value.trim(),
+      status,
+      reason: $("dq-note").value.trim(),
+      enterprise: state.enterprise || undefined,
+    });
+    out.textContent = res.ok
+      ? "Recorded (status: " + res.status + ")."
+      : "Engine refused: " + res.status;
+  } catch (e) {
+    out.textContent = "Error: " + e.message;
   }
 }
 
@@ -347,6 +399,28 @@ async function boot() {
   $("tabs").addEventListener("click", (ev) => {
     const v = ev.target.dataset && ev.target.dataset.view;
     if (v) selectView(v);
+  });
+  $("review-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const out = $("rev-result");
+    try {
+      const res = await api("POST", "/api/review/decide", {
+        relationship_id: parseInt($("rev-id").value, 10),
+        decision: $("rev-decision").value,
+        reason: $("rev-reason").value.trim(),
+        enterprise: state.enterprise || undefined,
+      });
+      out.textContent = res.ok
+        ? "Decision recorded (status: " + res.status + ")."
+        : "Engine refused: " + res.status;
+      loadReview().catch(() => {});
+    } catch (e) {
+      out.textContent = "Error: " + e.message;
+    }
+  });
+  $("dq-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    qualityResolve($("dq-status").value);
   });
   $("ask-form").addEventListener("submit", (ev) => {
     ev.preventDefault();

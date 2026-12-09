@@ -84,7 +84,19 @@ ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/api/documents"): "document.view",
     ("GET", "/api/status"): "status.view",
     ("GET", "/api/audit"): "audit.view",
+    # governed human review (CD5-014)
+    ("GET", "/api/review/queue"): "evidence.view",
+    ("POST", "/api/review/decide"): "candidate.decide",
+    ("POST", "/api/quality/resolve"): "dq.resolve",
+    ("POST", "/api/memory/decide"): "org_memory.approve",
+    ("POST", "/api/conflicts/decide"): "conflict.decide",
+    ("GET", "/api/memory"): "org_memory.approve",
 }
+GOVERNED_POSTS = ("/api/review/decide", "/api/quality/resolve",
+                  "/api/memory/decide", "/api/conflicts/decide")
+DECISIONS = {"confirmed", "rejected", "reopened"}
+DQ_STATUSES = {"resolved", "accepted_risk", "reopened", "open"}
+MEM_DECISIONS = {"approve", "reject"}
 STATIC_EXT = {".html": "text/html; charset=utf-8",
               ".css": "text/css; charset=utf-8",
               ".js": "text/javascript; charset=utf-8",
@@ -334,7 +346,93 @@ class Handler(BaseHTTPRequestHandler):
                                      "Max-Age=0"})
         if path == "/api/ask":
             return self._ask(ctx, body, store)
+        if path in GOVERNED_POSTS:
+            return self._gov(path, ctx, body, store)
         return self._err(404, "no such route")
+
+    # ---- governed human review (CD5-014) --------------------------------
+    def _gov(self, path: str, ctx, body: dict, store):
+        ent = authz.resolve_enterprise(store, ctx,
+                                       body.get("enterprise"))
+        authz.require(store, ctx, ent, ROUTES[("POST", path)])
+        api = QueryAPI(store, ent)
+        reason = body.get("reason")
+        if not isinstance(reason, str) or not (3 <= len(
+                reason.strip()) <= 500):
+            return self._err(400,
+                             "reason (3-500 chars) is mandatory:"
+                             " accountable humans record WHY")
+        reason = reason.strip()
+        user = ctx["username"]
+        if path == "/api/review/decide":
+            rid = body.get("relationship_id")
+            dec = body.get("decision")
+            if not isinstance(rid, int) or isinstance(rid, bool):
+                return self._err(400, "relationship_id (int)"
+                                 " required")
+            if dec not in DECISIONS:
+                return self._err(400, "decision must be "
+                                 "confirmed|rejected|reopened")
+            res = api.candidate_decide(rid, dec,
+                                       decided_by=user,
+                                       reason=reason)
+            target = f"relationship:{rid}"
+        elif path == "/api/quality/resolve":
+            fid = body.get("finding_id")
+            stt = body.get("status")
+            if not isinstance(fid, str) or not (
+                    1 <= len(fid) <= 64):
+                return self._err(400, "finding_id required")
+            if stt not in DQ_STATUSES:
+                return self._err(400, "status must be " +
+                                 "|".join(sorted(DQ_STATUSES)))
+            res = api.dq_resolve(fid, stt, actor=user,
+                                 note=reason)
+            target = f"finding:{fid}"
+        elif path == "/api/memory/decide":
+            mid = body.get("memory_id")
+            dec = body.get("decision")
+            if not isinstance(mid, int) or isinstance(mid, bool):
+                return self._err(400, "memory_id (int) required")
+            if dec not in MEM_DECISIONS:
+                return self._err(400, "decision must be "
+                                 "approve|reject")
+            res = (api.memory_approve(mid, approved_by=user,
+                                      note=reason)
+                   if dec == "approve" else
+                   api.memory_reject(mid, rejected_by=user,
+                                     reason=reason))
+            target = f"memory:{mid}"
+        else:  # /api/conflicts/decide — record only
+            eid = body.get("entity_id")
+            attr = body.get("attr")
+            policy = body.get("policy")
+            if not isinstance(eid, int) or isinstance(eid, bool) \
+                    or not isinstance(attr, str) or not attr \
+                    or not isinstance(policy, str) or not policy:
+                return self._err(400,
+                                 "entity_id, attr and policy"
+                                 " required")
+            res = {"ok": True, "status": "recorded",
+                   "data": None,
+                   "limitations": [
+                       "policy selection is a DECISION RECORD:"
+                       " applied by conflict-aware rebuilds, not"
+                       " retroactively rewritten by the gateway"]}
+            target = f"conflict:{eid}:{attr[:64]}"
+        self._audit("decision." + path.split("/")[2], ent=ent,
+                    user=user, target=target,
+                    decision=str(body.get("decision")
+                                 or body.get("status")
+                                 or body.get("policy")),
+                    reason=reason,
+                    engine_status=str(res.get("status")))
+        code = 200 if res.get("ok") else 422
+        return self._json(code, {
+            "ok": bool(res.get("ok")), "rid": self._rid,
+            "status": res.get("status"),
+            "data": _unwrap(res),
+            "limitations": res.get("limitations", [])})
 
     def _ask(self, ctx, body: dict, store):
         cfg: Cfg = self.server.cfg
@@ -440,6 +538,13 @@ class Handler(BaseHTTPRequestHandler):
                 "generations": _unwrap(
                     api.generations_list()),
             }})
+        if path == "/api/review/queue":
+            return self._json(200, {"ok": True, "data": _unwrap(
+                api.view_review_queue(
+                    limit=_qs_int(qs, "limit", 50)))})
+        if path == "/api/memory":
+            return self._json(200, {"ok": True, "data": _unwrap(
+                api.memory_list())})
         if path == "/api/audit":
             return self._json(200, {"ok": True,
                                     "data": _unwrap(api.ops_events(

@@ -1680,3 +1680,41 @@ Architectural decisions:
   issued token never appears in any response body.
 - No product defects found; no changes needed beyond test
   hygiene — the CD5-011/012 posture held under every probe.
+
+## E-12. CD5-014 human-governed review architecture
+- authz policy bumped to glinx-authz-v2 (adds dq.resolve; role matrix
+  re-verified; deny audits carry the version — v1-era decisions stay
+  attributable to v1).
+- Governed write routes on the gateway, each behind its permission
+  and each demanding a mandatory 3-500 char reason ("accountable
+  humans record WHY"):
+  * POST /api/review/decide  (candidate.decide) -> engine
+    candidate_decide with decided_by = authenticated username;
+    decision vocabulary aligned to the ENGINE contract
+    (confirmed|rejected|reopened — learned from the engine's own
+    closed-vocabulary refusal, not guessed)
+  * POST /api/quality/resolve (dq.resolve) -> dq_resolve(actor=…)
+  * POST /api/memory/decide  (org_memory.approve) -> memory
+    approve/reject with the human as approver
+  * POST /api/conflicts/decide (conflict.decide) -> HONEST
+    record-only: writes an auditable decision record and returns a
+    disclosed limitation that policy selection applies on rebuild;
+    the gateway does not pretend to rewrite history
+  * GET /api/review/queue (evidence.view) — the worklist with why-
+    proposed explanations, heuristic scores explicitly labelled "NOT
+    a calibrated probability", competing candidates, review history
+- Every decision emits a decision.* op_event (user, target, decision,
+  reason, engine status) beside the engine's own audit — two
+  independent records of who decided what and why.
+- UI Review tab (queue table + explanation details + decide form) and
+  quality-resolve form; role gates enforced server-side, UI reflects
+  state only.
+- Browser-verified end to end: candidate #285 (dirty-ID near match,
+  score 0.75) confirmed from the UI -> relationship row flipped
+  candidate->verified with heuristic score cleared, decision row in
+  op_event with user/target/reason.
+- Tests (10): viewer denied on all four governed writes, steward
+  passes the dq gate (engine-refusal 422 proves authz passed), queue
+  readable, mandatory reason, decision allowlist, type validation,
+  unknown targets mapped to 4xx (never 500), conflict record + audit,
+  policy-version-visible denies.
