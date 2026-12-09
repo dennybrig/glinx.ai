@@ -274,6 +274,10 @@ class BuildPlanSafetyTests(unittest.TestCase):
             "financial_metric": {"metric": "invoice_count",
                                  "customer_id": "SYN-CLI-1000"},
             "customer_summary": {"customer_id": "SYN-CLI-1000"},
+            "shared_documentary_topic": {
+                "entity_type": "Supplier",
+                "topic_a": "price_notice",
+                "topic_b": "quality_nonconformity"},
         }
         for intent in vocab:
             args = sample_args.get(intent, {})
@@ -281,7 +285,8 @@ class BuildPlanSafetyTests(unittest.TestCase):
             self.assertIn("steps", plan)
             for st in plan["steps"]:
                 self.assertTrue(st["tool"].startswith("sophie.")
-                                or st["tool"].startswith("calc."))
+                                or st["tool"].startswith("calc.")
+                                or st["tool"].startswith("setop."))
 
 
 if __name__ == "__main__":

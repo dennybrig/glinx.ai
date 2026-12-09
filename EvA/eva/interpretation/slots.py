@@ -152,6 +152,85 @@ def detect_groupby(t: str) -> str | None:
     return None
 
 
+# ------------------------------------------------- cross-source topics
+# CD5-004: CONTROLLED bilingual business-topic concepts for cross-source
+# document questions ("which supplier has BOTH a price notice AND a
+# quality non-conformity email"). This is explicit lexical/dictionary
+# terminology, NOT semantic embeddings: each concept maps to detection
+# patterns and flat ORed FTS terms. Concepts are general business
+# topics; none was written from a specific evaluation question.
+TOPIC_CONCEPTS: dict[str, dict] = {
+    "price_notice": {
+        "detect": r"price[ -](?:notice|list|change)|ajuste de precios|"
+                  r"lista de precios|aumentos? de precios|precios?",
+        "terms": "ajuste precios price lista notice quotation "
+                 "presupuesto cotizacion",
+        "label_en": "price-notice documentation",
+        "label_es": "documentación de avisos de precios",
+    },
+    "quality_nonconformity": {
+        "detect": r"non.?conformity|no conformidad|conformidad|"
+                  r"quality complaint|queja|defect|calidad",
+        "terms": "conformidad nonconformity queja complaint quality "
+                 "calidad defect defecto",
+        "label_en": "quality non-conformity documentation",
+        "label_es": "documentación de no conformidad de calidad",
+    },
+    "returns_release": {
+        "detect": r"devolucion|return(?:s|al)?\b|liberaci|"
+                  r"release\b|autorizaci[oó]n de devoluci",
+        "terms": "devoluciones devolucion return returns liberacion "
+                 "liberada release autorizada",
+        "label_en": "returns/release policy",
+        "label_es": "política de devoluciones/liberaciones",
+    },
+    "delivery_logistics": {
+        "detect": r"deliver|entrega|shipping|env[ií]o|log[ií]stica",
+        "terms": "entrega deliver delivery shipping envio logistica",
+        "label_en": "delivery/logistics documentation",
+        "label_es": "documentación de entregas/logística",
+    },
+    "approval_policy": {
+        "detect": r"approv|aprobaci[oó]n|authoriz|autorizaci[oó]n|"
+                  r"pol[ií]tica|policy",
+        "terms": "aprobacion approval autorizacion authorization "
+                 "politica policy limite limit",
+        "label_en": "approval policy",
+        "label_es": "política de aprobación",
+    },
+}
+
+_CROSS_MARKER = re.compile(
+    r"\bboth\b|\bambos\b|\bambas\b|\badem[aá]s\b|\balso\b|"
+    r"tambi[eé]n|\band also\b|como asi como")
+
+_ENTITY_WORD = [
+    (re.compile(r"\bsuppliers?\b|\bproveedores?\b"), "Supplier"),
+    (re.compile(r"\bparts?\b|\bproductos?\b|\bparte\b"), "Product"),
+    (re.compile(r"\bcustomers?\b|\bclientes?\b"), "Customer"),
+]
+
+
+def detect_cross_topics(t: str) -> list[str]:
+    """Ordered concepts this question contrasts (>=2 only)."""
+    hits = []
+    for name, spec in TOPIC_CONCEPTS.items():
+        if re.search(spec["detect"], t):
+            hits.append(name)
+    return hits
+
+
+def detect_entity_word(t: str) -> str | None:
+    for pat, et in _ENTITY_WORD:
+        if pat.search(t):
+            return et
+    return None
+
+
+def has_cross_marker(t: str) -> bool:
+    return bool(_CROSS_MARKER.search(t))
+
+
 # ------------------------------------------------------------------ period
 _MONTHS = {
     "january": 1, "february": 2, "march": 3, "april": 4, "may": 5,

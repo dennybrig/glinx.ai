@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re as _re
 from pathlib import Path
 
 from ..errors import PlanValidationError
@@ -366,8 +367,70 @@ def build_plan(intent: str, args: dict) -> dict:
             obj = (f"Identity and recorded order count of the customer "
                    f"named {a['party_name']!r} (only if uniquely "
                    "identified)")
+    elif intent == "shared_documentary_topic":
+        # CD5-004: cross-source intersection over CONTROLLED topics:
+        # two bounded lexical searches, governed DOC_MENTIONS projection
+        # and a closed set intersection — generalized composition, no
+        # per-question execution path.
+        from ..interpretation.slots import TOPIC_CONCEPTS
+        sa = TOPIC_CONCEPTS.get(a["topic_a"])
+        sb = TOPIC_CONCEPTS.get(a["topic_b"])
+        if not sa or not sb:
+            raise PlanValidationError(
+                "shared_documentary_topic requires controlled topics")
+        et = a["entity_type"]
+        if et not in ("Supplier", "Product", "Customer"):
+            raise PlanValidationError(f"entity_type not allowed: {et}")
+        steps = [
+            _s("s1", "sophie.search_documents",
+               {"query": sa["terms"], "limit": 50}, [], "docs_topic_a"),
+            _s("s2", "sophie.search_documents",
+               {"query": sb["terms"], "limit": 50}, [], "docs_topic_b"),
+            _s("p1", "setop.collect",
+               {"data": {"from": "s1.results"},
+                "path": "*.doc_mentions.*.source_id",
+                "where": [f"etype={et}"]}, ["s1"], f"{et}_mentioned_a"),
+            _s("p2", "setop.collect",
+               {"data": {"from": "s2.results"},
+                "path": "*.doc_mentions.*.source_id",
+                "where": [f"etype={et}"]}, ["s2"], f"{et}_mentioned_b"),
+            _s("i1", "setop.intersect",
+               {"left": {"from": "p1.value"},
+                "right": {"from": "p2.value"}}, ["p1", "p2"],
+               f"{et}_in_both_topics"),
+        ]
+        obj = (f"{et}s documented under BOTH {a['topic_a']} and "
+               f"{a['topic_b']} (set intersection of governed document "
+               "mention links)")
     else:
         raise PlanValidationError(f"no plan for intent {intent!r}")
+
+    # CD5-004: identifier-variant governance. A syntactically valid
+    # identifier with a trailing numeric variant segment (e.g.
+    # SYN-SUP-502-0) gets ONE governed near-miss lookup (find_entity on
+    # the de-suffixed base). The plan NEVER adopts the near match: the
+    # renderer may only turn it into a CLARIFY suggestion.
+    _NEAR_ID = {"purchase_orders_for_supplier": ("supplier_id", "Supplier"),
+                "count_orders_for_customer": ("customer_id", "Customer"),
+                "total_order_value_for_customer":
+                    ("customer_id", "Customer")}
+    if intent in _NEAR_ID:
+        _argn, _et = _NEAR_ID[intent]
+        _v = a.get(_argn)
+        if _v:
+            # Variant form ONLY when the identifier carries an extra
+            # numeric segment beyond the canonical FAMILY-NNN shape
+            # (SYN-SUP-502-0). Canonical ids (SYN-CLI-1000) must be
+            # left completely untouched.
+            _m = _re.match(r"^(SYN-[A-Z]+-\d+)-\d+$", str(_v))
+            if _m:
+                _base = _m.group(1)
+                steps.append(_s(
+                    "snear", "sophie.find_entity",
+                    {"etype": _et, "name": _base}, [],
+                    "near_identifier_candidates",
+                    when={"from": "s1", "op": "status",
+                          "value": "no_data"}))
 
     plan = {"objective": obj, "intent": intent, "steps": steps,
             "limits": {"max_steps": MAX_STEPS,
@@ -441,6 +504,11 @@ def validate_plan(plan: dict) -> None:
         elif tool.startswith("calc."):
             if tool.split(".", 1)[1] not in CALC_OPS:
                 raise PlanValidationError(f"calc not in engine: {tool}")
+        elif tool.startswith("setop."):
+            from ..calc.setops import SET_OPS
+            if tool.split(".", 1)[1] not in SET_OPS:
+                raise PlanValidationError(
+                    f"set operation not in engine: {tool}")
         else:
             raise PlanValidationError(
                 f"tool namespace not allowed: {tool!r}")

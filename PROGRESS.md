@@ -1399,3 +1399,34 @@ Architectural decisions:
 - Suites: EvA 229 OK · SOPHiE 374 OK (post-change).
 - CLI note: `ask --session` needs the RETURNED session UUID; unknown
   labels are treated as foreign and create a fresh session (by design).
+
+## E-3. CD5-004 multi-tool / cross-source composition
+- NEW closed local set-algebra engine `EvA/eva/calc/setops.py`
+  (collect with '*' wildcard paths + flat key=value filters;
+  intersect/difference/union; deduped, deterministically sorted;
+  no transport, no tool-call budget). Executor executes `setop.*`;
+  validator whitelists it alongside calc.*/sophie.* (contract ops
+  still the only transport).
+- Intent `shared_documentary_topic` (vocabulary 1.4, 29 intents):
+  controlled bilingual topic lexicon (price_notice,
+  quality_nonconformity, returns_release, delivery_logistics,
+  approval_policy — explicit dictionary terminology, not embeddings);
+  routed only with conjunction marker + entity noun + 2 distinct
+  topics; plan = 2 bounded searches -> governed DOC_MENTIONS
+  projection -> closed intersection; renderer labels results
+  DOCUMENTARY LINKS (candidate strength), never transactional.
+- Identifier-variant governance: ids with an extra numeric segment
+  (SYN-SUP-502-0) trigger ONE conditional (when s1 no_data)
+  find_entity near-miss; renderer may only CLARIFY ("did you mean
+  SYN-SUP-502?"), never adopt silently; exact-match candidate means
+  the entity exists and the no_data is about missing orders.
+- End-to-end verified: Q091 -> SYN-SUP-501; Q092 -> SYN-PRT-9001;
+  Q099 -> governed clarify; canonical ids untouched.
+- Frozen challenge: 32 -> **35/47 raw (74.5%)**; cross_source 5/5,
+  entity_resolution 2/2, financial 6/6, followup 3/3, direct_fact
+  8/8; remaining unsupported: documents 0/10 (CD5-006 target) +
+  future 0/2 (forecasting refusal preserved). 0 incorrect answers,
+  0 unauthorized disclosures, 0 evidence violations, supported
+  subset 100%.
+- New tests `tests/test_setops_cd504.py` (12). EvA suite 229 -> 241
+  OK; SOPHiE 374 OK; evaluate 110/110, 15/15 abstain.

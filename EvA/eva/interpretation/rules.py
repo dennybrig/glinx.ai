@@ -493,6 +493,24 @@ def interpret(question: str,
             res.matched.append("not_registered:pre-screen")
             return res
 
+    # 1c) CD5-004: cross-source shared-topic lookup. Requires an
+    # explicit conjunction marker, an explicit entity noun, and TWO
+    # distinct controlled topics — the intersection semantics are then
+    # unambiguous and fully governed downstream. Anything less specific
+    # keeps flowing through the normal scored routing.
+    if slots.has_cross_marker(t):
+        topics = slots.detect_cross_topics(t)
+        ent = slots.detect_entity_word(t)
+        if len(topics) >= 2 and ent:
+            res.intent = "shared_documentary_topic"
+            res.args = {"entity_type": ent,
+                        "topic_a": topics[0], "topic_b": topics[1]}
+            res.confidence = "pattern"
+            res.matched.append(
+                f"cross_source:{topics[0]}+{topics[1]}:{ent}")
+            res.referenced = {}
+            return res
+
     # 2) all-products-inventory clarification (interface granularity);
     # NOT when a complaint-research question legitimately spans several
     # products (CD3-007 composite intent)

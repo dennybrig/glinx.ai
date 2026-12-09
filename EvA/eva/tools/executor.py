@@ -163,6 +163,24 @@ class Executor:
                                     "status": "ok", "data": out}
                 i += 1
                 continue
+            # ---- CD5-004: closed local set algebra (no transport,
+            # no tool-call budget; deterministic, fabric-free) ----
+            if tool.startswith("setop."):
+                from ..calc.setops import SET_OPS
+                fn = SET_OPS[tool.split(".", 1)[1]]
+                try:
+                    out = fn(**args)
+                except (TypeError, ValueError) as e:
+                    res.results[sid] = {"step_id": sid, "tool": tool,
+                                        "status": "error",
+                                        "errors": [str(e)]}
+                    res.errors.append(f"{sid}: {e}")
+                    i += 1
+                    continue
+                res.results[sid] = {"step_id": sid, "tool": tool,
+                                    "status": "ok", "data": out}
+                i += 1
+                continue
             # sophie.*
             if res.tool_calls >= max_calls:
                 res.results[sid] = {"step_id": sid, "tool": tool,

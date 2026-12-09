@@ -138,6 +138,43 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
         return (c.get("display_name") or "?",
                 c.get("source_id") or c.get("display_name"))
 
+    # CD5-004: identifier-variant clarification (never a silent pick).
+    if intent in ("count_orders_for_customer",
+                  "total_order_value_for_customer",
+                  "purchase_orders_for_supplier") \
+            and execres.no_data and "snear" in R \
+            and R["snear"].get("status") == "ok":
+        _c = ((R["snear"].get("data") or {}).get("candidates") or [])
+        _idv = args.get("customer_id") or args.get("supplier_id") or ""
+        # If the requested identifier EXACTLY matches a governed
+        # candidate, the entity exists: the no_data is about missing
+        # orders, not a bad identifier — never call it a variant.
+        _exact = any(
+            str(c.get("source_id") or "").upper() == str(_idv).upper()
+            or str(c.get("raw_value") or "").upper() == str(_idv).upper()
+            for c in _c)
+        if _c and not _exact:
+            _names = "; ".join(
+                f"{c.get('display_name') or ''} "
+                f"[{c.get('source_id') or c.get('id')}]"
+                for c in _c[:5])
+            ans["answer_status"] = "clarify"
+            ans["direct_answer"] = (
+                f"No se encontró el identificador {_idv} tal cual. El "
+                f"identificador gobernado más parecido: {_names}. "
+                "¿Se refiere a él? No resuelvo variantes de "
+                "identificador en silencio; confírmelo.") if locale == "es" \
+                else (
+                f"Identifier {_idv} was not found as written. The "
+                f"nearest governed identifier: {_names}. Did you mean "
+                "that one? I do not resolve identifier variants "
+                "silently — please confirm.")
+            lim.append("near-identifier suggestion comes from the "
+                       "governed find_entity lookup; adopting it "
+                       "requires explicit human confirmation "
+                       "(entity-resolution governance)")
+            return _finalize(ans, execres)
+
     if intent == "count_orders_for_customer":
         subject = args["customer_id"]
         cnt_step = "s4"
@@ -1105,6 +1142,65 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
             "semantic matching; a part is linked only because the "
             "document itself carries its source identifier")
     # ---- CD5-003: governed financial metric + customer summary -------
+    elif intent == "shared_documentary_topic":
+        # CD5-004: answer = governed set intersection over documentary
+        # mention links; the searches themselves already contributed
+        # passage evidence through the executor's evidence harvest.
+        from ..interpretation.slots import TOPIC_CONCEPTS
+        et = args.get("entity_type") or "Entity"
+        ta = TOPIC_CONCEPTS.get(args.get("topic_a") or "", {})
+        tb = TOPIC_CONCEPTS.get(args.get("topic_b") or "", {})
+        inter = core("i1")
+        vals = inter.get("value") or []
+        docs_a = sorted({r.get("doc_key")
+                         for r in (core("s1").get("results") or [])
+                         if r.get("doc_key")})
+        docs_b = sorted({r.get("doc_key")
+                         for r in (core("s2").get("results") or [])
+                         if r.get("doc_key")})
+        ans["calculations"].append({
+            "op": "setop.intersect", "method": inter.get("method"),
+            "inputs": {"topic_a_mentions": core("p1").get("value"),
+                       "topic_b_mentions": core("p2").get("value")},
+            "result": vals})
+        if not vals:
+            return nodata_answer(
+                f"No {et} is mentioned in documents covering both "
+                f"{ta.get('label_en', 'topic A')} and "
+                f"{tb.get('label_en', 'topic B')}.",
+                f"Ningún {et.lower() if et else 'elemento'} aparece en "
+                "documentos que cubran tanto "
+                f"{ta.get('label_es', 'el tema A')} como "
+                f"{tb.get('label_es', 'el tema B')}.")
+        listed = ", ".join(vals[:20])
+        ans["facts"].append({
+            "claim": f"{et}(s) mentioned in documents of BOTH topics "
+                     f"({inter.get('method')})",
+            "value": vals, "level": "documentary_assertion"})
+        ans["direct_answer"] = (
+            f"{et}(s) mencionados en documentos de ambos temas — "
+            f"{ta.get('label_es', 'A')} y {tb.get('label_es', 'B')}: "
+            f"{listed}. Documentos del tema A: {', '.join(docs_a) or '—'}; "
+            "tema B: "
+            f"{', '.join(docs_b) or '—'}. Son VÍNCULOS DOCUMENTALES "
+            "(enlaces DOC_MENTIONS de candidatos creados al ingerir los "
+            "documentos; búsqueda léxica, no relación transaccional "
+            "verificada).") if locale == "es" else (
+            f"{et}(s) mentioned in documents of BOTH topics — "
+            f"{ta.get('label_en', 'A')} and {tb.get('label_en', 'B')}: "
+            f"{listed}. Topic-A documents: "
+            f"{', '.join(docs_a) or '—'}; topic-B: "
+            f"{', '.join(docs_b) or '—'}. These are DOCUMENTARY LINKS "
+            "(candidate DOC_MENTIONS edges recorded at document "
+            "ingest; lexical retrieval, not verified transactional "
+            "relationships).")
+        lim.append(
+            "cross-source composition = bounded lexical topic searches "
+            "+ governed document-mention projection + closed set "
+            "intersection; document mentions are candidate-strength "
+            "and must not be presented as verified transactional "
+            "relationships")
+        return _finalize(ans, execres)
     elif intent == "financial_metric":
         party = bool(args.get("party_name")) and not args.get("customer_id")
         if party:
