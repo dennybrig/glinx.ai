@@ -88,7 +88,7 @@ class LineagePilotTest(unittest.TestCase):
 
     # ---- schema -----------------------------------------------------
     def test_01_schema_v12_tables_present(self):
-        self.assertEqual(SCHEMA_VERSION, 12)
+        self.assertGreaterEqual(SCHEMA_VERSION, 12)
         for t in ("lineage_artifact", "lineage_dependency",
                   "lineage_answer"):
             self.assertIsNotNone(self.store.con.execute(

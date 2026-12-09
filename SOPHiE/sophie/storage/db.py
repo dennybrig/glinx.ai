@@ -25,7 +25,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -608,16 +608,73 @@ CREATE INDEX IF NOT EXISTS ix_lans_q
   ON lineage_answer(enterprise_id, account, question_sig, status);
 """
 
+SCHEMA_V13 = """
+-- CD5-009: foundational authentication for the LOCAL SYNTHETIC
+-- application only (NOT production identity management; no SSO/OIDC;
+-- disclosed limits live in the report). No default accounts and no
+-- default passwords exist: an account exists only after explicit
+-- operator initialization. Plaintext passwords and session tokens are
+-- NEVER stored: passwords use scrypt with per-user cryptographic salt
+-- (parameters recorded per row for future upgrades); sessions store
+-- only sha256(token) — the plaintext token is shown exactly once at
+-- issuance. Every authentication outcome is audit-logged; credentials
+-- themselves never enter the audit detail.
+CREATE TABLE IF NOT EXISTS app_user (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL CHECK (status IN ('active','disabled')),
+  pw_alg TEXT NOT NULL,               -- 'scrypt'
+  pw_salt_hex TEXT NOT NULL,
+  pw_hash_hex TEXT NOT NULL,
+  pw_params_json TEXT NOT NULL,       -- {n,r,p,dklen}
+  created_at TEXT NOT NULL,
+  password_changed_at TEXT,
+  failed_attempts INTEGER NOT NULL DEFAULT 0,
+  locked_until TEXT                   -- ISO; login refused while future
+);
+CREATE TABLE IF NOT EXISTS app_membership (
+  user_id TEXT NOT NULL REFERENCES app_user(id),
+  enterprise_id TEXT NOT NULL REFERENCES enterprise(id),
+  role TEXT NOT NULL CHECK (role IN ('enterprise_admin','data_steward',
+       'business_analyst','read_only_viewer','auditor')),
+  status TEXT NOT NULL DEFAULT 'active'
+       CHECK (status IN ('active','revoked')),
+  granted_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, enterprise_id)
+);
+CREATE TABLE IF NOT EXISTS app_session (
+  token_hash TEXT PRIMARY KEY,        -- sha256(token) hex, NEVER token
+  user_id TEXT NOT NULL REFERENCES app_user(id),
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  last_used_at TEXT,
+  revoked_at TEXT,
+  revoke_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_appsess_user
+  ON app_session(user_id, revoked_at);
+CREATE TABLE IF NOT EXISTS auth_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  user_id TEXT,
+  username TEXT,
+  kind TEXT NOT NULL,
+  detail_json TEXT
+);
+"""
+
 SCHEMA = (SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4 + SCHEMA_V5 +
           SCHEMA_V6 + SCHEMA_V7 + SCHEMA_V8 + SCHEMA_V9 + SCHEMA_V10 +
-          SCHEMA_V11 + SCHEMA_V12)
+          SCHEMA_V11 + SCHEMA_V12 + SCHEMA_V13)
 
 # Incremental migrations for EXISTING databases (a full SCHEMA script is
 # never replayed blindly: v1 databases must gain v2 objects in place).
 # MIGRATIONS is keyed by the SOURCE version it upgrades FROM.
 MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3, 3: SCHEMA_V4, 4: SCHEMA_V5,
               5: SCHEMA_V6, 6: SCHEMA_V7, 7: SCHEMA_V8, 8: SCHEMA_V9,
-              9: SCHEMA_V10, 10: SCHEMA_V11, 11: SCHEMA_V12}
+              9: SCHEMA_V10, 10: SCHEMA_V11, 11: SCHEMA_V12,
+              12: SCHEMA_V13}
 
 
 class Store:

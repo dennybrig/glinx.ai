@@ -1548,3 +1548,28 @@ Architectural decisions:
   isolation, authscope non-widening, live validation without sync
   event, and real sync-engine integration. SOPHiE 402 OK, EvA 266 OK,
   evaluate 110/110|15/15|0, challenge FROZEN 45/47 supported 100%.
+
+## E-8. CD5-009 authentication foundations (local synthetic application)
+- SOPHiE schema v13 (additive): app_user / app_membership /
+  app_session / auth_audit. sophie/security/auth.py:
+  scrypt(n=32768,r=8,p=1,dklen=32; ~45 ms on host; params per row for
+  future upgrades), per-user 16-byte crypto salts, hmac.compare_digest
+  constant-time checks, timing equalization for unknown usernames
+  (dummy derivation), 5-fail/60 s lockout with audit, sessions =
+  secrets.token_urlsafe(32) with ONLY sha256(token) stored (plaintext
+  shown once), absolute TTL + revocation (logout/disable/revoke-all),
+  expire housekeeping, server-side trusted execution context
+  (memberships from DB, never client claims), role set
+  (enterprise_admin/data_steward/business_analyst/read_only_viewer/
+  auditor), no default accounts/passwords, password policy incl.
+  trivial-variant rejection; auth_audit never contains credentials
+  (tested). Documented boundary: NOT production identity management;
+  SSO/OIDC integration is future work; corporate NO-GO unchanged.
+- Tests (17): no-default-accounts, create/login/membership context,
+  policy rejections, no plaintext in DB bytes (password AND token),
+  hash-only token storage, uniform failure reasons, timing-equalized
+  unknown user, lockout lifecycle (lock during window, succeed after),
+  expiry, logout, disable revokes, revoke-all, garbage tokens,
+  housekeeping, membership upgrade, audit credential-free, tampered
+  hash rejected. SOPHiE 419 OK, EvA 266 OK, evaluate 110/110|15/15|0,
+  challenge 45/47 supported 100%.
