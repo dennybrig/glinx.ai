@@ -1,0 +1,37 @@
+=== SOPHiE discover
+Ran 429 tests in 216.940s
+OK
+=== EvA discover
+Ran 266 tests in 30.943s
+OK
+=== gateway suites
+-- test_gateway_cd511
+Ran 18 tests in 4.435s
+OK
+-- test_app_cd512
+Ran 6 tests in 2.066s
+OK
+-- test_security_cd513
+Ran 14 tests in 3.496s
+OK
+-- test_review_cd514
+Ran 10 tests in 2.916s
+OK
+=== acceptance 23-step
+report: /home/glinx-admin/.hermes/cache/scratch/acc-cd516-b4ajve17/cd516_acceptance.json
+copied to reports/cd516_acceptance.json
+=== evaluate v1
+correct 110/110 | abstain ok 15/15 | unauthorized disclosures: 0
+=== evaluate-v2 all tracks
+  track deterministic    tunable          110/110 pass  raw=100.0% supported=100.0%
+  track challenge        FROZEN(challenge) 45/47 pass  raw=95.7% supported=100.0%
+  track paraphrase       tunable          16/16 pass  raw=100.0% supported=100.0%
+  track ambiguity        tunable          10/10 pass  raw=100.0% supported=100.0%
+  track multistep        tunable          6/6 pass  raw=100.0% supported=100.0%
+  track evidence         tunable          10/10 pass  raw=100.0% supported=100.0%
+  track security         FROZEN(challenge) 11/11 pass  raw=100.0% supported=100.0%
+  track live_llm_stub    FROZEN(challenge) 0/0 pass (3 skipped)  raw=n/a supported=n/a
+  note: per-track numbers only: the aggregate of a deterministic-provider run measures the deterministic surface, NOT natural-language understanding
+=== frozen integrity
+(empty diff above = intact)
+DONE

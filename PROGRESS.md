@@ -1784,3 +1784,16 @@ The `ask` figure is dominated by CLI subprocess + interpreter startup;
 reads are sub-3 ms. Concurrency is bounded by the stdlib threaded
 server and per-request SQLite — acceptable for a local single-operator
 synthetic application and honestly labeled as such.
+
+## E-16. CD5-018 capability acquisition, report 005, final gates — CD-005 CLOSE
+
+- Skill library: `glinx-auth-foundations` (auto-created mid-cycle by the
+  curator) extended with gateway session-bridging, CSRF-without-token-
+  store, and benchmark sanity-gate lessons. Active library is NOT
+  unchanged; report 005 §5 states this explicitly.
+- Final consolidated gate run (`reports/final_gates_cd5.txt`): SOPHiE
+  429 OK · EvA 266 OK · gateway 18/6/14/10 OK · acceptance 23/23 ·
+  evaluate 110/110|15/15|0 · evaluate-v2 all tracks (challenge FROZEN
+  45/47 raw=95.7% supported=100.0%) · frozen evalset diff empty.
+- **`reports/GLINX_CONTINUOUS_DEVELOPMENT_005.md`** issued. CD-005 stops
+  here for human review. GitHub untouched (`4fba467`); corporate NO-GO.
