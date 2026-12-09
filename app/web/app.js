@@ -353,8 +353,8 @@ async function askEvA(question) {
       enterprise: state.enterprise || undefined,
     });
     if (res.answer && res.answer.session_id) {
-      state.sessionId = res.answer.session_id.split("@").pop()
-        || state.sessionId;
+      // the engine's uuid stays server-side (gateway map); the UI
+      // keeps ITS stable client id and just shows a continuity chip
       $("ask-session").textContent =
         "· session " + state.sessionId.slice(0, 8);
     }

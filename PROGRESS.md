@@ -1734,3 +1734,30 @@ Architectural decisions:
   generalized mechanisms, and states scan limits (catches literal
   copies, not semantic paraphrase targeting; deterministic-surface
   measurement only).
+
+## E-14. CD5-016 integrated application acceptance (23 steps)
+
+`app/tests/acceptance_cd516.py` runs the WHOLE application stack end to
+end in one process tree: SyncEngine full delivery with datasets AND a
+document (EDDiE staging through the real `eddie` directory-source
+contract), the loopback gateway over REAL HTTP, EvA through its public
+CLI, role-gated governed decisions, CSRF/origin/body-limit enforcement,
+and the audit trail. Ground truth comes from RAW CSVs and the DB, never
+from the thing under test. **Result: 23/23** (`reports/cd516_acceptance.json`).
+
+**Real defect found and fixed — cross-process session continuity.** The
+gateway passed the client's session id to the EvA CLI as
+`user@client-id`, but the engine creates and returns its OWN opaque uuid;
+every follow-up therefore started a fresh session (amnesia) instead of
+resolving anaphora like the frozen follow-ups ("What is their total
+value?"). The gateway now keeps a local `(user, client-session) →
+engine-uuid` map in `gateway-state.db` beside the fabric: first contact
+seeds with the user-namespaced id, the engine's returned uuid is
+remembered, follow-ups route to the real engine session. The client's id
+never leaves its own user's partition (the engine ALSO enforces
+(enterprise, user) ownership, so a guessed id can never read another
+user's turns). The UI keeps its stable client id and no longer rewrites
+it from responses.
+
+Gate after fix: gateway 18 / security 14 / app 6 / review 10 / SOPHiE 429
+/ EvA 266 — all OK.

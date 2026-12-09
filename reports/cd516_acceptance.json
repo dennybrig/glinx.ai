@@ -1,0 +1,236 @@
+{
+  "date": "2026-12-09T07:18:46-0600",
+  "passed": 23,
+  "total": 23,
+  "results": [
+    {
+      "step": 1,
+      "name": "full sync (data + documents) applied",
+      "expected": "applied",
+      "observed": "applied",
+      "pass": true
+    },
+    {
+      "step": 2,
+      "name": "fabric populated (entities > 100)",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 3,
+      "name": "healthz 200 with CSP",
+      "expected": [
+        200,
+        true
+      ],
+      "observed": [
+        200,
+        true
+      ],
+      "pass": true
+    },
+    {
+      "step": 4,
+      "name": "protected route unauthenticated -> 401",
+      "expected": 401,
+      "observed": 401,
+      "pass": true
+    },
+    {
+      "step": 5,
+      "name": "wrong password -> 401, no cookie",
+      "expected": [
+        401,
+        false
+      ],
+      "observed": [
+        401,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "step": 6,
+      "name": "admin login sets HttpOnly cookie",
+      "expected": [
+        200,
+        true
+      ],
+      "observed": [
+        200,
+        true
+      ],
+      "pass": true
+    },
+    {
+      "step": 7,
+      "name": "session identity + role",
+      "expected": [
+        "acc.admin",
+        [
+          "enterprise_admin"
+        ]
+      ],
+      "observed": [
+        "acc.admin",
+        [
+          "enterprise_admin"
+        ]
+      ],
+      "pass": true
+    },
+    {
+      "step": 8,
+      "name": "overview counts match DB (server truth)",
+      "expected": 758,
+      "observed": 758,
+      "pass": true
+    },
+    {
+      "step": 9,
+      "name": "ask answered; count matches raw CSV",
+      "expected": [
+        200,
+        "answered",
+        1
+      ],
+      "observed": [
+        200,
+        "answered",
+        1
+      ],
+      "pass": true
+    },
+    {
+      "step": 10,
+      "name": "forecasting refuses honestly (not answered)",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 11,
+      "name": "anaphoric follow-up on same session answers",
+      "expected": [
+        200,
+        "answered"
+      ],
+      "observed": [
+        200,
+        "answered"
+      ],
+      "pass": true
+    },
+    {
+      "step": 12,
+      "name": "DQ endpoint returns summary+findings",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 13,
+      "name": "delivered document searchable (token)",
+      "expected": true,
+      "observed": true,
+      "pass": true
+    },
+    {
+      "step": 14,
+      "name": "revised document searchable after partial sync",
+      "expected": [
+        "applied",
+        true
+      ],
+      "observed": [
+        "applied",
+        true
+      ],
+      "pass": true
+    },
+    {
+      "step": 15,
+      "name": "viewer may read review queue",
+      "expected": 200,
+      "observed": 200,
+      "pass": true
+    },
+    {
+      "step": 16,
+      "name": "viewer denied candidate decision -> 403",
+      "expected": 403,
+      "observed": 403,
+      "pass": true
+    },
+    {
+      "step": 17,
+      "name": "viewer denied conflict decision -> 403",
+      "expected": 403,
+      "observed": 403,
+      "pass": true
+    },
+    {
+      "step": 18,
+      "name": "admin conflict decision recorded",
+      "expected": [
+        200,
+        "recorded"
+      ],
+      "observed": [
+        200,
+        "recorded"
+      ],
+      "pass": true
+    },
+    {
+      "step": 19,
+      "name": "decision audit has actor + reason",
+      "expected": [
+        "acc.admin",
+        "acceptance: manifest is authority"
+      ],
+      "observed": [
+        "acc.admin",
+        "acceptance: manifest is authority"
+      ],
+      "pass": true
+    },
+    {
+      "step": 20,
+      "name": "POST without CSRF header -> 403",
+      "expected": 403,
+      "observed": 403,
+      "pass": true
+    },
+    {
+      "step": 21,
+      "name": "cross-origin POST -> 403",
+      "expected": 403,
+      "observed": 403,
+      "pass": true
+    },
+    {
+      "step": 22,
+      "name": "oversize body -> 413",
+      "expected": 413,
+      "observed": 413,
+      "pass": true
+    },
+    {
+      "step": 23,
+      "name": "logout kills session; audit trail non-trivial",
+      "expected": [
+        200,
+        401,
+        true
+      ],
+      "observed": [
+        200,
+        401,
+        true
+      ],
+      "pass": true
+    }
+  ]
+}

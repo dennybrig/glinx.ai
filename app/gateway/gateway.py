@@ -443,14 +443,17 @@ class Handler(BaseHTTPRequestHandler):
         ent = authz.resolve_enterprise(store, ctx,
                                        body.get("enterprise"))
         authz.require(store, ctx, ent, "question.ask")
-        sid = None
+        # Conversation continuity: the CLIENT keeps its own stable
+        # session id; the gateway maps it (per authenticated user) to
+        # the engine's opaque session uuid in a local state db. The
+        # engine independently partitions sessions by (enterprise,
+        # user), so a guessed id can never read another user's turns.
         raw_sid = body.get("session_id")
-        if raw_sid is not None:
-            if not isinstance(raw_sid, str) or \
-                    not SESSION_NS.match(raw_sid):
-                return self._err(400, "invalid session_id")
-            sid = f"{ctx['username']}@{raw_sid}"  # server-side
-            # namespace: one user can never address another's session
+        if raw_sid is not None and (
+                not isinstance(raw_sid, str) or
+                not SESSION_NS.match(raw_sid)):
+            return self._err(400, "invalid session_id")
+        eng_sid = self._engine_session(ctx["username"], raw_sid)
         env = dict(os.environ)
         env.update({"EVA_MODE": "synthetic",
                     "EVA_SOPHIE_DB": str(cfg.fabric),
@@ -461,8 +464,8 @@ class Handler(BaseHTTPRequestHandler):
                                           / "eva-audit.jsonl")})
         cmd = [cfg.eva_bin, "--json", "--db", str(cfg.fabric),
                "--user", ctx["username"]]
-        if sid:
-            cmd += ["--session", sid]
+        if eng_sid:
+            cmd += ["--session", eng_sid]
         cmd += ["ask", q]
         try:
             proc = subprocess.run(cmd, capture_output=True,
@@ -480,12 +483,55 @@ class Handler(BaseHTTPRequestHandler):
                         out=proc.stdout[:200],
                         err=proc.stderr[:200])
             return self._err(502, "engine output unreadable")
+        if raw_sid and payload.get("session_id"):
+            self._remember_session(ctx["username"], raw_sid,
+                                   str(payload["session_id"]))
         self._audit("ask", ent=ent, user=ctx["username"],
-                    status=str(payload.get("status") or
-                               payload.get("answer_kind") or "?"))
+                    status=str(payload.get("answer_status") or
+                               payload.get("status") or "?"))
         return self._json(200, {"ok": True, "rid": self._rid,
                                 "engine_exit": proc.returncode,
                                 "answer": payload})
+
+    def _state_db(self):
+        import sqlite3
+        srv = self.server
+        assert isinstance(srv, Server)
+        path = str(Path(srv.cfg.fabric).parent / "gateway-state.db")
+        con = sqlite3.connect(path, timeout=10)
+        con.execute("CREATE TABLE IF NOT EXISTS gw_session("
+                    "user TEXT, client TEXT, engine TEXT,"
+                    "PRIMARY KEY(user, client))")
+        return con
+
+    def _engine_session(self, user: str, client_sid):
+        if not client_sid:
+            return None
+        con = self._state_db()
+        try:
+            row = con.execute(
+                "SELECT engine FROM gw_session WHERE user=? AND"
+                " client=?", (user, client_sid)).fetchone()
+            if row:
+                return row[0]
+        finally:
+            con.close()
+        # first contact with this client id: hand the engine a
+        # user-namespaced seed; the engine creates its own uuid and
+        # an unknown foreign id can never belong to another user
+        return f"{user}@{client_sid}"
+
+    def _remember_session(self, user, client_sid, engine_sid):
+        if engine_sid == f"{user}@{client_sid}":
+            return  # engine echoed/failed; nothing new learned
+        con = self._state_db()
+        try:
+            con.execute("INSERT OR REPLACE INTO gw_session"
+                        "(user,client,engine) VALUES(?,?,?)",
+                        (user, client_sid, engine_sid))
+            con.commit()
+        finally:
+            con.close()
 
     # ---- GET routes ---------------------------------------------------
     def _get(self, path: str, perm: str, ctx, store):
