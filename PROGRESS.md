@@ -1761,3 +1761,26 @@ it from responses.
 
 Gate after fix: gateway 18 / security 14 / app 6 / review 10 / SOPHiE 429
 / EvA 266 — all OK.
+
+## E-15. CD5-017 bounded application benchmarks
+
+`app/scripts/bench_cd517.py` measures the surfaces the GUI uses against
+a COPY of the gate fabric (scratch workspace; deterministic provider;
+sanity gate: every timed route must return 200 or the run fails —
+an earlier harness cookie bug made the first run silently benchmark 401s
+in 0.6 ms, which is exactly why that gate exists). Local single-machine
+results, NOT capacity claims (`reports/cd517_bench.json`):
+
+| surface | p50 | p95 |
+|---|---|---|
+| login (bcrypt, intentional cost) | 115 ms | 123 ms |
+| overview (aggregates over 1819 entities) | 1.5 ms | 2.9 ms |
+| document search | 2.3 ms | 2.4 ms |
+| quality findings | 1.3 ms | 1.4 ms |
+| ask (full EvA CLI subprocess incl. interpreter) | 266 ms | 281 ms |
+| 8-thread concurrent reads | — | 74 req/s total |
+
+The `ask` figure is dominated by CLI subprocess + interpreter startup;
+reads are sub-3 ms. Concurrency is bounded by the stdlib threaded
+server and per-request SQLite — acceptable for a local single-operator
+synthetic application and honestly labeled as such.

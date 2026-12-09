@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-09T07:37:25-0600",
+  "fabric": "/home/glinx-admin/.hermes/cache/scratch/cd309_gate/fabric.db",
+  "note": "local single-machine synthetic measurements; bcrypt login is intentionally expensive; ask includes full CLI subprocess startup",
+  "results": {
+    "login_bcrypt": {
+      "n": 10,
+      "p50_ms": 115.14,
+      "p95_ms": 122.58,
+      "max_ms": 124.09
+    },
+    "overview_http": {
+      "n": 100,
+      "p50_ms": 1.46,
+      "p95_ms": 2.88,
+      "max_ms": 3.1
+    },
+    "documents_search_http": {
+      "n": 50,
+      "p50_ms": 2.3,
+      "p95_ms": 2.41,
+      "max_ms": 2.87
+    },
+    "quality_http": {
+      "n": 50,
+      "p50_ms": 1.3,
+      "p95_ms": 1.39,
+      "max_ms": 1.55
+    },
+    "ask_inventory_http": {
+      "n": 30,
+      "p50_ms": 265.9,
+      "p95_ms": 281.39,
+      "max_ms": 302.77
+    },
+    "concurrent_reads": {
+      "threads": 8,
+      "wall_s": 5.28,
+      "total_requests": 392,
+      "req_per_s": 74.2
+    }
+  }
+}
