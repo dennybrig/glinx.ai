@@ -445,6 +445,7 @@ class SyncEngine:
                                  full=(kind == "full"))
         changed_keys = sorted(stats.pop("changed_keys", []))
         impact = None
+        lineage = None
         if changed_keys:
             try:
                 from ..dependencies.impact import invalidate_for_paths
@@ -453,9 +454,18 @@ class SyncEngine:
                     actor="system:sophie-sync")
             except Exception as e:  # bookkeeping never breaks a sync
                 impact = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
+            try:
+                # CD5-008 pilot: EXACT invalidation for artifacts whose
+                # recorded lineage names these documents. Coexists with
+                # (never replaces) the conservative closure above.
+                from ..dependencies import lineage
+                lineage = lineage.on_documents_changed(
+                    self.store, self.ent, changed_keys)
+            except Exception as e:
+                lineage = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
         return {"mode": mode, "delivered": len(doc_stage),
                 "changed_keys": _cap(changed_keys), "ingest": stats,
-                "impact": impact}
+                "impact": impact, "lineage": lineage}
 
     def _update_file_state(self, source_key, delivery_id, kind, staging,
                            plan):

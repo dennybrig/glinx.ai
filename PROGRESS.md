@@ -1522,3 +1522,29 @@ Architectural decisions:
   thread edges, out-of-order rejection, fault-injected interruption +
   force_retry). SOPHiE 393 OK, EvA 266 OK, evaluate 110/110|15/15|0,
   challenge FROZEN 45/47 supported 100%, security 11/11, 0 disclosures.
+
+## E-7. CD5-008 exact evidence-dependency lineage (pilot)
+- SOPHiE schema v12 (additive, migration 11->12 verified on existing
+  fabrics incl. the gate DB): lineage_artifact / lineage_dependency /
+  lineage_answer — every dependency records enterprise, artifact id +
+  version, pinned document ROW id + doc_key + passage id, EXACT content
+  hash read, knowledge generation, dependency type, validity,
+  authscope. Deny-by-default: no deps -> reject; unknown artifact,
+  missing row, superseded row, hash mismatch -> stale, never assumed.
+- sophie/dependencies/lineage.py: register_artifact (anchors to
+  CURRENT rows only), validate_artifact (live re-verify; stale marks
+  propagate to cached answers), on_documents_changed (exact invalidation
+  over named doc_keys), store_answer (authscope must match artifact's,
+  never widened; per-account signature), reusable (live-validates at
+  read time — catches changes that arrived WITHOUT a sync event;
+  refuses stale with disclosed reason; history() keeps everything).
+- SyncEngine doc stage calls lineage.on_documents_changed alongside
+  (never replacing) the conservative impact closure; report carries
+  both. Out-of-scope chains keep conservative invalidation.
+- Tests (9): 7-point demo (change -> passages superseded -> artifact
+  stale -> unrelated artifact stays valid -> history readable -> new
+  analysis on current evidence -> stale answer never reused) + deny-
+  by-default, current-row anchoring, account isolation, enterprise
+  isolation, authscope non-widening, live validation without sync
+  event, and real sync-engine integration. SOPHiE 402 OK, EvA 266 OK,
+  evaluate 110/110|15/15|0, challenge FROZEN 45/47 supported 100%.

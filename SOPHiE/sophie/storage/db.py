@@ -25,7 +25,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -541,16 +541,83 @@ CREATE TABLE IF NOT EXISTS op_event (
 CREATE INDEX IF NOT EXISTS ix_opev ON op_event(enterprise_id, kind, id);
 """
 
+SCHEMA_V12 = """
+-- CD5-008: EXACT evidence-dependency lineage PILOT, bounded to the
+-- document -> document-version -> passage -> evidence -> analytical
+-- operation -> artifact -> cached-answer chain. Everything outside
+-- this chain keeps the CONSERVATIVE invalidation closure
+-- (dependencies.impact). Correctness rule: an artifact is valid only
+-- while every recorded dependency is verified against current rows
+-- (same document row, status current, identical content hash; same
+-- passage text hash). Unknown or unverifiable means STALE — never
+-- assume. Staleness is recorded, never destructive: artifacts,
+-- dependencies and answers keep full history.
+CREATE TABLE IF NOT EXISTS lineage_artifact (
+  id TEXT PRIMARY KEY,
+  enterprise_id TEXT NOT NULL REFERENCES enterprise(id),
+  op TEXT NOT NULL,                    -- analytical operation id
+  params_json TEXT NOT NULL,
+  artifact_version INTEGER NOT NULL DEFAULT 1,
+  knowledge_generation INTEGER NOT NULL,
+  authscope TEXT NOT NULL,             -- authorization scope it was
+                                       -- computed under (never widened)
+  status TEXT NOT NULL DEFAULT 'valid'
+    CHECK (status IN ('valid','stale','superseded')),
+  created_at TEXT NOT NULL,
+  stale_at TEXT,
+  stale_reason TEXT
+);
+CREATE TABLE IF NOT EXISTS lineage_dependency (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  artifact_id TEXT NOT NULL REFERENCES lineage_artifact(id),
+  enterprise_id TEXT NOT NULL,
+  dep_type TEXT NOT NULL CHECK (dep_type IN
+    ('document_version','passage')),
+  document_id INTEGER,                 -- pinned document ROW id (version)
+  doc_key TEXT,
+  passage_id INTEGER,
+  content_sha256 TEXT NOT NULL,        -- exact bytes the op read
+  knowledge_generation INTEGER NOT NULL,
+  authscope TEXT NOT NULL,
+  valid INTEGER NOT NULL DEFAULT 1,
+  invalidated_at TEXT,
+  invalidation_reason TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_ldep_doc
+  ON lineage_dependency(enterprise_id, document_id, valid);
+CREATE INDEX IF NOT EXISTS ix_ldep_art
+  ON lineage_dependency(artifact_id);
+CREATE TABLE IF NOT EXISTS lineage_answer (
+  id TEXT PRIMARY KEY,
+  artifact_id TEXT NOT NULL REFERENCES lineage_artifact(id),
+  enterprise_id TEXT NOT NULL,
+  account TEXT NOT NULL,               -- owner identity; reuse is
+                                       -- never cross-account
+  question TEXT NOT NULL,
+  question_sig TEXT NOT NULL,
+  answer_json TEXT NOT NULL,
+  evidence_json TEXT NOT NULL,
+  knowledge_generation INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'fresh'
+    CHECK (status IN ('fresh','stale','superseded')),
+  created_at TEXT NOT NULL,
+  stale_at TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_lans_q
+  ON lineage_answer(enterprise_id, account, question_sig, status);
+"""
+
 SCHEMA = (SCHEMA_V1 + SCHEMA_V2 + SCHEMA_V3 + SCHEMA_V4 + SCHEMA_V5 +
           SCHEMA_V6 + SCHEMA_V7 + SCHEMA_V8 + SCHEMA_V9 + SCHEMA_V10 +
-          SCHEMA_V11)
+          SCHEMA_V11 + SCHEMA_V12)
 
 # Incremental migrations for EXISTING databases (a full SCHEMA script is
 # never replayed blindly: v1 databases must gain v2 objects in place).
 # MIGRATIONS is keyed by the SOURCE version it upgrades FROM.
 MIGRATIONS = {1: SCHEMA_V2, 2: SCHEMA_V3, 3: SCHEMA_V4, 4: SCHEMA_V5,
               5: SCHEMA_V6, 6: SCHEMA_V7, 7: SCHEMA_V8, 8: SCHEMA_V9,
-              9: SCHEMA_V10, 10: SCHEMA_V11}
+              9: SCHEMA_V10, 10: SCHEMA_V11, 11: SCHEMA_V12}
 
 
 class Store:
