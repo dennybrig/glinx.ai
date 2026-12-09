@@ -278,6 +278,8 @@ class BuildPlanSafetyTests(unittest.TestCase):
                 "entity_type": "Supplier",
                 "topic_a": "price_notice",
                 "topic_b": "quality_nonconformity"},
+            "inventory_for_referenced": {"part_nos": ["SYN-PRT-9001"]},
+            "suppliers_for_referenced": {"part_nos": ["SYN-PRT-9001"]},
         }
         for intent in vocab:
             args = sample_args.get(intent, {})

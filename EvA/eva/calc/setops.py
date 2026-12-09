@@ -132,9 +132,27 @@ def union(left=None, right=None, limit: int = MAX_ITEMS, **_):
             "method": "set union (deduped, sorted)"}
 
 
+def passthrough(items=None, **_):
+    """Static list into the step-result chain (for governed foreach
+    sources built from validated plan args, e.g. a referenced-product
+    group recalled from conversation state). Order PRESERVED
+    (salience/recency order of the reference), duplicates dropped."""
+    vals: list[str] = []
+    seen: set[str] = set()
+    for v in items or []:
+        s = str(v)
+        if s not in seen:
+            seen.add(s)
+            vals.append(s)
+    return {"value": vals, "count": len(vals),
+            "method": "passthrough (reference order preserved, "
+                      "duplicates dropped)"}
+
+
 SET_OPS = {
     "collect": collect,
     "intersect": intersect,
     "difference": difference,
     "union": union,
+    "passthrough": passthrough,
 }

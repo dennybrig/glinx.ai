@@ -337,6 +337,14 @@ class SessionStore:
                 for k, v in ws["ambiguous"].items()))
         return "\n".join(parts)[:MAX_RENDERED_CHARS]
 
+    def clear_working_set(self, sid: str) -> None:
+        """CD5-005: explicit topic change drops the typed working set
+        (entity-selection hints only; turns/audit history are kept)."""
+        self.con.execute(
+            "DELETE FROM memory_items WHERE session_id=?", (sid,))
+        self._update_summary(sid)
+        self.con.commit()
+
     def forget(self, sid: str, enterprise: str, user: str) -> bool:
         """Explicit context invalidation for one scope-owned session."""
         if not self.owned(sid, enterprise, user):

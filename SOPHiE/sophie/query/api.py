@@ -215,7 +215,12 @@ class QueryAPI(MetricsApiBase):
     def list_entities(self, etype: str | None = None,
                       limit: int = 50, offset: int = 0) -> dict:
         limit, offset = _bounded(limit), _bounded(offset, lo=0)
-        sql = ("SELECT id, etype, display_name, status FROM entity"
+        sql = ("SELECT id, etype, display_name, status,"
+               " (SELECT a.raw_value FROM entity_alias a"
+               "   WHERE a.entity_id=entity.id"
+               "     AND a.revoked_at IS NULL"
+               "   ORDER BY a.source_system, a.raw_value LIMIT 1)"
+               " AS source_id FROM entity"
                " WHERE enterprise_id=?"
                + (" AND etype=?" if etype else "")
                + " ORDER BY etype, id LIMIT ? OFFSET ?")

@@ -252,7 +252,9 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
      ["sales_order_no"], 32),
     ("document_search",
      [re.compile(r"(what|which|any|find|search|show|list|tell me|dime|"
-                 r"mu[eé]strame|qu[eé]|cu[aá]les|busca[rk]?|busquen|"
+                 r"mu[eé]strame|cu[eé]ntame|hablame|explícame|explicame|"
+                 r"describe|look up|pull up|open|read|qu[eé]|cu[aá]les|"
+                 r"busca[rk]?|busquen|"
                  r"encuentra|muestra[rk]?)\s+\w*[^.?;]*\b"
                  r"(document\w*|documentos?|emails?|correos?|notas?\b|"
                  r"notes?|avisos?|notices?|polic(?:y|ies)|politicas?|"
@@ -471,6 +473,11 @@ def interpret(question: str,
     t = norm(raw)
     res = Interpretation()
     res.locale = "es" if _ES_MARKERS.search(t) else "en"
+    # CD5-005: an explicit topic change means conversation state must
+    # NOT leak into this turn (precedence over any salience score).
+    if slots.TOPIC_SWITCH.search(t):
+        context = None
+        res.matched.append("topic_switch")
     ids = extract_ids(raw)
     res.referenced = dict(ids)
 
@@ -509,6 +516,37 @@ def interpret(question: str,
             res.matched.append(
                 f"cross_source:{topics[0]}+{topics[1]}:{ent}")
             res.referenced = {}
+            return res
+
+    # 1d) CD5-005: group anaphora to the referenced product set
+    # ("how much inventory of those products?", "who supplies them?").
+    # The GROUP explicitly takes all recalled parts (no singular tie
+    # block); facts are re-read from the fabric at execution.
+    if context and slots.group_reference(t):
+        parts = slots.referenced_parts(context)
+        gid = None
+        if re.search(r"inventar|existenci|stock|cu[aá]ntas unidades|"
+                     r"how (much|many).{0,25}(inventor|stock|units)", t):
+            gid = "inventory_for_referenced"
+        elif re.search(r"supplier|proveedor|abastece|abastecen|"
+                       r"supplies|provee|proveen", t):
+            gid = "suppliers_for_referenced"
+        if gid and parts:
+            res.intent = gid
+            res.args = {"part_nos": parts}
+            if gid == "inventory_for_referenced":
+                wh = slots.detect_warehouse(raw)
+                if wh:
+                    res.args["warehouse"] = wh
+            res.confidence = "contextual"
+            res.matched.append(f"group_ref:{gid}:{len(parts)}")
+            return res
+        if gid and not parts:
+            res.clarify = (
+                "No product group has been referenced in this "
+                "conversation yet; name the products or the document "
+                "that mentions them. I will not guess.")
+            res.matched.append("group_ref:empty")
             return res
 
     # 2) all-products-inventory clarification (interface granularity);
@@ -732,6 +770,26 @@ def interpret(question: str,
             return res
         if metric == "invoice_reconciliation":
             args["recon_kind"] = slots.detect_recon_kind(t) or "all"
+        # CD5-005: contextual time period ("same period as before",
+        # "ese mismo periodo") — only when the question explicitly
+        # anaphorizes a period AND the working set holds the filters.
+        if ("date_from" not in args and context
+                and re.search(r"same period|mismo periodo|aquel periodo|"
+                              r"ese periodo|the same dates|esas mismas "
+                              r"fechas|that same window", t)):
+            flt = ((context.get("working_set") or {}).get("filters")
+                   or [])
+            df = next((f.split("=", 1)[1] for f in reversed(flt)
+                       if f.startswith("date_from=")), None)
+            dt = next((f.split("=", 1)[1] for f in reversed(flt)
+                       if f.startswith("date_to=")), None)
+            if df or dt:
+                if df:
+                    args["date_from"] = df
+                if dt:
+                    args["date_to"] = dt
+                res.matched.append("period:contextual")
+                res.confidence = "contextual"
         gb = slots.detect_groupby(t)
         if gb:
             args["group_by"] = gb

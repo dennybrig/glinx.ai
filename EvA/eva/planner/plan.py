@@ -402,6 +402,28 @@ def build_plan(intent: str, args: dict) -> dict:
         obj = (f"{et}s documented under BOTH {a['topic_a']} and "
                f"{a['topic_b']} (set intersection of governed document "
                "mention links)")
+    elif intent in ("inventory_for_referenced", "suppliers_for_referenced"):
+        # CD5-005: bounded fan-out over the referenced product group.
+        # The part list comes from conversation state (typed hints);
+        # every quantity/supplier fact is read from the fabric NOW.
+        nos = a.get("part_nos")
+        if not isinstance(nos, list) or not 1 <= len(nos) <= 12:
+            raise PlanValidationError(
+                "part_nos must be a 1..12-item list")
+        for x in nos:
+            if not isinstance(x, str) or not x or len(x) > 64:
+                raise PlanValidationError(
+                    "part_nos items must be short strings")
+        steps = [
+            _s("s0", "setop.passthrough", {"items": list(nos)}, [],
+               "referenced_parts"),
+            _s("s1", "sophie.view_product_inventory",
+               {"part_no": {"item": "this"}}, ["s0"], "per_product",
+               foreach={"from": "s0.value", "max_items": 8}),
+        ]
+        obj = (f"{'Inventory' if intent == 'inventory_for_referenced' else 'Evidenced suppliers'} "
+               f"for the {len(nos)} referenced product(s) (bounded "
+               "iteration; facts re-read from the fabric now)")
     else:
         raise PlanValidationError(f"no plan for intent {intent!r}")
 

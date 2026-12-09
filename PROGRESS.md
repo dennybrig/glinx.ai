@@ -1430,3 +1430,31 @@ Architectural decisions:
   subset 100%.
 - New tests `tests/test_setops_cd504.py` (12). EvA suite 229 -> 241
   OK; SOPHiE 374 OK; evaluate 110/110, 15/15 abstain.
+
+## E-4. CD5-005 conversational continuity
+- Explicit topic change (TOPIC_SWITCH EN/ES: nuevo tema, cambio de
+  tema, olvídate, forget that, new topic...): orchestrator clears the
+  typed working set AND interpretation ignores context; turns/audit
+  history kept. Verified: after a switch, "esos productos" correctly
+  CLARIFIES instead of resurrecting the released group.
+- Group anaphora to the referenced product set (inventory_for_
+  referenced / suppliers_for_referenced, vocabulary 1.5, 31 intents):
+  bounded foreach (cap 8) over setop.passthrough of the recalled
+  identifiers; facts re-read from the fabric; group membership
+  disclosed as memory HINT, never evidence; truncation disclosed.
+  "Which customers bought them" deliberately NOT shipped (would need
+  per-part name resolution beyond the tool budget); top_customers_
+  with_products remains the governed approximation — reported honestly.
+- Contextual period anaphora for financial_metric ("same period as
+  before" fills date_from/date_to from working-set filters; explicit
+  dates always win).
+- SOPHiE list_entities now carries governed source_id (first live
+  alias) per entity (additive contract field).
+- Document-search verbs widened (cuéntame, háblame, look up, open,
+  read...) — ES/EN paraphrase gap that blocked the brief's chain.
+- 15 new tests (tests/test_continuity_cd505.py): EN/ES group chains,
+  switch precedence, restoration across store handles, allowlisted
+  harvesting, cross-user/cross-enterprise context denial, adversarial
+  history inertness. EvA suite 241 -> 256 OK; SOPHiE 374 OK;
+  evaluate 110/110 | 15/15 | 0; all eval tracks unchanged
+  (challenge 35/47, 0 disclosures, 0 evidence violations).

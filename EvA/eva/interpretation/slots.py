@@ -204,6 +204,49 @@ _CROSS_MARKER = re.compile(
     r"\bboth\b|\bambos\b|\bambas\b|\badem[aá]s\b|\balso\b|"
     r"tambi[eé]n|\band also\b|como asi como")
 
+# CD5-005: explicit topic change. When present, conversation state is
+# NOT consulted at all (the user asked to move on), and the orchestrator
+# clears the typed working set.
+TOPIC_SWITCH = re.compile(
+    r"\bnuevo tema\b|\bnueva pregunta\b|\bcambio de tema\b|"
+    r"\botra cosa\b|\bolv[aá]date\b|\bdejemos eso\b|"
+    r"\bnew topic\b|\bdifferent topic\b|\bforget (?:that|it|the previous)\b|"
+    r"\bstart (?:over|a new topic)\b|\bunrelated (?:question|topic)\b")
+
+# CD5-005: plural/group anaphora to the referenced product set.
+_GROUP_REF = re.compile(
+    r"\b(?:those|these|the) (?:products?|parts?|items?)\b|"
+    r"\b(?:esos|esas|estos|estas) (?:productos?|partes?|[ií]tems?|art[ií]culos?)\b|"
+    r"\blos (?:productos|partes) mencionados\b|\btodos los productos\b|"
+    r"\bambo\s+product|\bde (?:esos|estos) (?:productos|partes)\b|"
+    r"\b(?:who|qui[eé]n(?:es)?)\b[^.?;]{0,15}"
+    r"\b(?:supplies|supply|abastecen|abastece|provee|proveen)\b|"
+    r"\bthey supply\b|\bsuppliers? (?:of|for) (?:them|those|these)|"
+    r"\bproveedores? (?:de )?(?:ellos|esos|estas|estos)\b")
+
+
+def group_reference(t: str) -> bool:
+    return bool(_GROUP_REF.search(t))
+
+
+def referenced_parts(context: dict | None,
+                     cap: int = 8) -> list[str]:
+    """Part identifiers from the typed working set, salience order.
+    Conversation memory is an ENTITY-SELECTION hint only; all facts are
+    re-read from the fabric at execution. Silence -> empty (never
+    guessed)."""
+    ws = (context or {}).get("working_set") or {}
+    out: list[str] = []
+    for it in ws.get("entities", []):
+        if it.get("kind") == "entity:part" and it.get("key"):
+            k = str(it["key"])
+            if k not in out:
+                out.append(k)
+        if len(out) >= cap:
+            break
+    return out
+
+
 _ENTITY_WORD = [
     (re.compile(r"\bsuppliers?\b|\bproveedores?\b"), "Supplier"),
     (re.compile(r"\bparts?\b|\bproductos?\b|\bparte\b"), "Product"),

@@ -57,6 +57,15 @@ class EvaOrchestrator:
                                  sid, qd)
             return ans
 
+        # 1a) CD5-005: explicit topic change clears the typed working
+        # set so historical salience cannot leak into the new topic.
+        from .interpretation.slots import TOPIC_SWITCH
+        from .interpretation.rules import norm as _nq
+        if (self.store is not None and sid is not None
+                and TOPIC_SWITCH.search(_nq(question or ""))):
+            self.store.clear_working_set(sid)
+            context = {}
+
         # 2) interpretation (model provider) + validation gate
         req = ModelRequest(request_id=qd, question=question,
                            context=context)

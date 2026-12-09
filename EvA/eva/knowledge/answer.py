@@ -1142,6 +1142,67 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
             "semantic matching; a part is linked only because the "
             "document itself carries its source identifier")
     # ---- CD5-003: governed financial metric + customer summary -------
+    elif intent in ("inventory_for_referenced",
+                    "suppliers_for_referenced"):
+        want_wh = args.get("warehouse")
+        items = core("s1").get("items") or []
+        lines = []
+        for it in items:
+            d = it.get("data") or {}
+            pn = d.get("part_no") or (it.get("params") or {}).get(
+                "part_no", "?")
+            if it.get("status") != "ok":
+                lines.append(f"{pn}: {it.get('status')}")
+                continue
+            if intent == "inventory_for_referenced":
+                rows = []
+                for r in d.get("inventory") or []:
+                    if want_wh and r.get("warehouse") != want_wh:
+                        continue
+                    rows.append(f"{r.get('warehouse')}="
+                                f"{r.get('quantity_available')}")
+                lines.append(
+                    f"{pn}: " + (", ".join(rows) if rows else
+                                 (f"no stock rows at {want_wh}"
+                                  if want_wh else "no stock rows")))
+            else:
+                sup = d.get("suppliers") or []
+                txt = (", ".join(
+                    str(s.get("display_name") or s.get("source_id") or s)
+                    for s in sup) if sup
+                       else "no evidenced supplier (absence is not a "
+                            "denial)")
+                lines.append(f"{pn}: {txt}")
+        if not items:
+            return nodata_answer(
+                "The referenced product group produced no lookups.",
+                "El grupo de productos referenciado no produjo "
+                "consultas.")
+        listed = "; ".join(lines[:12])
+        head = ("Inventario del grupo referenciado"
+                if (intent == "inventory_for_referenced"
+                    and locale == "es") else
+                "Proveedores con evidencia del grupo referenciado"
+                if intent == "suppliers_for_referenced" and locale == "es"
+                else ("Referenced product group inventory"
+                      if intent == "inventory_for_referenced"
+                      else "Evidenced suppliers of the referenced "
+                           "product group"))
+        ans["direct_answer"] = (
+            f"{head}: {listed}. El grupo procede de la memoria de "
+            "conversación (pista de selección de entidades, NO "
+            "evidencia); cada valor se acaba de leer del tejido de "
+            "conocimiento actual.") if locale == "es" else (
+            f"{head}: {listed}. Group membership comes from "
+            "conversation memory (entity-selection hint, NOT "
+            "evidence); every value above was just re-read from the "
+            "current knowledge fabric.")
+        ans["coverage_notes"].append(
+            f"referenced group: {', '.join(args.get('part_nos') or [])}")
+        if core("s1").get("list_truncated"):
+            lim.append("referenced group truncated to the bounded "
+                       "iteration cap; later members were not queried")
+        return _finalize(ans, execres)
     elif intent == "shared_documentary_topic":
         # CD5-004: answer = governed set intersection over documentary
         # mention links; the searches themselves already contributed

@@ -1,6 +1,6 @@
 {
   "name": "eva_intents",
-  "version": "1.4",
+  "version": "1.5",
   "description": "Closed vocabulary of business intents EvA v0.1.0 can interpret and execute. Every provider (deterministic or LLM) must emit an intent whose name is in this vocabulary and whose args satisfy these types, or it is REJECTED before planning. Tools prefixed sophie.* are SOPHiE contract v1 operations; calc.* are EvA's deterministic calculation engine. NO other tool namespace exists.",
   "locales": [
     "en",
@@ -341,6 +341,35 @@
       "requires_any": [
         "topic_a",
         "topic_b"
+      ]
+    },
+    "inventory_for_referenced": {
+      "description": "CD5-005: inventory (per warehouse) for the GROUP of products referenced in the conversation (typed entity-selection hints; every quantity is re-read from the fabric now).",
+      "args": {
+        "part_nos": "list",
+        "warehouse": "string?"
+      },
+      "tools": [
+        "setop.passthrough",
+        "sophie.view_product_inventory"
+      ],
+      "answer_kind": "referenced_inventory",
+      "requires_any": [
+        "part_nos"
+      ]
+    },
+    "suppliers_for_referenced": {
+      "description": "CD5-005: evidenced suppliers for the GROUP of referenced products (bounded iteration; absence disclosed, never a denial).",
+      "args": {
+        "part_nos": "list"
+      },
+      "tools": [
+        "setop.passthrough",
+        "sophie.view_product_inventory"
+      ],
+      "answer_kind": "referenced_suppliers",
+      "requires_any": [
+        "part_nos"
       ]
     }
   },
