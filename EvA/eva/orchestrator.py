@@ -131,7 +131,8 @@ class EvaOrchestrator:
                     sid, self.ctx.enterprise, self.ctx.user,
                     intent=ans.get("intent"),
                     args=ans.get("intent_args") or {},
-                    generation=gen)
+                    generation=gen,
+                    discovered=ans.get("discovered_entities"))
                 if ing["fabric_changed"]:
                     ans["limitations"].append(
                         "the knowledge fabric advanced (new generation) "

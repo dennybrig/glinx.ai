@@ -51,20 +51,38 @@ def build_plan(intent: str, args: dict) -> dict:
     """Map a validated intent to a step plan. Unknown intents raise."""
     a = dict(args)
     if intent == "count_orders_for_customer":
-        steps = [
-            _s("s1", "sophie.resolve_source_identifier",
-               {"source_system": "ERP-CSV", "id_type": "Customer:ERP",
-                "raw_value": a["customer_id"]}, [], "customer_entity"),
-            _s("s2", "sophie.view_customer_orders",
-               {"customer_id": a["customer_id"]}, [], "orders"),
-            _s("s3", "sophie.traverse",
-               {"entity_id": {"from": "s1.canonical_entity_id"},
-                "direction": "in", "rel_types": ["PLACED"], "depth": 1,
-                "limit": 200}, ["s1"], "placed_edges"),
-            _s("s4", "calc.count", {"items": {"from": "s2.orders"}},
-               ["s2"], "count"),
-        ]
-        obj = f"Count sales orders placed by customer {a['customer_id']}"
+        if a.get("party_name"):
+            # CD5-003: name-based reference — resolve through the governed
+            # find_entity lookup; the metric runs ONLY when exactly one
+            # candidate matched (ambiguity/silence handled in the answer).
+            steps = [
+                _s("s1", "sophie.find_entity",
+                   {"etype": "Customer", "name": a["party_name"],
+                    "limit": 5}, [], "customer_candidates"),
+                _s("s2", "sophie.view_customer_orders",
+                   {"customer_id": {"from": "s1.candidates.0.source_id"}},
+                   ["s1"], "orders",
+                   when={"from": "s1.count", "op": "eq", "value": 1}),
+                _s("s3", "calc.count", {"items": {"from": "s2.orders"}},
+                   ["s2"], "count"),
+            ]
+            obj = (f"Count sales orders for the customer named "
+                   f"{a['party_name']!r} (only if uniquely identified)")
+        else:
+            steps = [
+                _s("s1", "sophie.resolve_source_identifier",
+                   {"source_system": "ERP-CSV", "id_type": "Customer:ERP",
+                    "raw_value": a["customer_id"]}, [], "customer_entity"),
+                _s("s2", "sophie.view_customer_orders",
+                   {"customer_id": a["customer_id"]}, [], "orders"),
+                _s("s3", "sophie.traverse",
+                   {"entity_id": {"from": "s1.canonical_entity_id"},
+                    "direction": "in", "rel_types": ["PLACED"], "depth": 1,
+                    "limit": 200}, ["s1"], "placed_edges"),
+                _s("s4", "calc.count", {"items": {"from": "s2.orders"}},
+                   ["s2"], "count"),
+            ]
+            obj = f"Count sales orders placed by customer {a['customer_id']}"
     elif intent == "list_products_for_customer":
         steps = [
             _s("s1", "sophie.view_customer_orders",
@@ -74,21 +92,50 @@ def build_plan(intent: str, args: dict) -> dict:
         ]
         obj = f"Products purchased by customer {a['customer_id']}"
     elif intent == "total_order_value_for_customer":
-        steps = [
-            _s("s1", "sophie.view_customer_orders",
-               {"customer_id": a["customer_id"]}, [], "orders"),
-            _s("s2", "calc.sum_order_totals",
-               {"orders": {"from": "s1.orders"}}, ["s1"], "total"),
-        ]
-        obj = f"Total order value for customer {a['customer_id']}"
+        if a.get("party_name"):
+            steps = [
+                _s("s1", "sophie.find_entity",
+                   {"etype": "Customer", "name": a["party_name"],
+                    "limit": 5}, [], "customer_candidates"),
+                _s("s2", "sophie.view_customer_orders",
+                   {"customer_id": {"from": "s1.candidates.0.source_id"}},
+                   ["s1"], "orders",
+                   when={"from": "s1.count", "op": "eq", "value": 1}),
+                _s("s3", "calc.sum_order_totals",
+                   {"orders": {"from": "s2.orders"}}, ["s2"], "total"),
+            ]
+            obj = (f"Total order value for the customer named "
+                   f"{a['party_name']!r} (only if uniquely identified)")
+        else:
+            steps = [
+                _s("s1", "sophie.view_customer_orders",
+                   {"customer_id": a["customer_id"]}, [], "orders"),
+                _s("s2", "calc.sum_order_totals",
+                   {"orders": {"from": "s1.orders"}}, ["s1"], "total"),
+            ]
+            obj = f"Total order value for customer {a['customer_id']}"
     elif intent == "order_total":
         steps = [_s("s1", "sophie.view_order_total",
                     {"sales_order_no": a["sales_order_no"]}, [], "total")]
         obj = f"Verified total of sales order {a['sales_order_no']}"
     elif intent == "purchase_orders_for_supplier":
-        steps = [_s("s1", "sophie.view_supplier_orders",
-                    {"supplier_id": a["supplier_id"]}, [], "purchase_orders")]
-        obj = f"Purchase orders for supplier {a['supplier_id']}"
+        if a.get("party_name"):
+            steps = [
+                _s("s1", "sophie.find_entity",
+                   {"etype": "Supplier", "name": a["party_name"],
+                    "limit": 5}, [], "supplier_candidates"),
+                _s("s2", "sophie.view_supplier_orders",
+                   {"supplier_id": {"from": "s1.candidates.0.source_id"}},
+                   ["s1"], "purchase_orders",
+                   when={"from": "s1.count", "op": "eq", "value": 1}),
+            ]
+            obj = (f"Purchase orders for the supplier named "
+                   f"{a['party_name']!r} (only if uniquely identified)")
+        else:
+            steps = [_s("s1", "sophie.view_supplier_orders",
+                        {"supplier_id": a["supplier_id"]}, [],
+                        "purchase_orders")]
+            obj = f"Purchase orders for supplier {a['supplier_id']}"
     elif intent == "invoices_for_order":
         steps = [_s("s1", "sophie.view_order_invoice_trace",
                     {"sales_order_no": a["sales_order_no"]}, [], "invoices")]
@@ -261,6 +308,64 @@ def build_plan(intent: str, args: dict) -> dict:
         ]
         obj = ("Quality complaints documented for products, with their "
                "available inventory where the documents link the parts")
+    # ---- CD5-003: governed financial metric + composite identity -----
+    elif intent == "financial_metric":
+        p = {"metric": a["metric"]}
+        if a.get("customer_id"):
+            p["customer_id"] = a["customer_id"]
+        if a.get("date_from"):
+            p["date_from"] = a["date_from"]
+        if a.get("date_to"):
+            p["date_to"] = a["date_to"]
+        if a.get("recon_kind"):
+            p["recon_kind"] = a["recon_kind"]
+        if a.get("group_by"):
+            p["group_by"] = a["group_by"]
+        if a.get("customer_id") or not a.get("party_name"):
+            steps = [_s("s1", "sophie.metric_query", p, [], "metric")]
+            obj = (f"Governed metric {a['metric']}"
+                   + (f" for customer {a['customer_id']}"
+                      if a.get("customer_id") else ""))
+        else:
+            pm = dict(p)
+            pm["customer_id"] = {"from": "s1.candidates.0.source_id"}
+            steps = [
+                _s("s1", "sophie.find_entity",
+                   {"etype": "Customer", "name": a["party_name"],
+                    "limit": 5}, [], "customer_candidates"),
+                _s("s2", "sophie.metric_query", pm, ["s1"], "metric",
+                   when={"from": "s1.count", "op": "eq", "value": 1}),
+            ]
+            obj = (f"Governed metric {a['metric']} for the customer "
+                   f"named {a['party_name']!r} (only if uniquely "
+                   "identified)")
+    elif intent == "customer_summary":
+        if a.get("customer_id"):
+            cid = a["customer_id"]
+            steps = [
+                _s("s1", "sophie.resolve_source_identifier",
+                   {"source_system": "ERP-CSV", "id_type": "Customer:ERP",
+                    "raw_value": cid}, [], "entity_ref"),
+                _s("s2", "sophie.get_entity",
+                   {"entity_id": {"from": "s1.canonical_entity_id"}},
+                   ["s1"], "entity"),
+                _s("s3", "sophie.view_customer_orders",
+                   {"customer_id": cid}, [], "orders"),
+            ]
+            obj = f"Identity and recorded order count of customer {cid}"
+        else:
+            steps = [
+                _s("s1", "sophie.find_entity",
+                   {"etype": "Customer", "name": a["party_name"],
+                    "limit": 5}, [], "customer_candidates"),
+                _s("s2", "sophie.view_customer_orders",
+                   {"customer_id": {"from": "s1.candidates.0.source_id"}},
+                   ["s1"], "orders",
+                   when={"from": "s1.count", "op": "eq", "value": 1}),
+            ]
+            obj = (f"Identity and recorded order count of the customer "
+                   f"named {a['party_name']!r} (only if uniquely "
+                   "identified)")
     else:
         raise PlanValidationError(f"no plan for intent {intent!r}")
 

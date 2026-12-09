@@ -71,6 +71,11 @@ ENTITY_ARG_KINDS = {
     "part_no": "entity:part",
     "sales_order_no": "entity:order",
 }
+# CD5-003: kinds a renderer may harvest from THIS turn's fabric results
+# (product identifiers carried by documents that were actually
+# returned). Deliberately narrow: adding customers/suppliers from
+# document prose could silently change salience for later questions.
+_DISCOVERABLE_KINDS = frozenset({"entity:part"})
 KIND_LABELS = {
     "entity:customer": "customer", "entity:supplier": "supplier",
     "entity:part": "product", "entity:order": "sales order",
@@ -150,13 +155,20 @@ class SessionStore:
     def ingest(self, sid: str, enterprise: str, user: str, *,
                intent: str | None = None,
                args: dict | None = None,
-               generation: int | None = None) -> dict:
+               generation: int | None = None,
+               discovered: list[dict] | None = None) -> dict:
         """Update the typed working set from a processed question/plan.
 
         Only STRUCTURED, already-validated plan arguments are stored —
         never free text, never model prose. Returns
         {"fabric_changed": bool}: True when the knowledge generation
-        moved since this session last saw the fabric."""
+        moved since this session last saw the fabric.
+
+        CD5-003: `discovered` accepts typed {kind,key} items that a
+        renderer harvested from FABRIC RESULTS of this very turn (e.g.
+        product identifiers carried by documents the search actually
+        returned) — still never free text. Only allowlisted kinds are
+        stored; these remain entity-selection hints, never evidence."""
         if not self.owned(sid, enterprise, user):
             raise PermissionError("session not owned by this scope")
         args = args or {}
@@ -176,6 +188,10 @@ class SessionStore:
 
         for arg, kind in ENTITY_ARG_KINDS.items():
             up(kind, args.get(arg))
+        for d in (discovered or []):
+            if (isinstance(d, dict) and d.get("kind") in
+                    _DISCOVERABLE_KINDS and d.get("key")):
+                up(d["kind"], str(d["key"])[:200])
         if intent:
             up("objective", intent)
         for f in ("date_from", "date_to", "period"):

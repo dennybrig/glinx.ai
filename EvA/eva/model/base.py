@@ -75,6 +75,14 @@ def validate_response(resp: ModelResponse) -> None:
                 continue
             raise ValueError(f"missing required arg {k!r} for "
                              f"intent {resp.intent}")
+    # CD5-003: some intents accept alternative reference forms
+    # (identifier OR party name); at least one must be present —
+    # an empty reference is never executable.
+    any_of = spec.get("requires_any") or []
+    if any_of and not any(k in resp.args for k in any_of):
+        raise ValueError(
+            f"intent {resp.intent} requires at least one of "
+            f"{any_of}")
 
 
 class ModelProvider(ABC):

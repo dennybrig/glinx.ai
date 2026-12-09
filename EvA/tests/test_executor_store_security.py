@@ -270,6 +270,10 @@ class BuildPlanSafetyTests(unittest.TestCase):
                 "period_b_from": "2025-02-01", "period_b_to": "2025-02-28"},
             "complaint_inventory_research": {
                 "query": "quality complaint SYN-PRT-9001"},
+            # CD5-003 governed-financial + composite intents
+            "financial_metric": {"metric": "invoice_count",
+                                 "customer_id": "SYN-CLI-1000"},
+            "customer_summary": {"customer_id": "SYN-CLI-1000"},
         }
         for intent in vocab:
             args = sample_args.get(intent, {})

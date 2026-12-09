@@ -321,7 +321,8 @@ def cmd_query(args):
         store.close()
 
 
-ALLOWED_OPS = {"capabilities", "list_entities", "get_entity",
+ALLOWED_OPS = {"capabilities", "list_entities", "find_entity",
+               "get_entity",
                "resolve_source_identifier", "traverse", "evidence",
                "freshness", "coverage", "view_customer_orders",
                "view_product_inventory", "view_supplier_orders",

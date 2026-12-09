@@ -125,7 +125,8 @@ class QueryAPI(MetricsApiBase):
     def capabilities(self) -> dict:
         return self._env("capabilities", {
             "engine": "sophie",            "operations": [
-                "list_entities", "get_entity", "resolve_source_identifier",
+                "list_entities", "find_entity", "get_entity",
+                "resolve_source_identifier",
                 "traverse", "evidence", "freshness", "coverage",
                 "view_customer_orders", "view_product_inventory",
                 "view_supplier_orders", "view_order_invoice_trace",
@@ -153,6 +154,63 @@ class QueryAPI(MetricsApiBase):
             "limits": {"max_limit": MAX_LIMIT, "max_depth": MAX_DEPTH},
             "contract": "sophie_tool_spec_v1",
             "arbitrary_sql": False})
+
+    def find_entity(self, etype: str, name: str,
+                    limit: int = 10) -> dict:
+        """CD5-003: governed entity lookup by name (display name or live
+        source-identifier alias), case-insensitive containment. Returns
+        CANDIDATES — interpretation must not silently pick one when
+        several match; ambiguity is surfaced, not resolved by the
+        backend. No fuzzy scoring, no guessing."""
+        op = "find_entity"
+        allowed = {"Customer", "Supplier", "Product", "SalesOrder",
+                   "Invoice", "PurchaseOrder", "Warehouse", "Employee"}
+        if etype not in allowed:
+            return self._env(op, {
+                "refusal": f"etype {etype!r} not in the find_entity"
+                           " allowlist"}, "no_data",
+                limitations=["only the listed entity types may be"
+                             " searched by name"])
+        limit = _bounded(limit, hi=25)
+        term = (name or "").strip()
+        if len(term) < 2:
+            return self._env(op, {
+                "refusal": "name query must be at least 2 characters;"
+                           " searching by 1 character would return"
+                           " everything"}, "no_data")
+        like = f"%{term.replace('%', '').replace('_', '')}%"
+        rows = self.store.con.execute(
+            "SELECT DISTINCT e.id AS eid, e.etype, e.display_name,"
+            " e.status,"
+            " (SELECT a.raw_value FROM entity_alias a"
+            "   WHERE a.entity_id=e.id AND a.revoked_at IS NULL"
+            "   ORDER BY a.source_system, a.raw_value LIMIT 1)"
+            " AS source_id"
+            " FROM entity e"
+            " LEFT JOIN entity_alias al ON al.entity_id=e.id"
+            "   AND al.revoked_at IS NULL"
+            " WHERE e.enterprise_id=? AND e.etype=?"
+            " AND e.status != 'merged_into'"
+            " AND (e.display_name LIKE ? COLLATE NOCASE"
+            "      OR al.raw_value LIKE ? COLLATE NOCASE)"
+            " ORDER BY e.id LIMIT ?",
+            (self.ent, etype, like, like, limit + 1)).fetchall()
+        truncated = len(rows) > limit
+        items = []
+        for r in rows[:limit]:
+            exact = term.lower() == (r["display_name"] or "").lower()
+            items.append({"entity_id": r["eid"], "etype": r["etype"],
+                          "display_name": r["display_name"],
+                          "source_id": r["source_id"],
+                          "match": "exact" if exact else "contains"})
+        return self._env(op, {"candidates": items, "count": len(items),
+                              "truncated": truncated,
+                              "query": term, "etype": etype},
+                         "ok" if items else "no_data",
+                         ([] if items else
+                          ["no entity matched by display name or live"
+                           " alias; nothing was invented"])
+                         + self._snapshot_limitations())
 
     def list_entities(self, etype: str | None = None,
                       limit: int = 50, offset: int = 0) -> dict:
@@ -630,9 +688,15 @@ class QueryAPI(MetricsApiBase):
         params.append(limit)
         rows = self.store.con.execute(sql, params).fetchall()
         out = []
+        _docm_cache: dict[str, list] = {}
         for r in rows:
             mrows = self.store.con.execute(
-                "SELECT r.dst_entity, e.display_name, e.etype FROM"
+                "SELECT r.dst_entity, e.display_name, e.etype,"
+                " (SELECT a.raw_value FROM entity_alias a"
+                "   WHERE a.entity_id=r.dst_entity"
+                "     AND a.revoked_at IS NULL"
+                "   ORDER BY a.source_system, a.raw_value LIMIT 1)"
+                " AS source_id FROM"
                 " relationship r JOIN entity e ON e.id=r.dst_entity"
                 " WHERE r.rel_type='DOC_MENTIONS' AND r.status='candidate'"
                 " AND r.src_entity=(SELECT id FROM entity WHERE"
@@ -650,7 +714,28 @@ class QueryAPI(MetricsApiBase):
                            f"{r['passage_id']}",
                 "text": r["text"], "text_sha256": r["text_sha256"],
                 "rank": r["rank"],
-                "mentions": [dict(m) for m in mrows]})
+                "mentions": [dict(m) for m in mrows],
+                # CD5-003: document-level identifier links (all passages)
+                # so a hit on a header passage still carries the entities
+                # the DOCUMENT mentions; distinct from passage-level
+                # mentions above and labelled as such.
+                "doc_mentions": _docm_cache.setdefault(
+                    r["doc_key"],
+                    [dict(m) for m in self.store.con.execute(
+                        "SELECT r.dst_entity, e.display_name, e.etype,"
+                        " (SELECT a.raw_value FROM entity_alias a"
+                        "   WHERE a.entity_id=r.dst_entity"
+                        "     AND a.revoked_at IS NULL"
+                        "   ORDER BY a.source_system, a.raw_value"
+                        "   LIMIT 1) AS source_id FROM"
+                        " relationship r JOIN entity e"
+                        " ON e.id=r.dst_entity"
+                        " WHERE r.rel_type='DOC_MENTIONS'"
+                        " AND r.status='candidate'"
+                        " AND r.src_entity=(SELECT id FROM entity WHERE"
+                        "  etype='Document' AND canonical_key=?"
+                        "  AND enterprise_id=?)",
+                        (r["doc_key"], self.ent)).fetchall()])})
         return self._env("search_documents",
                          {"query": query, "results": out},
                          "ok" if out else "no_data",

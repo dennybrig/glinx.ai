@@ -103,30 +103,71 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
         ans["missing"].append(f"no evidence in snapshot for: {what_es if locale=='es' else what}")
         return _finalize(ans, execres)
 
+    def party_gate(noun_en: str, noun_es: str):
+        """CD5-003 governance gate for name-resolved references:
+        a unique governed candidate -> (display_name, source_id);
+        otherwise the answer is finalized here (no_data or clarify)
+        and None is returned — an ambiguous name is never silently
+        resolved into an enterprise fact."""
+        s1 = R.get("s1", {})
+        cands = (s1.get("data") or {}).get("candidates") or []
+        if s1.get("status") != "ok":
+            nodata_answer(
+                f"No {noun_en} matching the given name was found in "
+                "this enterprise.",
+                f"No se encontró {noun_es} que coincida con el nombre "
+                "dado en esta empresa.")
+            return None
+        if len(cands) != 1:
+            ans["answer_status"] = "clarify"
+            listed = "; ".join(
+                f"{c.get('display_name')} [{c.get('source_id')}]"
+                for c in cands[:5])
+            ans["direct_answer"] = (
+                f"Más de un {noun_es} coincide con ese nombre: {listed}. "
+                "¿Cuál de ellos? No selecciono uno en silencio."
+            ) if locale == "es" else (
+                f"More than one {noun_en} matches that name: {listed}. "
+                "Which one do you mean? I will not silently select an "
+                f"ambiguous {noun_en}.")
+            ans["limitations"].append(
+                "the governed name lookup returned several candidates; "
+                "choosing between them belongs to the human")
+            return None
+        c = cands[0]
+        return (c.get("display_name") or "?",
+                c.get("source_id") or c.get("display_name"))
+
     if intent == "count_orders_for_customer":
+        subject = args["customer_id"]
+        cnt_step = "s4"
+        if args.get("party_name") and not args.get("customer_id"):
+            gate = party_gate("customer", "cliente")
+            if gate is None:
+                return ans
+            subject = f"{gate[0]} ({gate[1]})"
+            cnt_step = "s3"
         s2 = R.get("s2", {})
         if s2.get("status") == "no_data":
             return nodata_answer(
-                f"No customer orders for {args['customer_id']} were found.",
-                f"No se encontraron pedidos para {args['customer_id']}.")
-        n = core("s4").get("value")
-        ans["facts"].append({"claim": f"orders placed by {args['customer_id']}",
+                f"No customer orders for {subject} were found.",
+                f"No se encontraron pedidos para {subject}.")
+        n = core(cnt_step).get("value")
+        ans["facts"].append({"claim": f"orders placed by {subject}",
                              "value": n, "level": "calculation"})
         ans["entities"].append({"etype": "Customer",
-                                "source_id": args["customer_id"],
-                                "canonical_id": core("s1").get(
-                                    "canonical_entity_id"),
-                                "display": args["customer_id"]})
+                                "source_id": args.get("customer_id"),
+                                "display": subject})
         if locale == "es":
             ans["direct_answer"] = (
-                f"El cliente {args['customer_id']} registró {n} pedidos "
+                f"El cliente {subject} registró {n} pedidos "
                 "(ventas) en la copia disponible.")
         else:
             ans["direct_answer"] = (
-                f"Customer {args['customer_id']} placed {n} sales orders "
+                f"Customer {subject} placed {n} sales orders "
                 "in the available snapshot.")
         _attach_edge_evidence(ans, R.get("s3", {}),
-                              f"order-placement edges for {args['customer_id']}")
+                              f"order-placement edges for {subject}")
     elif intent == "list_products_for_customer":
         s1 = R.get("s1", {})
         if s1.get("status") == "no_data":
@@ -148,11 +189,19 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
         ans["evidence_refs"].append(
             _src_ref("view_customer_orders", execres, "orders+lines"))
     elif intent == "total_order_value_for_customer":
-        s1 = R.get("s1", {})
+        subject = args["customer_id"]
+        tot_step = "s2"
+        if args.get("party_name") and not args.get("customer_id"):
+            gate = party_gate("customer", "cliente")
+            if gate is None:
+                return ans
+            subject = f"{gate[0]} ({gate[1]})"
+            tot_step = "s3"
+        s1 = R.get("s2" if tot_step == "s3" else "s1", {})
         if s1.get("status") == "no_data":
             return nodata_answer("No orders found for this customer.",
                                  "No se encontraron pedidos de este cliente.")
-        tot = core("s2")
+        tot = core(tot_step)
         ans["calculations"].append({"value": tot.get("value"),
                                     "method": tot.get("method"),
                                     "limitations": tot.get(
@@ -163,11 +212,11 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
                      "outstanding)", "value": tot.get("value"),
             "level": "calculation"})
         ans["direct_answer"] = (
-            (f"Valor total de pedidos del cliente {args['customer_id']}: "
+            (f"Valor total de pedidos del cliente {subject}: "
              f"{tot.get('value')} "
              f"({tot.get('order_count')} pedidos, sin evidencia de "
              "moneda en la fuente).") if locale == "es" else
-            f"Total order value for customer {args['customer_id']}: "
+            f"Total order value for customer {subject}: "
             f"{tot.get('value')} across {tot.get('order_count')} orders. "
             "This is ORDER VALUE — not revenue, invoiced value or "
             "outstanding balance.")
@@ -201,21 +250,29 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
         ans["evidence_refs"].append(
             _src_ref("view_order_total", execres, "order lines + header"))
     elif intent == "purchase_orders_for_supplier":
-        s1 = R.get("s1", {})
+        subject = args["supplier_id"]
+        po_step = "s1"
+        if args.get("party_name") and not args.get("supplier_id"):
+            gate = party_gate("supplier", "proveedor")
+            if gate is None:
+                return ans
+            subject = f"{gate[0]} ({gate[1]})"
+            po_step = "s2"
+        s1 = R.get(po_step, {})
         if s1.get("status") == "no_data":
             return nodata_answer(
-                f"No purchase orders for supplier {args['supplier_id']} "
+                f"No purchase orders for supplier {subject} "
                 "in the snapshot.",
-                f"Sin órdenes de compra para {args['supplier_id']}.")
-        pos = core("s1").get("purchase_orders") or []
+                f"Sin órdenes de compra para {subject}.")
+        pos = core(po_step).get("purchase_orders") or []
         shown = pos[:CAP]
         ans["facts"].append({"claim": "purchase orders (record-evidenced)",
                              "value": [_po_no(p) for p in shown],
                              "level": "verified_fact"})
         ans["direct_answer"] = (
-            (f"El proveedor {args['supplier_id']} tiene {len(pos)} "
+            (f"El proveedor {subject} tiene {len(pos)} "
              f"órdenes de compra: {_join_ids(shown)}.") if locale == "es"
-            else f"Supplier {args['supplier_id']} has {len(pos)} purchase "
+            else f"Supplier {subject} has {len(pos)} purchase "
                  f"orders: {_join_ids(shown)}.")
         ans["evidence_refs"].append(
             _src_ref("view_supplier_orders", execres, "PO records"))
@@ -255,6 +312,33 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
         d = core("s1")
         inv = d.get("inventory") or []
         sup = d.get("suppliers") or []
+        wh = args.get("warehouse")
+        if wh:
+            matched = [i for i in inv
+                       if str(i.get("warehouse") or "").upper()
+                       == str(wh).upper()]
+            if not matched:
+                where = "; ".join(
+                    f"{i.get('warehouse')}="
+                    f"{i.get('quantity_available')}" for i in inv[:CAP])
+                ans["direct_answer"] = (
+                    f"No hay filas de inventario para {args['part_no']} "
+                    f"en el almacén {wh}. Almacenes con filas registradas: "
+                    f"{where or 'ninguno'}. La ausencia describe este "
+                    "snapshot; no afirma que el almacén no tenga existencias "
+                    "en la empresa.") if locale == "es" else (
+                    f"No inventory rows for {args['part_no']} at warehouse "
+                    f"{wh}. Warehouses with recorded rows: "
+                    f"{where or 'none'}. This absence describes the "
+                    "snapshot; it does not assert the warehouse has no "
+                    "stock in the enterprise.")
+                ans["missing"].append(f"inventory row at warehouse {wh}")
+                _attach_edge_evidence(ans, R.get("s1", {}),
+                                      "inventory rows (other warehouses)")
+                return _finalize(ans, execres)
+            inv = matched
+            lim.append(f"warehouse filter {wh} applied to the reported "
+                       "rows; quantities are per-warehouse records")
         ans["facts"].append({"claim": "warehouse quantities",
                              "value": inv, "level": "verified_fact"})
         ans["direct_answer"] = (
@@ -605,6 +689,8 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
                 "estos términos.")
         seen_ent = set()
         docs_hit = []
+        discovered: list[dict] = []
+        seen_disc = set()
         for r in results[:CAP]:
             ans["facts"].append({
                 "claim": f"documentary assertion in {r.get('doc_key')} "
@@ -617,16 +703,28 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
                 "text_sha256": r.get("text_sha256"),
                 "supports": "retrieved document passage (content is "
                             "untrusted data)"})
-            for m in (r.get("mentions") or []):
-                key = (m.get("etype"), m.get("id"))
+            for m in ((r.get("mentions") or [])
+                      + (r.get("doc_mentions") or [])):
+                key = (m.get("etype"),
+                       m.get("id") or m.get("dst_entity"))
                 if key in seen_ent:
                     continue
                 seen_ent.add(key)
                 ans["entities"].append({
                     "etype": m.get("etype"),
                     "display": m.get("display_name"),
-                    "canonical_id": m.get("id"),
+                    "canonical_id": m.get("id") or m.get("dst_entity"),
                     "source_id": m.get("display_name")})
+                # CD5-003: product identifiers carried by documents this
+                # search ACTUALLY returned become typed follow-up hints
+                # (entity-selection memory; never enterprise evidence).
+                # Doc-level links count too: a header-passage hit still
+                # means the DOCUMENT mentions the part.
+                if (m.get("etype") == "Product" and m.get("source_id")
+                        and m["source_id"] not in seen_disc):
+                    seen_disc.add(m["source_id"])
+                    discovered.append({"kind": "entity:part",
+                                       "key": m["source_id"]})
             if r.get("doc_key") not in docs_hit:
                 docs_hit.append(r.get("doc_key"))
         top = results[0]
@@ -674,6 +772,14 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
         if docs_hit:
             ans["coverage_notes"].append(
                 "documents hit: " + ", ".join(docs_hit))
+        if discovered:
+            ans["discovered_entities"] = discovered
+            ans["coverage_notes"].append(
+                "products carried by the matched documents: "
+                + ", ".join(d["key"] for d in discovered[:10])
+                + " (document-level source-ID links recorded by SOPHiE; "
+                "retained as follow-up reference hints only, never as "
+                "evidence)")
         lim.append(DOC_TRUST_NOTE)
         lim.append("passage citations are locator + content-hash "
                    "references into the document layer; they are a "
@@ -998,6 +1104,191 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
             "links recorded by SOPHiE (exact source-ID identity), NOT "
             "semantic matching; a part is linked only because the "
             "document itself carries its source identifier")
+    # ---- CD5-003: governed financial metric + customer summary -------
+    elif intent == "financial_metric":
+        party = bool(args.get("party_name")) and not args.get("customer_id")
+        if party:
+            gate = party_gate("customer", "cliente")
+            if gate is None:
+                return ans
+            subject: str | None = f"{gate[0]} ({gate[1]})"
+            m_step = "s2"
+        else:
+            subject = (f"customer {args['customer_id']}"
+                       if args.get("customer_id") else None)
+            m_step = "s1"
+        ms = R.get(m_step, {})
+        d = ms.get("data") or {}
+        lim.extend(ms.get("limitations") or [])
+        if d.get("refusal"):
+            ans["answer_status"] = "no_data"
+            ans["direct_answer"] = (
+                "La definición gobernada de la métrica rechazó la "
+                f"consulta: {d['refusal']}") if locale == "es" else (
+                "The governed metric definition refused this query: "
+                f"{d['refusal']}")
+            ans["limitations"].append(
+                "refusal comes from the governed metric registry "
+                "(do-not-invent); no substitute or estimated value is "
+                "offered")
+            return _finalize(ans, execres)
+        if ms.get("status") != "ok":
+            return nodata_answer(
+                f"No data returned for metric {args['metric']}"
+                + (f" for {subject}" if subject else "") + ".",
+                f"Sin datos para la métrica {args['metric']}"
+                + (f" de {subject}." if subject else "."))
+        metric = d.get("metric") or args["metric"]
+        scope = f" for {subject}" if subject else ""
+        if metric == "orders_vs_invoiced":
+            o = d.get("orders") or {}
+            iv = d.get("invoiced") or {}
+            ans["facts"].extend([
+                {"claim": "recorded sales orders (order_date side)",
+                 "value": {"count": o.get("count"),
+                           "value": o.get("value"),
+                           "without_linked_invoice":
+                               o.get("without_invoice")},
+                 "level": "verified_fact"},
+                {"claim": "invoiced side (invoice_date side)",
+                 "value": {"count": iv.get("count"),
+                           "value": iv.get("value")},
+                 "level": "verified_fact"}])
+            ans["direct_answer"] = (
+                f"Pedidos registrados{scope}: {o.get('count')} por "
+                f"{o.get('value')} ({o.get('without_invoice')} sin factura "
+                "vinculada en el snapshot). Lado facturado: "
+                f"{iv.get('count')} facturas por {iv.get('value')}. Cada "
+                "lado usa SU propia fecha gobernada; NUNCA se netean en "
+                "una sola cifra de exposición.") if locale == "es" else (
+                f"Recorded sales orders{scope}: {o.get('count')} totaling "
+                f"{o.get('value')} ({o.get('without_invoice')} without a "
+                "linked invoice in the snapshot). Invoiced side: "
+                f"{iv.get('count')} invoices totaling {iv.get('value')}. "
+                "Each side filters on its own governed date; the two are "
+                "NEVER netted into a single exposure figure.")
+            lim.append((d.get("method")
+                        or "per-side governed metrics")
+                       + "; currency declared by no source fact")
+        elif metric == "invoice_reconciliation":
+            sections = [k for k in (
+                "orders_without_invoices", "invoices_without_orders",
+                "multi_invoice_orders", "duplicate_invoice_numbers",
+                "value_consistency") if isinstance(d.get(k), dict)]
+            recon = args.get("recon_kind") or "all"
+            if recon != "all" and d.get(recon):
+                sections = [recon]
+            parts = []
+            for k in sections:
+                sec = d.get(k) or {}
+                sample = sec.get("sample") or []
+                bits = f"{k}: count={sec.get('count')}"
+                if sample:
+                    bits += (f" (e.g. {', '.join(map(str, sample[:5]))}"
+                             + ("…" if len(sample) > 5 else "") + ")")
+                parts.append(bits)
+            ans["facts"].append({
+                "claim": "invoice/order reconciliation (set differences "
+                         "between source systems)",
+                "value": {k: d.get(k) for k in sections},
+                "level": "verified_fact"})
+            ans["direct_answer"] = (
+                f"Conciliación pedido↔factura: {'; '.join(parts) or 'nada '
+                'que reportar'}. Estas son DIFERENCIAS DE CONJUNTOS entre "
+                "registros del snapshot, no errores; la falta de factura "
+                "no prueba impago.") if locale == "es" else (
+                f"Order↔invoice reconciliation: "
+                f"{'; '.join(parts) or 'nothing to report'}. These are "
+                "SET DIFFERENCES between source records in this snapshot, "
+                "not errors; a missing invoice does not imply non-"
+                "payment.")
+        else:
+            if d.get("groups") and args.get("group_by"):
+                rows = "; ".join(
+                    f"{g.get('group')}: {g.get('value')} "
+                    f"({g.get('count')} invoices)"
+                    for g in d["groups"][:CAP])
+                ans["facts"].append({
+                    "claim": f"governed metric {metric} grouped by "
+                             f"{args['group_by']} ({d.get('formula')})",
+                    "value": d.get("groups"), "level": "verified_fact"})
+                ans["direct_answer"] = (
+                    f"{metric}{scope} por {args['group_by']}: {rows}. "
+                    "Cada bucket suma exactamente una moneda (o el "
+                    "estado explícito 'sin moneda declarada'; las "
+                    "buckets NUNCA se combinan." if locale == "es" else
+                    f"{metric}{scope} by {args['group_by']}: {rows}. "
+                    "Each bucket sums exactly one currency (or the "
+                    "explicit undeclared state); buckets are NEVER "
+                    "combined.")
+                if d.get("currency_policy"):
+                    lim.append(str(d["currency_policy"]))
+                return _finalize(ans, execres)
+            ans["facts"].append({
+                "claim": f"governed metric {metric}{scope} "
+                         f"({d.get('formula')})",
+                "value": d.get("total"), "level": "verified_fact"})
+            ans["calculations"].append({
+                "value": d.get("total"), "method": d.get("formula"),
+                "limitations": []})
+            unit_word = ("facturas" if locale == "es" else "invoices")
+            ans["direct_answer"] = (
+                (f"{metric}{scope}: {d.get('total')} en {d.get('count')} "
+                 f"{unit_word} ({d.get('formula')}).")
+                if locale == "es" else
+                (f"{metric}{scope}: {d.get('total')} across "
+                 f"{d.get('count')} {unit_word} ({d.get('formula')})."))
+            if args.get("date_from"):
+                ans["coverage_notes"].append(
+                    f"period {args['date_from']}..{args['date_to']}")
+    elif intent == "customer_summary":
+        party = bool(args.get("party_name")) and not args.get("customer_id")
+        orders_step = "s3"
+        if party:
+            gate = party_gate("customer", "cliente")
+            if gate is None:
+                return ans
+            display, cid = gate
+            orders_step = "s2"
+        else:
+            if R.get("s1", {}).get("status") == "no_data":
+                return nodata_answer(
+                    f"Customer {args['customer_id']} was not found in "
+                    "this enterprise.",
+                    f"Cliente {args['customer_id']} no encontrado en "
+                    "esta empresa.")
+            ent = core("s2").get("entity") or {}
+            display = ent.get("display_name") or args["customer_id"]
+            cid = args["customer_id"]
+            ans["entities"].append({
+                "etype": "Customer", "display": display,
+                "canonical_id": ent.get("id"), "source_id": cid})
+        os = R.get(orders_step, {})
+        orders = (core(orders_step).get("orders") or [])
+        n = len(orders)
+        ans["facts"].append({"claim": f"customer identity of {cid}",
+                             "value": display,
+                             "level": "verified_fact"})
+        ans["facts"].append({"claim": f"sales orders recorded for {cid}",
+                             "value": n, "level": "calculation"})
+        if os.get("status") == "no_data":
+            ans["missing"].append(
+                "no order rows recorded for this customer in the "
+                "snapshot (absence, not denial of orders in the "
+                "enterprise)")
+        ans["direct_answer"] = (
+            f"El cliente {cid} es «{display}». Tiene {n} pedido(s) de "
+            "venta registrados en la copia disponible.") if locale == "es" \
+            else (
+            f"Customer {cid} is “{display}”. It has {n} recorded sales "
+            "order(s) in the available snapshot.")
+        ans["evidence_refs"].append(
+            _src_ref("view_customer_orders", execres,
+                     "customer order records"))
+        if party:
+            ans["entities"].append({
+                "etype": "Customer", "display": display,
+                "source_id": cid})
     else:  # unknown intent reaching answer stage: abstain explicitly
         ans["answer_status"] = "abstain"
         ans["direct_answer"] = (

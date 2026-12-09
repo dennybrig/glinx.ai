@@ -1,6 +1,6 @@
 {
   "name": "eva_intents",
-  "version": "1.2",
+  "version": "1.3",
   "description": "Closed vocabulary of business intents EvA v0.1.0 can interpret and execute. Every provider (deterministic or LLM) must emit an intent whose name is in this vocabulary and whose args satisfy these types, or it is REJECTED before planning. Tools prefixed sophie.* are SOPHiE contract v1 operations; calc.* are EvA's deterministic calculation engine. NO other tool namespace exists.",
   "locales": [
     "en",
@@ -9,13 +9,19 @@
   "intents": {
     "count_orders_for_customer": {
       "args": {
-        "customer_id": "string"
+        "customer_id": "string?",
+        "party_name": "string?"
       },
       "tools": [
         "sophie.view_customer_orders",
         "calc.count"
       ],
-      "answer_kind": "count"
+      "answer_kind": "count",
+      "notes": " CD5-003: exactly one of customer_id/party_name must be present; party_name resolves through sophie.find_entity and CLARIFIES when several candidates match",
+      "requires_any": [
+        "customer_id",
+        "party_name"
+      ]
     },
     "list_products_for_customer": {
       "args": {
@@ -29,14 +35,19 @@
     },
     "total_order_value_for_customer": {
       "args": {
-        "customer_id": "string"
+        "customer_id": "string?",
+        "party_name": "string?"
       },
       "tools": [
         "sophie.view_customer_orders",
         "calc.sum_order_totals"
       ],
       "answer_kind": "money",
-      "notes": "sum of DISTINCT order amount_total (dedup by sales_order_no); metric = order value, NOT revenue/invoiced"
+      "notes": "sum of DISTINCT order amount_total (dedup by sales_order_no); metric = order value, NOT revenue/invoiced CD5-003: exactly one of customer_id/party_name must be present; party_name resolves through sophie.find_entity and CLARIFIES when several candidates match",
+      "requires_any": [
+        "customer_id",
+        "party_name"
+      ]
     },
     "order_total": {
       "args": {
@@ -49,12 +60,18 @@
     },
     "purchase_orders_for_supplier": {
       "args": {
-        "supplier_id": "string"
+        "supplier_id": "string?",
+        "party_name": "string?"
       },
       "tools": [
         "sophie.view_supplier_orders"
       ],
-      "answer_kind": "list"
+      "answer_kind": "list",
+      "notes": "CD5-003: supplier_id or party_name (find_entity resolution; ambiguity clarifies)",
+      "requires_any": [
+        "supplier_id",
+        "party_name"
+      ]
     },
     "invoices_for_order": {
       "args": {
@@ -67,12 +84,14 @@
     },
     "inventory_for_product": {
       "args": {
-        "part_no": "string"
+        "part_no": "string",
+        "warehouse": "string?"
       },
       "tools": [
         "sophie.view_product_inventory"
       ],
-      "answer_kind": "list"
+      "answer_kind": "list",
+      "notes": "optional warehouse code (e.g. ALM-VZ) filters the reported warehouses"
     },
     "suppliers_for_product": {
       "args": {
@@ -263,6 +282,47 @@
       ],
       "answer_kind": "report",
       "notes": "CD4-009: delta between committed knowledge generations; distinguishes new business activity from late-arriving history and coverage changes"
+    },
+    "financial_metric": {
+      "description": "CD5-003: governed financial metric query (invoice/CFDI intelligence and governed comparisons) with explicit metric identification and do-not-invent refusals.",
+      "args": {
+        "metric": "string",
+        "customer_id": "string?",
+        "party_name": "string?",
+        "date_from": "string?",
+        "date_to": "string?",
+        "recon_kind": "string?",
+        "group_by": "string?"
+      },
+      "tools": [
+        "sophie.metric_query",
+        "sophie.find_entity"
+      ],
+      "answer_kind": "metric",
+      "notes": "metric must be one of the registered governed metrics (invoice_count, invoiced_value, invoiced_tax_total, orders_vs_invoiced, invoice_reconciliation, ...); concepts deliberately NOT registered (recognized revenue, cash received, accounts receivable, outstanding balances, tax liability) are REFUSED at interpretation with the registry reason; never forced into the nearest metric",
+      "requires_any": [
+        "metric"
+      ]
+    },
+    "customer_summary": {
+      "description": "CD5-003: customer identity (name) plus their recorded sales-order count in one composed answer.",
+      "args": {
+        "customer_id": "string?",
+        "party_name": "string?"
+      },
+      "tools": [
+        "sophie.resolve_source_identifier",
+        "sophie.get_entity",
+        "sophie.view_customer_orders",
+        "sophie.find_entity",
+        "calc.count"
+      ],
+      "answer_kind": "customer_summary",
+      "notes": "identity from governed entity record; count from view_customer_orders; the two are reported as separate governed facts",
+      "requires_any": [
+        "customer_id",
+        "party_name"
+      ]
     }
   },
   "non_intents": {

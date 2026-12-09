@@ -1359,3 +1359,43 @@ Architectural decisions:
   numbers; 0 value mismatches; refusals hold).
 - Tests: `tests/test_finance_cd5.py` (24). SOPHiE suite 350 -> **374
   OK**.
+
+## E-2. CD5-003 structured interpretation pipeline (in progress)
+- NEW `EvA/eva/interpretation/slots.py`: composable EN/ES slot
+  extractors (metric, recon_kind, period+bounds, party name noun-anchored
+  AND loose trailing-name, warehouse, explicit grouping, do-not-invent
+  concepts). Pure functions; silence = absence; no guessing.
+- SOPHiE `find_entity` op (contract v1.16, 59 ops): governed CANDIDATE
+  lookup by display_name/live alias, allowlisted etypes, ambiguity
+  surfaced (exact/contains kind + count), never resolved backend-side.
+- SOPHiE search_documents rows now carry `doc_mentions` (document-level
+  DOC_MENTIONS links) so a header-passage hit still exposes the
+  identifiers the document mentions; passage-level `mentions` unchanged.
+  Latent dedup bug fixed in the EvA renderer (dst_entity vs id key).
+- Vocabulary `eva_intents_v1.json` 1.2 -> **1.3** (28 intents):
+  `financial_metric`, `customer_summary`; `requires_any` enforcement in
+  `validate_response` (model/base.py); party_name alternatives on
+  count_orders/total_order_value/purchase_orders; warehouse on inventory.
+- rules.py: NOT_REGISTERED pre-screen (recognized revenue / cash
+  received / accounts receivable refused in EN+ES before routing, with
+  registry reason); financial_metric rules (split patterns fix scorer
+  fairness); customer_summary; inventory unit-phrasings + warehouse
+  slot; entity_profile copular identity; document_search quejas;
+  party_name derivation incl. loose-tail candidate; metric table
+  ordered reconciliation-before-count.
+- plan.py/answer.py: party_name -> find_entity -> when(count==1) ->
+  governed view; `party_gate` clarification renderer (multi-candidate
+  -> clarify listing candidates; none -> no_data; never silent pick).
+- conversation/store.py `ingest(discovered=...)`: typed entity
+  harvesting from FABRIC RESULTS of the current turn (allowlisted
+  kinds only, never free text). End-to-end verified: document search
+  QA-2025-121 -> SYN-PRT-9001 harvested -> "What stock of that part
+  exists in ALM-VZ?" resolves (contextual) -> ALM-VZ=100.
+- Live verification (gate fabric, deterministic provider): EN/ES
+  invoiced totals match raw-CSV ground truth exactly (Metalflux
+  536,488.40 via loose NAME; Bahia 1,995,583.96); CFDI counts; orders
+  without invoices 130; duplicate invoices 0; per-currency buckets
+  rendered with no-combination policy; cash/AR/margin refused.
+- Suites: EvA 229 OK · SOPHiE 374 OK (post-change).
+- CLI note: `ask --session` needs the RETURNED session UUID; unknown
+  labels are treated as foreign and create a fresh session (by design).

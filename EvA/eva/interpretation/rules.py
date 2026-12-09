@@ -19,6 +19,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import slots
+
 # ---------------------------------------------------------------- helpers
 
 def norm(text: str) -> str:
@@ -45,7 +47,7 @@ _ES_MARKERS = re.compile(
 # anaphoric references that require conversation context
 _ANAPHORA = re.compile(
     r"\b(this|these|that|those|it|their|the y|their)\b|"
-    r"\b(este|esta|estos|estas|su|sus|dicho|dicha|menciona"
+    r"\b(este|esta|estos|estas|esa|esas|esos|su|sus|dicho|dicha|menciona"
     r"\w*|el pedido|la orden|el cliente|el producto|la factura)\b")
 
 # questions explicitly about ALL products with inventory: the v0.1.0
@@ -183,7 +185,13 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
      ["sales_order_no"], 21),
     ("inventory_for_product",
      [re.compile(r"(inventory|inventario|stock|available quantity|"
-                 r"cantidad disponible|existencias)")],
+                 r"cantidad disponible|existencias)"),
+      # CD5-003: unit-count phrasings ("¿cuántas unidades hay
+      # disponibles?", "how many units are available")
+      re.compile(r"(cu[aá]ntas?|how many)\s+\w*\s*unidades?\b|"
+                 r"\bunits?\s+(available|in stock)|"
+                 r"\bdisponibles?\b[^.?;]*\b(syn-prt|haya|hay)\b|"
+                 r"hay\s+\w*\s*disponibles?")],
      ["part_no"], 16),
     ("entity_profile",
      [re.compile(r"(tell me about|profile|details? of|dime (sobre|acerca)|"
@@ -196,8 +204,44 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
       re.compile(r"quien (es|son)\b[^.;?]*(customer|cliente|supplier|"
                  r"proveedor|producto|product)"),
       re.compile(r"datos (del|de la|de)\s*(customer|cliente|supplier|"
-                 r"proveedor|producto|product)")],
+                 r"proveedor|producto|product)"),
+      # CD5-003: copular identity form ("What product is SYN-PRT-9006?")
+      re.compile(r"what (the )?(product|producto|part|pieza|customer|"
+                 r"cliente|supplier|proveedor) (is|are|was|were)\b"),
+      re.compile(r"qu[eé]\s+(?:el|la)?\s*(producto|cliente|proveedor|"
+                 r"product|part)\s+(es|era)\b")],
      ["profile_id"], 25),
+    # ---- CD5-003: governed financial intelligence + composite identity
+    ("financial_metric",
+     [re.compile(r"total[^.?;]{0,25}invoiced"),
+      re.compile(r"invoiced (for|to|value|total|amount)"),
+      re.compile(r"how (many|much)[^.?;]{0,25}(invoice|cfdi)|"
+                 r"invoice (count|total)|"
+                 r"(number|count) of (cfdi|invoices?)"),
+      re.compile(r"(total|importe|valor|suma)[^.?;]{0,15}facturad"),
+      re.compile(r"facturad[^.?;]{0,20}cliente"),
+      re.compile(r"cu[aá]nt[oa]s?\s+(facturas|cfdi)|"
+                 r"cfdi[^.?;]{0,25}(cliente|tiene|emitid|registrad)"),
+      re.compile(r"orders? (without|lacking|missing|not yet) "
+                 r"(an )?invoices?|pedidos?\s+(sin|aun no)\s*factur|"
+                 r"invoices? without orders?|"
+                 r"facturas? sin (los )?pedidos?"),
+      re.compile(r"cu[aá]nto[^.?;]{0,20}factur"),
+      re.compile(r"duplicate invoices?|facturas? duplicadas?"),
+      re.compile(r"(reconcil|concilia)[^.?;]*(invoice|factura|orders?|"
+                 r"pedidos?)"),
+      re.compile(r"invoice[^.?;]*consisten|invoice[^.?;]*mismatch"),
+      re.compile(r"(orders?|pedidos?)[^.?;]{0,30}(vs\.?|versus|compar)"
+                 r"[^.?;]{0,30}(invoic|factur)")],
+     [], 24),
+    ("customer_summary",
+     [re.compile(r"(nombre|name)[^.?;]{0,30}(cliente|customer)"
+                 r"[^.?;]*(cu[aá]ntos|cu[aá]ntas|how many|pedidos|orders)"),
+      re.compile(r"(cu[aá]ntos|how many)[^.?;]*(pedidos|orders)[^.?;]*"
+                 r"(nombre|name)[^.?;]*(cliente|customer)"),
+      re.compile(r"(customer|cliente)[^.?;]*\b(name|nombre)\b[^.?;]*"
+                 r"(order|pedido|how many|cu[aá]ntos)")],
+     [], 24),
     # ---- CD-002: unstructured-document + candidate-relationship intents
     ("order_documentary_context",
      [re.compile(r"(complaints?|quejas?|no conformidad|non.?conformity|"
@@ -212,7 +256,7 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
                  r"encuentra|muestra[rk]?)\s+\w*[^.?;]*\b"
                  r"(document\w*|documentos?|emails?|correos?|notas?\b|"
                  r"notes?|avisos?|notices?|polic(?:y|ies)|politicas?|"
-                 r"procedimientos?|procedures?)\b"),
+                 r"procedimientos?|procedures?|complaints?|quejas?)\b"),
       re.compile(r"\b(document\w*|documentos?|emails?|correos?|notices?|"
                  r"avisos?)\b[^.?;]*(mention|mentioning|containing|"
                  r"contain|about|regarding|that|que|mencionan?|contienen|"
@@ -440,6 +484,15 @@ def interpret(question: str,
             res.matched.append(f"future:{name}")
             return res
 
+    # 1b) CD5-003: do-not-invent pre-screen. Concepts deliberately NOT
+    # in the governed metric registry are refused with the registry
+    # reason before any nearest-intent coercion.
+    for pat, reason in slots.NOT_REGISTERED_CONCEPTS:
+        if pat.search(t):
+            res.unsupported = "this asks for " + reason
+            res.matched.append("not_registered:pre-screen")
+            return res
+
     # 2) all-products-inventory clarification (interface granularity);
     # NOT when a complaint-research question legitimately spans several
     # products (CD3-007 composite intent)
@@ -618,7 +671,102 @@ def interpret(question: str,
                 "period_b_to": bt}
     elif intent == "complaint_inventory_research":
         args = {"query": raw.strip().rstrip("?!.:")}
+    # ---- CD5-003: governed financial + composite-identity derivation --
+    elif intent == "financial_metric":
+        metric, blocked = slots.detect_metric(t)
+        if blocked:
+            res.unsupported = "this asks for " + blocked
+            res.matched.append("not_registered:financial")
+            res.intent = None
+            return res
+        if metric is None:
+            res.clarify = ("I matched a financial question but could not "
+                           "identify WHICH governed metric. Supported: "
+                           "invoice_count, invoiced_value, "
+                           "invoiced_tax_total, orders_vs_invoiced, "
+                           "invoice_reconciliation. I will not guess one.")
+            res.matched.append("metric:unspecified")
+            res.intent = None
+            return res
+        args = {"metric": metric}
+        if "customer_id" in ids:
+            args["customer_id"] = ids["customer_id"]
+        else:
+            nm = slots.detect_party_name(raw, "customer")
+            if not nm:
+                nm = slots.detect_party_loose(raw)
+                if nm:
+                    res.matched.append("party_name:loose-tail")
+            if nm:
+                args["party_name"] = nm
+                res.matched.append("party_name:customer")
+        toks = slots.PERIOD_PAT.findall(t)
+        if len(toks) == 1:
+            df, dt_ = slots.period_bounds(toks[0])
+            args["date_from"], args["date_to"] = df, dt_
+        elif len(toks) > 1:
+            res.clarify = ("A metric query takes a single period; this "
+                           "question named several. To compare two "
+                           "periods ask: 'compare <metric> between "
+                           "January 2025 and February 2025'.")
+            res.matched.append("period:ambiguous")
+            res.intent = None
+            return res
+        if metric == "invoice_reconciliation":
+            args["recon_kind"] = slots.detect_recon_kind(t) or "all"
+        gb = slots.detect_groupby(t)
+        if gb:
+            args["group_by"] = gb
+    elif intent == "customer_summary":
+        args = {}
+        if "customer_id" in ids:
+            args["customer_id"] = ids["customer_id"]
+        else:
+            ctx = _context_lookup(context, "customer_id", intent)
+            amb = (context or {}).get("ambiguous") or {}
+            if amb.get("entity:customer") and not ids.get("customer_id"):
+                res.clarify = ("Several customers were discussed "
+                               "recently; name the one you mean — I "
+                               "will not guess.")
+                res.matched.append("ambiguous_context:entity:customer")
+                res.intent = None
+                return res
+            if ctx:
+                args["customer_id"] = ctx
+                res.confidence = "contextual"
+            else:
+                nm = slots.detect_party_name(raw, "customer")
+                if not nm:
+                    nm = slots.detect_party_loose(raw)
+                if nm:
+                    args["party_name"] = nm
+                    res.matched.append("party_name:customer")
+                else:
+                    res.clarify = ("Which customer? Give the display name "
+                                   "or the SYN-CLI-… identifier; I will "
+                                   "not guess.")
+                    res.matched.append("customer:unspecified")
+                    res.intent = None
+                    return res
+    if intent == "inventory_for_product":
+        wh = slots.detect_warehouse(raw)
+        if wh:
+            args["warehouse"] = wh
+            res.matched.append("warehouse:" + wh)
     missing = [a for a in reqs if a not in args]
+    if missing:
+        # CD5-003: a party NAME (not identifier) is a legitimate
+        # reference: resolve it through the governed find_entity lookup
+        # downstream. Ambiguity is handled there — never by guessing.
+        _party_arg = {"customer_id": "customer", "supplier_id": "supplier"}
+        for a in list(missing):
+            kind = _party_arg.get(a)
+            if kind:
+                nm = slots.detect_party_name(raw, kind)
+                if nm:
+                    args["party_name"] = nm
+                    missing.remove(a)
+                    res.matched.append(f"party_name:{kind}")
     if missing:
         res.clarify = (f"The question needs a concrete "
                        f"{'/'.join(missing)}; none was given and "

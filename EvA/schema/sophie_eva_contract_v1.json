@@ -1,6 +1,6 @@
 {
   "name": "sophie_eva_contract",
-  "version": "1.15",
+  "version": "1.16",
   "description": "How EvA consumes SOPHiE through its public CLI surface only. EvA MUST NOT import sophie.* or read SOPHiE's SQLite schema. All runtime transport is subprocess invocation of `bin/sophie query` (or `bin/sophie batch`) with --json; envelopes are validated against this contract before any consumer sees them. Contract↔implementation drift is checked automatically by EvA/tests/test_contract_drift.py and SOPHiE/tests/test_contract_sync.py.",
   "transport": {
     "kind": "subprocess-cli",
@@ -175,12 +175,14 @@
         "date_from": "string|null",
         "date_to": "string|null",
         "group_by": "string|null",
-        "top_n": "int|null"
+        "top_n": "int|null",
+        "customer_id": "string|null",
+        "recon_kind": "string|null"
       },
       "data": {
         "metric": "string"
       },
-      "semantics": "deterministic Decimal aggregation over DISTINCT entity ids; refusals (unknown metric, period filter on dateless metric, bad top_n) return status=no_data with data.refusal and NEVER a guessed or zero answer; values carry formula, completeness and evidence_ids"
+      "semantics": "deterministic Decimal aggregation over DISTINCT entity ids; refusals (unknown metric, period filter on dateless metric, bad top_n) return status=no_data with data.refusal and NEVER a guessed or zero answer; values carry formula, completeness and evidence_ids; customer_id scopes to a single customer via governed single-hop relationships (unknown customer = refusal, never zero); recon_kind selects an invoice_reconciliation report kind"
     },
     "metric_snapshot": {
       "params": {
@@ -759,6 +761,19 @@
         "count": "int",
         "note": "string"
       }
+    },
+    "find_entity": {
+      "params": {
+        "etype": "string",
+        "name": "string",
+        "limit": "int|null"
+      },
+      "data": {
+        "candidates": "array",
+        "count": "int",
+        "truncated": "bool"
+      },
+      "semantics": "governed name/alias lookup returning CANDIDATES (exact | contains); never resolves ambiguity itself; no fuzzy scoring; unknown term returns status=no_data and invents nothing"
     }
   },
   "security_rules": [
