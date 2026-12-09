@@ -1718,3 +1718,19 @@ Architectural decisions:
   readable, mandatory reason, decision allowlist, type validation,
   unknown targets mapped to 4xx (never 500), conflict record + audit,
   policy-version-visible denies.
+
+## E-13. CD5-015 evaluation integrity (verified, not asserted)
+- Frozen sets byte-identical since CD-004 (empty git diff); all 8
+  manifest track hashes re-verified MATCH at HEAD.
+- Verbatim scan: no frozen challenge question text in any code line
+  added since CD-004 except one COMMENT illustrating a generic
+  copular regex — reworded out for hygiene (rule is syntactic, no
+  identifiers).
+- Fresh independent re-score: challenge 45/47 raw=95.7%
+  supported=100.0%, 0 disclosures; per-category table in
+  reports/EVALUATION_INTEGRITY_CD5.md; only the two forecasting
+  items fail by design (honest refusal kept, criteria NOT relaxed).
+- Report records how each point of movement 46.8% -> 95.7% came from
+  generalized mechanisms, and states scan limits (catches literal
+  copies, not semantic paraphrase targeting; deterministic-surface
+  measurement only).

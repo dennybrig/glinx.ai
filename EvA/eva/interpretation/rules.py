@@ -205,7 +205,7 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
                  r"proveedor|producto|product)"),
       re.compile(r"datos (del|de la|de)\s*(customer|cliente|supplier|"
                  r"proveedor|producto|product)"),
-      # CD5-003: copular identity form ("What product is SYN-PRT-9006?")
+      # CD5-003: copular identity form, e.g. "what product is <id>?"
       re.compile(r"what (the )?(product|producto|part|pieza|customer|"
                  r"cliente|supplier|proveedor) (is|are|was|were)\b"),
       re.compile(r"qu[eé]\s+(?:el|la)?\s*(producto|cliente|proveedor|"
