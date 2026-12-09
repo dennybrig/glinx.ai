@@ -1591,3 +1591,43 @@ Architectural decisions:
   enterprise_admin), full role matrix, membership revocation,
   enterprise resolution rules, session ownership, audit of denies,
   permission-universe completeness.
+
+## E-9. CD5-011 restricted loopback-only application gateway
+- app/gateway/gateway.py: stdlib HTTP gateway, DISABLED BY DEFAULT —
+  binds nothing until an operator explicitly runs serve; refuses any
+  non-loopback bind address (tested). Routes are a hard allowlist
+  ((method,path) -> stable permission id) enforced through the CD5-010
+  authorization layer; unknown routes/permissions deny.
+- Sessions: CD5-009 tokens travel ONLY in an HttpOnly SameSite=Strict
+  cookie — never in URLs, never visible to page JS. CSRF: state-
+  changing requests need a custom header (classic cross-site form
+  posts cannot set it) plus same-origin Origin/Sec-Fetch-Site checks.
+- Limits: 64 KiB request bodies (413), JSON-only, bounded concurrency
+  via semaphore (503 beyond --max-concurrent), question length cap,
+  query limit clamps. Every response: CSP (default-src 'self', no
+  inline/external script or style), nosniff, DENY framing,
+  no-referrer, no-store, correlation id; error envelopes carry no
+  stack traces, paths or engine internals (raw detail goes to audit +
+  operator stderr).
+- Engine boundary: EvA is invoked ONLY through its public CLI contract
+  (EVA_MODE=synthetic subprocess, --json before the subcommand), never
+  imported. Conversation session ids are namespaced server-side to
+  "<username>@<client-id>" with strict pattern validation — one user
+  cannot address another user's EvA session even by guessing ids.
+- Gateway events (login, login_denied, ask, csrf/cross-origin/
+  traversal/route denials, timeouts) emit to the SOPHiE op_event
+  stream with the correlation id.
+- No default accounts: operator creates the first local user via the
+  explicit `adduser` subcommand (interactive password prompt).
+- Honest limits: local synthetic development grade; application-level
+  controls only (no OS-enforced boundary); no TLS on loopback http;
+  corporate deployment NO-GO.
+- Tests (18) over real HTTP: public healthz + header presence,
+  unknown-route 404, static serving, traversal blocks (encoded and
+  naive), 401 on every protected route, bad-password no-cookie,
+  login/whoami/logout token invalidation, CSRF header required,
+  cross-origin rejection, role denial (viewer vs audit) + admin pass,
+  cross-enterprise denial on query AND body, body limit 413, invalid
+  JSON 400, session-id injection 400, real EvA ask + follow-up
+  through the CLI contract, overview shape, concurrency 503 under
+  load, non-loopback bind refused.
