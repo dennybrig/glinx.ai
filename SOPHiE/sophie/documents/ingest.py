@@ -214,7 +214,7 @@ def ingest_documents(store, enterprise_id: str, root: str | Path,
     stats = {"ingested": 0, "updated": 0, "unchanged": 0, "skipped": 0,
              "missing_marked": 0, "passages": 0, "mentions_new": 0,
              "thread_edges_new": 0, "not_present_partial_export": 0,
-             "symlinks_skipped": 0,
+             "symlinks_skipped": 0, "changed_keys": [],
              "limitations": []}
     seen_keys = set()
     all_entries = sorted(root.rglob("*"))
@@ -261,6 +261,7 @@ def ingest_documents(store, enterprise_id: str, root: str | Path,
                 "UPDATE document SET status='superseded' WHERE id=?",
                 (cur["id"],))
             stats["updated"] += 1
+            stats["changed_keys"].append(rel)
         else:
             # a document previously marked 'missing' that reappears gets a
             # NEW version row; status history is never rewritten backwards
@@ -269,6 +270,7 @@ def ingest_documents(store, enterprise_id: str, root: str | Path,
                 " WHERE enterprise_id=? AND doc_key=? AND status='missing'"
                 " AND content_sha256!=?", (enterprise_id, rel, sha))
             stats["ingested"] += 1
+            stats["changed_keys"].append(rel)
         import time as _t
         src_mod = _t.strftime("%Y-%m-%dT%H:%M:%S%z",
                               _t.localtime(stat.st_mtime))
@@ -306,6 +308,7 @@ def ingest_documents(store, enterprise_id: str, root: str | Path,
                 "UPDATE document SET status='missing' WHERE id=?",
                 (row["id"],))
             stats["missing_marked"] += 1
+            stats["changed_keys"].append(r["doc_key"])
         else:
             stats["not_present_partial_export"] += 1
     stats["thread_edges_new"] = _thread_emails(store, enterprise_id, gen)

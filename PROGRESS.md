@@ -1498,3 +1498,27 @@ Architectural decisions:
   stole an inventory question (now defect-worded only); plural
   aggregate document questions keep listing (Q055).
 - New tests: SOPHiE expansion 9, EvA doc-fact extraction 10.
+
+## E-6. CD5-007 document synchronization lifecycle (integrated)
+- SyncEngine deliveries now carry a documents/ subtree split from the
+  EDDiE dataset scan: register plans the document delta against the
+  authoritative document table (new/modified/unchanged/missing, never
+  the data-file ledger); apply stages documents AFTER the dataset
+  build — full deliveries replace the docs mirror (absent -> status
+  'missing', versions+passages retained), partial deliveries merge
+  (absence proves nothing). Documents never enter the CSV corpus.
+- Fault point sync:apply:before-docs; ingest_documents commits
+  atomically, so an interrupted doc stage leaves the previous document
+  generation current and queryable; failed deliveries disclose that the
+  dataset generation applied while documents stayed intact;
+  force_retry completes.
+- Every changed document key runs the conservative impact closure
+  (invalidate_for_paths, actor=system:sophie-sync) -> invalidation_event
+  recorded; bookkeeping errors disclosed in-report, never swallowed.
+- Tests: tests/test_sync_docs_cd507.py — 10 scenarios (new, identical
+  re-delivery no_change, duplicate-id replay, modify+supersede with FTS
+  current-only proof, partial absence, full absence marks missing,
+  reappearance (version never rewritten backwards), revised email
+  thread edges, out-of-order rejection, fault-injected interruption +
+  force_retry). SOPHiE 393 OK, EvA 266 OK, evaluate 110/110|15/15|0,
+  challenge FROZEN 45/47 supported 100%, security 11/11, 0 disclosures.

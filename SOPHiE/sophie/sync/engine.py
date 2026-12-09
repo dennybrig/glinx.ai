@@ -70,6 +70,13 @@ class SyncError(RuntimeError):
     pass
 
 
+DOCS_SUBDIR = "documents"
+
+
+def _is_doc_rel(rel: str) -> bool:
+    return rel.split("/", 1)[0] == DOCS_SUBDIR
+
+
 class SyncEngine:
     def __init__(self, store: Store, enterprise_id: str, *,
                  eddie_bin: str | Path, mapping_path: str | Path,
@@ -87,6 +94,16 @@ class SyncEngine:
 
     def _eddie_db(self, source_key: str) -> Path:
         return self.work_root / self.ent / source_key / "eddie.db"
+
+    def _docs_mirror(self, source_key: str) -> Path:
+        return self.work_root / self.ent / source_key / "docs-mirror"
+
+    def _doc_state(self) -> dict[str, str]:
+        """Current authoritative document layer (doc_key -> content sha)."""
+        rows = self.store.con.execute(
+            "SELECT doc_key, content_sha256 FROM document WHERE"
+            " enterprise_id=? AND status='current'", (self.ent,)).fetchall()
+        return {r["doc_key"]: r["content_sha256"] for r in rows}
 
     # ---------- ledger helpers ----------
     def _delivery_row(self, source_key: str, delivery_id: str):
@@ -141,7 +158,10 @@ class SyncEngine:
                                 f"out_of_order: seq {seq} does not advance"
                                 f" past {self._max_seq(source_key)}")
         scan = scan_staging(Path(staging_root))
-        files = scan["files"]
+        all_files = scan["files"]
+        files = {r: v for r, v in all_files.items() if not _is_doc_rel(r)}
+        doc_files = {r[len(DOCS_SUBDIR) + 1:]: v
+                     for r, v in all_files.items() if _is_doc_rel(r)}
         state = self._file_state(source_key)
         new = sorted(r for r in files if r not in state
                      or state[r][1] == "absent")
@@ -155,6 +175,17 @@ class SyncEngine:
                          if st == "present" and r not in files)
         changed = bool(new or modified
                        or (missing if kind == "full" else False))
+        # document layer delta (CD5-007): authoritative state is the
+        # document table, not the data-file ledger
+        dstate = self._doc_state()
+        dnew = sorted(r for r in doc_files if r not in dstate)
+        dmod = sorted(r for r in doc_files
+                      if r in dstate and dstate[r] != doc_files[r][0])
+        dunch = len(doc_files) - len(dnew) - len(dmod)
+        dmissing = sorted(k for k in dstate if k not in doc_files)
+        docs_changed = bool(dnew or dmod
+                            or (dmissing if kind == "full" else False))
+        changed = changed or docs_changed
         plan = {"kind": kind, "files_delivered": len(files),
                 "new": _cap(new), "modified": _cap(modified),
                 "unchanged": _cap(unchanged),
@@ -162,6 +193,18 @@ class SyncEngine:
                 "symlinks_skipped": _cap(scan["symlinks_skipped"]),
                 "retraction_possible": kind == "full",
                 "changed": changed,
+                "documents": {
+                    "delivered": len(doc_files),
+                    "new": _cap(dnew), "modified": _cap(dmod),
+                    "unchanged": dunch,
+                    "missing_in_delivery": _cap(dmissing),
+                    "changed": docs_changed,
+                    "note": (
+                        "full delivery: documents absent from it will be"
+                        " marked missing (versions and passages retained)"
+                        if kind == "full" and dmissing else
+                        "partial delivery: document absence proves"
+                        " nothing" if dmissing else "")},
                 "note": ("partial delivery: absence does NOT mean deletion"
                          if kind == "partial" and missing else
                          "full delivery: files missing from it will be"
@@ -219,6 +262,7 @@ class SyncEngine:
         mirror = self._mirror(source_key)
         candidate = mirror.with_name(mirror.name + f".new-{delivery_id}")
         t0 = time.monotonic()
+        applied_gen = None
         try:
             # 1. build candidate corpus = current mirror + delivery
             if candidate.exists():
@@ -226,13 +270,17 @@ class SyncEngine:
             candidate.mkdir(parents=True)
             if mirror.exists():
                 for p in mirror.rglob("*"):
-                    if p.is_file() and not p.is_symlink():
+                    if p.is_file() and not p.is_symlink() and not _is_doc_rel(
+                            p.relative_to(mirror).as_posix()):
                         dst = candidate / p.relative_to(mirror)
                         dst.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copy2(p, dst)
             for p in staging.rglob("*"):
                 if p.is_file() and not p.is_symlink():
-                    dst = candidate / p.relative_to(staging)
+                    relp = p.relative_to(staging).as_posix()
+                    if _is_doc_rel(relp):
+                        continue  # documents stage separately (CD5-007)
+                    dst = candidate / relp
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(p, dst)
             if kind == "full":
@@ -289,6 +337,16 @@ class SyncEngine:
                               availability="available",
                               detail={"delivery_id": delivery_id,
                                       "generation": gen})
+            applied_gen = gen
+            # 4b. document layer (CD5-007): staged under documents/.
+            # Full deliveries replace the docs-mirror (absent documents are
+            # marked missing, versions retained); partial deliveries merge.
+            # Never infer deletion from a partial export.
+            doc_stage = [p for p in staging.rglob("*")
+                         if p.is_file() and not p.is_symlink()
+                         and _is_doc_rel(p.relative_to(staging).as_posix())]
+            docs_report = self._apply_documents(
+                source_key, delivery_id, kind, staging, doc_stage)
             report = {"delivery_id": delivery_id, "kind": kind,
                       "generation": gen, "snapshot_id": snap,
                       "plan": plan, "extraction_status": stats["status"],
@@ -296,6 +354,7 @@ class SyncEngine:
                           "rows_processed", "facts_new",
                           "facts_retracted", "relationships_verified",
                           "status")},
+                      "documents": docs_report,
                       "duration_s": round(time.monotonic() - t0, 2)}
             with self.store.con:
                 self.store.con.execute(
@@ -326,10 +385,77 @@ class SyncEngine:
                  detail={"source_key": source_key,
                          "delivery_id": delivery_id,
                          "error": err[:300]})
+            note = ("previous knowledge generation remains valid;"
+                    " retry with force_retry=True")
+            if applied_gen is not None:
+                note = (f"dataset generation {applied_gen} was already"
+                        " applied; the DOCUMENT stage failed and was rolled"
+                        " back — the previous document versions remain"
+                        " current and queryable; retry with"
+                        " force_retry=True")
             return {"status": "failed", "delivery_id": delivery_id,
-                    "error": err,
-                    "note": "previous knowledge generation remains valid;"
-                            " retry with force_retry=True"}
+                    "error": err, "note": note}
+
+    def _apply_documents(self, source_key: str, delivery_id: str,
+                         kind: str, staging: Path,
+                         doc_stage: list[Path]) -> dict | None:
+        """Synchronize the document layer of a delivery (CD5-007).
+
+        Returns None when the delivery carries no documents and the
+        enterprise has no document layer to reconcile. Document ingest
+        commits atomically; an interrupted run leaves the previous
+        document generation intact. Invalidation bookkeeping is
+        conservative (impact closure) and never breaks an applied sync."""
+        if not doc_stage and not self._doc_state():
+            return None
+        from ..documents.ingest import ingest_documents
+        docs_mirror = self._docs_mirror(source_key)
+        self.store.fault("sync:apply:before-docs")
+        if kind == "full":
+            cand = docs_mirror.with_name(
+                docs_mirror.name + f".new-{delivery_id}")
+            if cand.exists():
+                shutil.rmtree(cand)
+            cand.mkdir(parents=True)
+            for p in doc_stage:
+                rel = p.relative_to(staging).as_posix()[
+                    len(DOCS_SUBDIR) + 1:]
+                dst = cand / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, dst)
+            old = None
+            if docs_mirror.exists():
+                old = docs_mirror.with_name(
+                    docs_mirror.name + f".old-{delivery_id}")
+                docs_mirror.rename(old)
+            cand.rename(docs_mirror)
+            if old is not None:
+                shutil.rmtree(old)
+            mode = "replace"
+        else:
+            docs_mirror.mkdir(parents=True, exist_ok=True)
+            for p in doc_stage:
+                rel = p.relative_to(staging).as_posix()[
+                    len(DOCS_SUBDIR) + 1:]
+                dst = docs_mirror / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, dst)
+            mode = "merge"
+        stats = ingest_documents(self.store, self.ent, docs_mirror,
+                                 full=(kind == "full"))
+        changed_keys = sorted(stats.pop("changed_keys", []))
+        impact = None
+        if changed_keys:
+            try:
+                from ..dependencies.impact import invalidate_for_paths
+                impact = invalidate_for_paths(
+                    self.store, self.ent, changed_keys,
+                    actor="system:sophie-sync")
+            except Exception as e:  # bookkeeping never breaks a sync
+                impact = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
+        return {"mode": mode, "delivered": len(doc_stage),
+                "changed_keys": _cap(changed_keys), "ingest": stats,
+                "impact": impact}
 
     def _update_file_state(self, source_key, delivery_id, kind, staging,
                            plan):
@@ -338,6 +464,8 @@ class SyncEngine:
             for p in staging.rglob("*"):
                 if p.is_file() and not p.is_symlink():
                     rel = p.relative_to(staging).as_posix()
+                    if _is_doc_rel(rel):
+                        continue  # document ledger is the document table
                     sha, size = _file_sha(p), p.stat().st_size
                     prev = self.store.con.execute(
                         "SELECT 1 FROM sync_file_state WHERE enterprise_id=?"
