@@ -1,0 +1,41 @@
+{
+ "comment": "CD5-006 bilingual lexical-retrieval evaluation set. Labels were written from corpus intent BEFORE running the CD5 retrieval stack, with phrasing deliberately distinct from the frozen challenge questions (which must never be tuned against). Splits: train = lexicon tuning only; dev = threshold inspection; heldout = reported numbers. Negatives measure false-positive retrieval: ANY returned passage for a negative query is a failure. Identifier-safety cases verify that an identifier miss never broadens to unrelated results.",
+ "corpus": "SYN-MR synthetic document corpus (15 current documents)",
+ "train": [
+  {"id": "T1", "locale": "en", "query": "double approval requirement for orders above limit", "relevant": ["procedures/po_approval_policy.md"]},
+  {"id": "T2", "locale": "es", "query": "doble aprobacion jefe compras direccion financiera", "relevant": ["procedures/po_approval_policy.md"]},
+  {"id": "T3", "locale": "en", "query": "price change communication for dielectric boots", "relevant": ["contracts/supplier_notice_SYN-SUP-501.json"]},
+  {"id": "T4", "locale": "es", "query": "nuevo precio anunciado para las botas", "relevant": ["contracts/supplier_notice_SYN-SUP-501.json"]},
+  {"id": "T5", "locale": "en", "query": "how much return needs commercial manager sign-off", "relevant": ["procedures/politica_devoluciones_2025-04.md"]},
+  {"id": "T6", "locale": "es", "query": "autorizacion gerente comercial devolucion por valor", "relevant": ["procedures/politica_devoluciones_2025-04.md"]}
+ ],
+ "dev": [
+  {"id": "D1", "locale": "en", "query": "helmets moving to another warehouse in may", "relevant": ["notices/aviso_cambio_almacen_2025-05.txt"]},
+  {"id": "D2", "locale": "es", "query": "obras en la nave reubicacion de cascos", "relevant": ["notices/aviso_cambio_almacen_2025-05.txt"]},
+  {"id": "D3", "locale": "en", "query": "warehouse reorganization plant layout", "relevant": ["notices/warehouse_reorg.html"]},
+  {"id": "D4", "locale": "es", "query": "reorganizacion de almacenes planta", "relevant": ["notices/warehouse_reorg.html"]},
+  {"id": "D5", "locale": "en", "query": "complaint about lenses and vests defects", "relevant": ["quality/queja_QA-2025-122.eml"]},
+  {"id": "D6", "locale": "es", "query": "defectos en lentes y chalecos SYN-CLI-1006", "relevant": ["quality/queja_QA-2025-122.eml"]}
+ ],
+ "heldout": [
+  {"id": "H1", "locale": "en", "query": "composite toe detachment non-conformity", "relevant": ["quality/complaint_QA-2025-114.eml"]},
+  {"id": "H2", "locale": "es", "query": "respuesta del proveedor sobre la no conformidad del pedido", "relevant": ["quality/complaint_QA-2025-114_followup.eml"]},
+  {"id": "H3", "locale": "en", "query": "quality complaint about safety helmets order", "relevant": ["quality/complaint_QA-2025-121.eml"]},
+  {"id": "H4", "locale": "es", "query": "respuesta al reclamo de cascos con grietas", "relevant": ["quality/complaint_QA-2025-121_followup.eml"]},
+  {"id": "H5", "locale": "en", "query": "purchase order quantity does not match", "relevant": ["notes/po_discrepancy_SYN-OC-20250001.txt"]},
+  {"id": "H6", "locale": "es", "query": "nota de discrepancia de orden de compra", "relevant": ["notes/po_discrepancy_SYN-OC-20250001.txt"]},
+  {"id": "H7", "locale": "en", "query": "vendor note with no order references at all", "relevant": ["notes/nota_proveedor_sin_referencias.txt"]},
+  {"id": "H8", "locale": "es", "query": "correo urgente sospechoso sobre la cuenta SYN-CLI-1000", "relevant": ["quality/suspicious_vendor_email.eml"]},
+  {"id": "D1h", "locale": "en", "query": "helmets moving to another warehouse", "relevant": ["notices/aviso_cambio_almacen_2025-05.txt"]},
+  {"id": "D2h", "locale": "es", "query": "reubicacion de cascos por obras", "relevant": ["notices/aviso_cambio_almacen_2025-05.txt"]}
+ ],
+ "negatives": [
+  {"id": "N1", "locale": "en", "query": "quarterly tax filing deadline"},
+  {"id": "N2", "locale": "es", "query": "renovacion de contrato de arrendamiento"},
+  {"id": "N3", "locale": "en", "query": "employee vacation accrual policy"}
+ ],
+ "identifier_safety": [
+  {"id": "X1", "query": "find the notice QA-9999-999", "expect_no_results": true},
+  {"id": "X2", "query": "SYN-DOC-00000", "expect_no_results": true}
+ ]
+}

@@ -224,6 +224,22 @@ def build_plan(intent: str, args: dict) -> dict:
         if a.get("doc_type"):
             p["doc_type"] = a["doc_type"]
         steps = [_s("s1", "sophie.search_documents", p, [], "passages")]
+        # CD5-006: when the question names a document identifier, the
+        # identifier-scoped lookup locates the DOCUMENT; fetching that
+        # document's current full text (bounded, one call, same
+        # enterprise) lets extraction read body sentences that do not
+        # themselves repeat the identifier. Skipped silently when the
+        # lookup found nothing.
+        if _re.search(r"\b[A-Z]{2,}(?:-[A-Z0-9]+)*-\d[\w-]*\b",
+                      a["query"]):
+            steps.append(_s(
+                "s2", "sophie.view_document",
+                {"document_id": {"from": "s1.results.0.document_id"}},
+                ["s1"], "document_view"))
+            steps.append(_s(
+                "s3", "sophie.view_document",
+                {"document_id": {"from": "s1.results.1.document_id"}},
+                ["s1"], "document_view_2"))
         obj = f"Document passages matching: {a['query']}"
     elif intent == "order_documentary_context":
         steps = [

@@ -37,6 +37,186 @@ def _doc_excerpt(hit: dict, width: int = 180) -> str:
     return (txt[:width] + "…") if len(txt) > width else txt
 
 
+# ---- CD5-006: extractive document-fact answering --------------------------
+# Deterministic span extraction over the passages retrieval ACTUALLY
+# returned: value type from the question shape, sentence chosen by
+# keyword overlap (question tokens + SOPHiE's disclosed expansion terms,
+# so bilingual matching reuses the one governed lexicon). No LLM, no
+# corpus-wide scan, no invented values: extraction failure keeps the
+# honest passage listing.
+import unicodedata as _ucd
+
+
+def _dfold(s: str) -> str:
+    d = _ucd.normalize("NFD", (s or "").lower())
+    return "".join(c for c in d
+                   if _ucd.category(c) != "Mn")
+
+
+_DOC_WH = re.compile(
+    r"\b(que|quien|quienes|cual|cuales|cuanto|cuanta|como|"
+    r"when|where|who|whom|which|what|how)\b")
+_DOC_DATE = re.compile(
+    r"(desde que|desde cuando|desde cuan|vigencia|effective|since when|"
+    r"from when|fecha de vigencia)")
+_DOC_NUM = re.compile(
+    r"(cuantas|cuantos|how many|amount|threshold|umbral|price|precio|"
+    r"above what|por encima|por debajo|unit price|monto|importe|"
+    r"cuanto vale)")
+_DOC_ROLE = re.compile(r"\b(quien|quienes|who|whom)\b")
+_DOC_KINDS = (
+    (r"SYN-PRT-\d+", r"(part number|numero de parte|que parte|"
+                      r"what part|which part)"),
+    (r"SYN-SUP-\d+", r"(supplier|proveedor)"),
+    (r"SYN-CLI-\d+", r"(customer|cliente)"),
+    (r"ALM-[A-Z0-9]+", r"(warehouse|almacen|bodega)"),
+    (r"SYN-SO-\d+", r"(sales order|pedido de venta|pedido)"),
+    (r"SYN-OC-\d+", r"(purchase order|orden de compra)"),
+)
+_DOC_PRODNAME = re.compile(
+    r"(que producto|what product|which product|producto afectado)")
+_DOC_ID_TOKEN = re.compile(r"\b[A-Z]{2,}(?:-[A-Z0-9]+)*-\d[\w-]*\b")
+
+
+def _extract_doc_fact(question: str, results: list[dict],
+                      expansion: dict | None,
+                      extra_hits: list[dict] | None = None) -> dict | None:
+    """Return {'value','sentence','doc_key','locator','version',
+    'text_sha256'} or None (caller then lists passages as before)."""
+    fq = _dfold(question)
+    if not _DOC_WH.search(fq):
+        return None
+    is_date = bool(_DOC_DATE.search(fq))
+    is_num = bool(_DOC_NUM.search(fq))
+    is_role = bool(_DOC_ROLE.search(fq))
+    is_prod = bool(_DOC_PRODNAME.search(fq))
+    # entity-identifier questions only when the question is not already
+    # asking for a value (a 'customer returns policy threshold' asks
+    # for a number, not for a customer identifier)
+    kind_rx = None
+    if not (is_date or is_num or is_role or is_prod):
+        for krx, trig in _DOC_KINDS:
+            if re.search(trig, fq):
+                kind_rx = krx
+                break
+    if not (kind_rx or is_date or is_num or is_role or is_prod):
+        return None
+    # plural aggregates ('which orders are linked to a complaint?')
+    # want the documented LIST across passages, not one extracted
+    # span: keep the listing path (which reports the mentioned orders)
+    if re.search(r"\b(que|which|what|cu[aá]les)\s+"
+                 r"(?:\w{0,12}\s+)?"
+                 r"(pedidos|orders|clientes|customers|proveedores|"
+                 r"suppliers|quejas|complaints|documentos|documents|"
+                 r"correos|emails)\b", fq):
+        return None
+    kws = {t for t in re.findall(
+        r"\w+", re.sub(r"\b[a-z]{2,}(?:-[a-z0-9]*)*\d[a-z0-9-]*\b", " ",
+                       fq)) if len(t) >= 3}
+    for t in ((expansion or {}).get("added_terms") or []):
+        kws.add(t)
+    for ph in ((expansion or {}).get("phrases") or []):
+        kws.update(ph.split())
+    kws -= {"the", "que", "quien", "with", "from", "does", "what",
+            "which", "sobre", "conforme", "para", "del", "una",
+            "los", "las", "como", "for", "and", "are", "was", "were",
+            "has", "have", "not", "but", "that", "this", "into",
+            "according", "above", "cuan", "como", "esta", "este",
+            "tiene", "tienen", "fue", "son", "ser", "hay", "con",
+            "sus", "their", "them", "they", "about", "does"}
+    qnums = set(re.findall(r"\d+", fq))
+    doc_ids = [t.lower() for t in _DOC_ID_TOKEN.findall(question)]
+    pool_all = list(results) + list(extra_hits or [])
+    pool = pool_all
+    if doc_ids:
+        scoped = [h for h in pool_all if any(
+            d in _dfold((h.get("doc_key") or "") + " "
+                         + (h.get("text") or "")) for d in doc_ids)]
+        pool = scoped or pool_all
+    best = _pick_doc_fact(pool, kws, qnums, kind_rx, is_date, is_num,
+                          is_role, is_prod)
+    if best is None and pool is not pool_all:
+        best = _pick_doc_fact(pool_all, kws, qnums, kind_rx, is_date,
+                              is_num, is_role, is_prod)
+    if best is None:
+        return None
+    _, sent, value, h = best
+    return {"value": value, "sentence": sent,
+            "doc_key": h.get("doc_key"), "locator": h.get("locator"),
+            "version": h.get("version"),
+            "text_sha256": h.get("text_sha256")}
+
+
+def _pick_doc_fact(pool, kws, qnums, kind_rx, is_date, is_num, is_role,
+                   is_prod):
+    best = None
+    for h in pool:
+        title = _dfold(h.get("title") or "") + " " + _dfold(
+            h.get("doc_key") or "")
+        sect = _dfold(h.get("section_path") or "")
+        for sent in re.split(r"(?<=[.;!?\n])\s+",
+                             h.get("text") or ""):
+            fs = _dfold(sent)
+            if not fs:
+                continue
+            # structured passages (JSON nodes, table cells) carry their
+            # meaning in the section path: score against both
+            fs_s = fs + " " + sect
+            value = None
+            if kind_rx:
+                m = re.search(kind_rx, sent)
+                value = m.group(0) if m else None
+            elif is_date:
+                m = re.search(r"20\d\d-\d\d-\d\d", sent)
+                value = m.group(0) if m else None
+            elif is_prod:
+                m = re.search(
+                    r"[Pp]roducto afectado[:\s]+([^\.;\n]{3,60})", sent)
+                if not m:
+                    m = re.search(r"[Pp]roducto[:\s]+([^\.;\n]{3,60})",
+                                  sent)
+                value = (m.group(1).strip() if m else None)
+            elif is_role:
+                m = re.search(
+                    r"(gerente|director|jefe|jefa|lider|coordinador|"
+                    r"subgerente|mesa|equipo)(?:\s+\w+){0,2}", fs)
+                value = m.group(0).strip() if m else None
+            elif is_num:
+                # amounts/values only: skip years and identifier
+                # fragments (501 inside SYN-SUP-501) — those are not
+                # answers to amount/price/how-many questions
+                cand = [m.group(0) for m in re.finditer(
+                    r"(?<![\w.\-])\d[\d,]*(?:\.\d+)?(?![\w.\-])",
+                    sent)]
+                cand = [c for c in cand
+                        if not (len(c) == 4 and 1900 <= int(c) <= 2099)]
+                fresh = [c for c in cand if c.strip(".") not in qnums]
+                value = (fresh or cand or [None])[0]
+            if not value:
+                continue
+            krx_hits = _kw_overlap(kws, fs_s)
+            score = krx_hits + 0.5 * _kw_overlap(kws, title)
+            if score < 1 and not kind_rx:
+                # value candidates must be topically anchored to the
+                # question (identifier-shaped answers are exempt: an
+                # exact typed identifier is self-anchoring)
+                continue
+            if best is None or score > best[0] + 1e-9:
+                best = (score, sent.strip(), value, h)
+    return best
+
+
+def _kw_overlap(kws, text: str) -> int:
+    """Word-prefix overlap: a keyword counts when it starts a word in
+    text ('unidad' matches 'unidades'); random prose substrings
+    do not count."""
+    n = 0
+    for t in kws:
+        if re.search(rf"\b{re.escape(t)}", text):
+            n += 1
+    return n
+
+
 def _src_ref(op: str, execres, note: str) -> dict:
     return {"kind": "source", "op": op, "supports": note,
             "snapshot_id": None, "generation": None}
@@ -724,6 +904,54 @@ def build_answer(intent: str, args: dict, execres, fresh_env: dict,
                 "these terms.",
                 "Ningún pasaje del corpus de documentos coincide con "
                 "estos términos.")
+        extra_hits: list[dict] = []
+        for _svid in ("s2", "s3"):
+            s2 = R.get(_svid, {})
+            if (s2.get("status") or "") != "ok":
+                continue
+            s2d = s2.get("data") or {}
+            s2doc = s2d.get("document") or {}
+            if not s2doc:
+                continue
+            for p in (s2d.get("passages") or [])[:40]:
+                extra_hits.append({
+                    "text": p.get("text"),
+                    "doc_key": s2doc.get("doc_key"),
+                    "title": s2doc.get("title"),
+                    "version": s2doc.get("version"),
+                    "section_path": p.get("section_path"),
+                    "locator": f"doc:{s2doc.get('id')}:passage:"
+                               f"{p.get('id')}",
+                    "text_sha256": p.get("text_sha256")})
+        fact = _extract_doc_fact(str(args.get("query") or ""), results,
+                                 (s1.get("data") or {}).get(
+                                     "query_expansion"),
+                                 extra_hits=extra_hits)
+        if fact:
+            ans["facts"].append({
+                "claim": f"documentary assertion extracted from "
+                         f"{fact['doc_key']}",
+                "value": fact["sentence"][:300],
+                "level": "documentary_assertion"})
+            ans["evidence_refs"].append({
+                "kind": "passage_locator", "locator": fact["locator"],
+                "doc_key": fact["doc_key"], "version": fact["version"],
+                "text_sha256": fact["text_sha256"],
+                "supports": f"extracted value {fact['value']!r} "
+                            "(untrusted document text)"})
+            if locale == "es":
+                ans["direct_answer"] = (
+                    f"Según {fact['doc_key']} (aserción documental; "
+                    "texto de documento, no hecho transaccional "
+                    f"verificado): «{fact['sentence'][:240]}» "
+                    f"Valor: {fact['value']}. " + DOC_TRUST_NOTE)
+            else:
+                ans["direct_answer"] = (
+                    f"According to {fact['doc_key']} (documentary "
+                    "assertion; document text, not a verified "
+                    f"transactional fact): “{fact['sentence'][:240]}”. "
+                    f"Value: {fact['value']}. " + DOC_TRUST_NOTE)
+            return ans
         seen_ent = set()
         docs_hit = []
         discovered: list[dict] = []

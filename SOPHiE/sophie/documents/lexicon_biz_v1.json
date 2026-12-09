@@ -1,0 +1,1012 @@
+{
+ "kind": "controlled bilingual business lexicon (lexical; no embeddings, no learned similarity)",
+ "phrases": {
+  "casco de seguridad": [
+   "casco de seguridad",
+   "cascos de seguridad",
+   "safety helmet"
+  ],
+  "cascos de seguridad": [
+   "casco de seguridad",
+   "cascos de seguridad",
+   "safety helmet"
+  ],
+  "current revision": [
+   "current",
+   "current revision",
+   "vigente"
+  ],
+  "effective date": [
+   "effective",
+   "effective date",
+   "fecha de vigencia",
+   "vigencia",
+   "vigente"
+  ],
+  "fecha de vigencia": [
+   "effective",
+   "effective date",
+   "fecha de vigencia",
+   "vigencia",
+   "vigente"
+  ],
+  "head of purchasing": [
+   "head of purchasing",
+   "jefe de compras"
+  ],
+  "jefe de compras": [
+   "head of purchasing",
+   "jefe de compras"
+  ],
+  "no conformidad": [
+   "no conformidad",
+   "non-conformity",
+   "nonconformity"
+  ],
+  "numero de parte": [
+   "numero de parte",
+   "part",
+   "part number",
+   "parte"
+  ],
+  "orden de compra": [
+   "orden de compra",
+   "purchase order"
+  ],
+  "part number": [
+   "numero de parte",
+   "part",
+   "part number",
+   "parte"
+  ],
+  "pedido de venta": [
+   "pedido de venta",
+   "sales order"
+  ],
+  "precio unitario": [
+   "precio unitario",
+   "unit price"
+  ],
+  "purchase order": [
+   "orden de compra",
+   "purchase order"
+  ],
+  "safety helmet": [
+   "casco de seguridad",
+   "cascos de seguridad",
+   "safety helmet"
+  ],
+  "sales order": [
+   "pedido de venta",
+   "sales order"
+  ],
+  "unit price": [
+   "precio unitario",
+   "unit price"
+  ]
+ },
+ "version": "glinx-biz-lex-1",
+ "words": {
+  "abierta": [
+   "abierta",
+   "abierto",
+   "open"
+  ],
+  "abierto": [
+   "abierta",
+   "abierto",
+   "open"
+  ],
+  "account": [
+   "account",
+   "cuenta"
+  ],
+  "almacen": [
+   "almacen",
+   "bodega",
+   "warehouse"
+  ],
+  "amount": [
+   "amount",
+   "importe",
+   "monto"
+  ],
+  "approval": [
+   "approval",
+   "aprobacion",
+   "authorize",
+   "autorizar",
+   "doble",
+   "double",
+   "policy",
+   "politica"
+  ],
+  "aprobacion": [
+   "approval",
+   "aprobacion",
+   "authorize",
+   "autorizar",
+   "doble",
+   "double",
+   "policy",
+   "politica"
+  ],
+  "authorization": [
+   "authorization",
+   "autorizacion"
+  ],
+  "authorize": [
+   "approval",
+   "aprobacion",
+   "authorize",
+   "autorizar",
+   "doble",
+   "double",
+   "policy",
+   "politica"
+  ],
+  "autorizacion": [
+   "authorization",
+   "autorizacion"
+  ],
+  "autorizar": [
+   "approval",
+   "aprobacion",
+   "authorize",
+   "autorizar",
+   "doble",
+   "double",
+   "policy",
+   "politica"
+  ],
+  "aviso": [
+   "aviso",
+   "notice"
+  ],
+  "bodega": [
+   "almacen",
+   "bodega",
+   "warehouse"
+  ],
+  "boots": [
+   "boots",
+   "botas"
+  ],
+  "botas": [
+   "boots",
+   "botas"
+  ],
+  "calidad": [
+   "calidad",
+   "quality"
+  ],
+  "cancel": [
+   "cancel",
+   "cancelacion",
+   "cancelado",
+   "cancelation",
+   "cancelled"
+  ],
+  "cancelacion": [
+   "cancel",
+   "cancelacion",
+   "cancelado",
+   "cancelation",
+   "cancelled"
+  ],
+  "cancelado": [
+   "cancel",
+   "cancelacion",
+   "cancelado",
+   "cancelation",
+   "cancelled"
+  ],
+  "cancelation": [
+   "cancel",
+   "cancelacion",
+   "cancelado",
+   "cancelation",
+   "cancelled"
+  ],
+  "cancelled": [
+   "cancel",
+   "cancelacion",
+   "cancelado",
+   "cancelation",
+   "cancelled"
+  ],
+  "cantidad": [
+   "cantidad",
+   "quantity"
+  ],
+  "casco": [
+   "casco",
+   "cascos",
+   "helmet",
+   "helmets"
+  ],
+  "cascos": [
+   "casco",
+   "cascos",
+   "helmet",
+   "helmets"
+  ],
+  "cerrada": [
+   "cerrada",
+   "cerrado",
+   "closed"
+  ],
+  "cerrado": [
+   "cerrada",
+   "cerrado",
+   "closed"
+  ],
+  "chaleco": [
+   "chaleco",
+   "chalecos",
+   "vest",
+   "vests"
+  ],
+  "chalecos": [
+   "chaleco",
+   "chalecos",
+   "vest",
+   "vests"
+  ],
+  "cliente": [
+   "cliente",
+   "customer"
+  ],
+  "closed": [
+   "cerrada",
+   "cerrado",
+   "closed"
+  ],
+  "complaint": [
+   "complaint",
+   "queja",
+   "reclamacion"
+  ],
+  "construction": [
+   "construction",
+   "obras",
+   "works"
+  ],
+  "correo": [
+   "correo",
+   "email"
+  ],
+  "crack": [
+   "crack",
+   "cracks",
+   "grieta",
+   "grietas"
+  ],
+  "cracks": [
+   "crack",
+   "cracks",
+   "grieta",
+   "grietas"
+  ],
+  "cuenta": [
+   "account",
+   "cuenta"
+  ],
+  "current": [
+   "current",
+   "current revision",
+   "vigente"
+  ],
+  "customer": [
+   "cliente",
+   "customer"
+  ],
+  "defect": [
+   "defect",
+   "defective",
+   "defecto",
+   "defectos"
+  ],
+  "defective": [
+   "defect",
+   "defective",
+   "defecto",
+   "defectos"
+  ],
+  "defecto": [
+   "defect",
+   "defective",
+   "defecto",
+   "defectos"
+  ],
+  "defectos": [
+   "defect",
+   "defective",
+   "defecto",
+   "defectos"
+  ],
+  "delivery": [
+   "delivery",
+   "entrega"
+  ],
+  "desprendimiento": [
+   "desprendimiento",
+   "detachment"
+  ],
+  "detachment": [
+   "desprendimiento",
+   "detachment"
+  ],
+  "devolucion": [
+   "devolucion",
+   "devoluciones",
+   "return",
+   "returns"
+  ],
+  "devoluciones": [
+   "devolucion",
+   "devoluciones",
+   "return",
+   "returns"
+  ],
+  "dielectric": [
+   "dielectric",
+   "dielectricas",
+   "dilectricas"
+  ],
+  "dielectricas": [
+   "dielectric",
+   "dielectricas",
+   "dilectricas"
+  ],
+  "dilectricas": [
+   "dielectric",
+   "dielectricas",
+   "dilectricas"
+  ],
+  "direccion": [
+   "direccion",
+   "direcion",
+   "director"
+  ],
+  "direcion": [
+   "direccion",
+   "direcion",
+   "director"
+  ],
+  "director": [
+   "direccion",
+   "direcion",
+   "director"
+  ],
+  "discrepancia": [
+   "discrepancia",
+   "discrepancias",
+   "discrepancies",
+   "discrepancy"
+  ],
+  "discrepancias": [
+   "discrepancia",
+   "discrepancias",
+   "discrepancies",
+   "discrepancy"
+  ],
+  "discrepancies": [
+   "discrepancia",
+   "discrepancias",
+   "discrepancies",
+   "discrepancy"
+  ],
+  "discrepancy": [
+   "discrepancia",
+   "discrepancias",
+   "discrepancies",
+   "discrepancy"
+  ],
+  "doble": [
+   "approval",
+   "aprobacion",
+   "authorize",
+   "autorizar",
+   "doble",
+   "double",
+   "policy",
+   "politica"
+  ],
+  "document": [
+   "document",
+   "documento"
+  ],
+  "documento": [
+   "document",
+   "documento"
+  ],
+  "double": [
+   "approval",
+   "aprobacion",
+   "authorize",
+   "autorizar",
+   "doble",
+   "double",
+   "policy",
+   "politica"
+  ],
+  "effective": [
+   "effective",
+   "effective date",
+   "fecha de vigencia",
+   "vigencia",
+   "vigente"
+  ],
+  "email": [
+   "correo",
+   "email"
+  ],
+  "entrega": [
+   "delivery",
+   "entrega"
+  ],
+  "factura": [
+   "factura",
+   "invoice"
+  ],
+  "fake": [
+   "fake",
+   "falsificada",
+   "falsificado",
+   "falsified"
+  ],
+  "falsificada": [
+   "fake",
+   "falsificada",
+   "falsificado",
+   "falsified"
+  ],
+  "falsificado": [
+   "fake",
+   "falsificada",
+   "falsificado",
+   "falsified"
+  ],
+  "falsified": [
+   "fake",
+   "falsificada",
+   "falsificado",
+   "falsified"
+  ],
+  "follow-up": [
+   "follow-up",
+   "seguimiento"
+  ],
+  "gerente": [
+   "gerente",
+   "manager"
+  ],
+  "grieta": [
+   "crack",
+   "cracks",
+   "grieta",
+   "grietas"
+  ],
+  "grietas": [
+   "crack",
+   "cracks",
+   "grieta",
+   "grietas"
+  ],
+  "helmet": [
+   "casco",
+   "cascos",
+   "helmet",
+   "helmets"
+  ],
+  "helmets": [
+   "casco",
+   "cascos",
+   "helmet",
+   "helmets"
+  ],
+  "importe": [
+   "amount",
+   "importe",
+   "monto"
+  ],
+  "inspeccion": [
+   "inspeccion",
+   "inspection"
+  ],
+  "inspection": [
+   "inspeccion",
+   "inspection"
+  ],
+  "invoice": [
+   "factura",
+   "invoice"
+  ],
+  "lens": [
+   "lens",
+   "lenses",
+   "lente",
+   "lentes"
+  ],
+  "lenses": [
+   "lens",
+   "lenses",
+   "lente",
+   "lentes"
+  ],
+  "lente": [
+   "lens",
+   "lenses",
+   "lente",
+   "lentes"
+  ],
+  "lentes": [
+   "lens",
+   "lenses",
+   "lente",
+   "lentes"
+  ],
+  "manager": [
+   "gerente",
+   "manager"
+  ],
+  "monto": [
+   "amount",
+   "importe",
+   "monto"
+  ],
+  "move": [
+   "move",
+   "mover",
+   "moverse",
+   "moving",
+   "reubicacion"
+  ],
+  "mover": [
+   "move",
+   "mover",
+   "moverse",
+   "moving",
+   "reubicacion"
+  ],
+  "moverse": [
+   "move",
+   "mover",
+   "moverse",
+   "moving",
+   "reubicacion"
+  ],
+  "moving": [
+   "move",
+   "mover",
+   "moverse",
+   "moving",
+   "reubicacion"
+  ],
+  "non-conformity": [
+   "no conformidad",
+   "non-conformity",
+   "nonconformity"
+  ],
+  "nonconformity": [
+   "no conformidad",
+   "non-conformity",
+   "nonconformity"
+  ],
+  "notice": [
+   "aviso",
+   "notice"
+  ],
+  "obras": [
+   "construction",
+   "obras",
+   "works"
+  ],
+  "open": [
+   "abierta",
+   "abierto",
+   "open"
+  ],
+  "pago": [
+   "pago",
+   "payment"
+  ],
+  "part": [
+   "numero de parte",
+   "part",
+   "part number",
+   "parte"
+  ],
+  "parte": [
+   "numero de parte",
+   "part",
+   "part number",
+   "parte"
+  ],
+  "payment": [
+   "pago",
+   "payment"
+  ],
+  "policy": [
+   "approval",
+   "aprobacion",
+   "authorize",
+   "autorizar",
+   "doble",
+   "double",
+   "policy",
+   "politica"
+  ],
+  "politica": [
+   "approval",
+   "aprobacion",
+   "authorize",
+   "autorizar",
+   "doble",
+   "double",
+   "policy",
+   "politica"
+  ],
+  "precio": [
+   "precio",
+   "price"
+  ],
+  "price": [
+   "precio",
+   "price"
+  ],
+  "procedimiento": [
+   "procedimiento",
+   "procedure"
+  ],
+  "procedure": [
+   "procedimiento",
+   "procedure"
+  ],
+  "product": [
+   "product",
+   "producto"
+  ],
+  "producto": [
+   "product",
+   "producto"
+  ],
+  "proveedor": [
+   "proveedor",
+   "proveedores",
+   "supplier",
+   "suppliers",
+   "vendor",
+   "vendors"
+  ],
+  "proveedores": [
+   "proveedor",
+   "proveedores",
+   "supplier",
+   "suppliers",
+   "vendor",
+   "vendors"
+  ],
+  "quality": [
+   "calidad",
+   "quality"
+  ],
+  "quantity": [
+   "cantidad",
+   "quantity"
+  ],
+  "queja": [
+   "complaint",
+   "queja",
+   "reclamacion"
+  ],
+  "reclamacion": [
+   "complaint",
+   "queja",
+   "reclamacion"
+  ],
+  "reembolso": [
+   "reembolso",
+   "refund"
+  ],
+  "reemplaza": [
+   "reemplaza",
+   "reemplazada",
+   "superseded"
+  ],
+  "reemplazada": [
+   "reemplaza",
+   "reemplazada",
+   "superseded"
+  ],
+  "reemplazo": [
+   "reemplazo",
+   "replacement",
+   "reposicion"
+  ],
+  "reference": [
+   "reference",
+   "references",
+   "referencia",
+   "referencias"
+  ],
+  "references": [
+   "reference",
+   "references",
+   "referencia",
+   "referencias"
+  ],
+  "referencia": [
+   "reference",
+   "references",
+   "referencia",
+   "referencias"
+  ],
+  "referencias": [
+   "reference",
+   "references",
+   "referencia",
+   "referencias"
+  ],
+  "refund": [
+   "reembolso",
+   "refund"
+  ],
+  "relocate": [
+   "relocate",
+   "reubicar",
+   "reubicaran",
+   "trasladar"
+  ],
+  "replacement": [
+   "reemplazo",
+   "replacement",
+   "reposicion"
+  ],
+  "reply": [
+   "reply",
+   "respond",
+   "response",
+   "respuesta"
+  ],
+  "report": [
+   "report",
+   "reportar",
+   "reported",
+   "reporto"
+  ],
+  "reportar": [
+   "report",
+   "reportar",
+   "reported",
+   "reporto"
+  ],
+  "reported": [
+   "report",
+   "reportar",
+   "reported",
+   "reporto"
+  ],
+  "reporto": [
+   "report",
+   "reportar",
+   "reported",
+   "reporto"
+  ],
+  "reposicion": [
+   "reemplazo",
+   "replacement",
+   "reposicion"
+  ],
+  "respond": [
+   "reply",
+   "respond",
+   "response",
+   "respuesta"
+  ],
+  "response": [
+   "reply",
+   "respond",
+   "response",
+   "respuesta"
+  ],
+  "respuesta": [
+   "reply",
+   "respond",
+   "response",
+   "respuesta"
+  ],
+  "return": [
+   "devolucion",
+   "devoluciones",
+   "return",
+   "returns"
+  ],
+  "returns": [
+   "devolucion",
+   "devoluciones",
+   "return",
+   "returns"
+  ],
+  "reubicacion": [
+   "move",
+   "mover",
+   "moverse",
+   "moving",
+   "reubicacion"
+  ],
+  "reubicar": [
+   "relocate",
+   "reubicar",
+   "reubicaran",
+   "trasladar"
+  ],
+  "reubicaran": [
+   "relocate",
+   "reubicar",
+   "reubicaran",
+   "trasladar"
+  ],
+  "reversion": [
+   "reversion",
+   "revision"
+  ],
+  "revision": [
+   "reversion",
+   "revision"
+  ],
+  "safety": [
+   "safety",
+   "seguridad"
+  ],
+  "seguimiento": [
+   "follow-up",
+   "seguimiento"
+  ],
+  "seguridad": [
+   "safety",
+   "seguridad"
+  ],
+  "superseded": [
+   "reemplaza",
+   "reemplazada",
+   "superseded"
+  ],
+  "supplier": [
+   "proveedor",
+   "proveedores",
+   "supplier",
+   "suppliers",
+   "vendor",
+   "vendors"
+  ],
+  "suppliers": [
+   "proveedor",
+   "proveedores",
+   "supplier",
+   "suppliers",
+   "vendor",
+   "vendors"
+  ],
+  "threshold": [
+   "threshold",
+   "umbral"
+  ],
+  "total": [
+   "total"
+  ],
+  "transfer": [
+   "transfer",
+   "transferir"
+  ],
+  "transferir": [
+   "transfer",
+   "transferir"
+  ],
+  "trasladar": [
+   "relocate",
+   "reubicar",
+   "reubicaran",
+   "trasladar"
+  ],
+  "umbral": [
+   "threshold",
+   "umbral"
+  ],
+  "unidad": [
+   "unidad",
+   "unidades",
+   "unit",
+   "units"
+  ],
+  "unidades": [
+   "unidad",
+   "unidades",
+   "unit",
+   "units"
+  ],
+  "unit": [
+   "unidad",
+   "unidades",
+   "unit",
+   "units"
+  ],
+  "units": [
+   "unidad",
+   "unidades",
+   "unit",
+   "units"
+  ],
+  "urgent": [
+   "urgent",
+   "urgente"
+  ],
+  "urgente": [
+   "urgent",
+   "urgente"
+  ],
+  "valor": [
+   "valor",
+   "value"
+  ],
+  "value": [
+   "valor",
+   "value"
+  ],
+  "vendor": [
+   "proveedor",
+   "proveedores",
+   "supplier",
+   "suppliers",
+   "vendor",
+   "vendors"
+  ],
+  "vendors": [
+   "proveedor",
+   "proveedores",
+   "supplier",
+   "suppliers",
+   "vendor",
+   "vendors"
+  ],
+  "vest": [
+   "chaleco",
+   "chalecos",
+   "vest",
+   "vests"
+  ],
+  "vests": [
+   "chaleco",
+   "chalecos",
+   "vest",
+   "vests"
+  ],
+  "vigencia": [
+   "effective",
+   "effective date",
+   "fecha de vigencia",
+   "vigencia",
+   "vigente"
+  ],
+  "vigente": [
+   "current",
+   "current revision",
+   "effective",
+   "effective date",
+   "fecha de vigencia",
+   "vigencia",
+   "vigente"
+  ],
+  "warehouse": [
+   "almacen",
+   "bodega",
+   "warehouse"
+  ],
+  "works": [
+   "construction",
+   "obras",
+   "works"
+  ]
+ }
+}

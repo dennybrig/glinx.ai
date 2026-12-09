@@ -1458,3 +1458,43 @@ Architectural decisions:
   history inertness. EvA suite 241 -> 256 OK; SOPHiE 374 OK;
   evaluate 110/110 | 15/15 | 0; all eval tracks unchanged
   (challenge 35/47, 0 disclosures, 0 evidence violations).
+
+## E-5. CD5-006 bilingual lexical retrieval (measured)
+- SOPHiE: versioned controlled bilingual business lexicon
+  (glinx-biz-lex-1, sophie/documents/expand.py + lexicon_biz_v1.json,
+  60+ EN<->ES generic business groups) + accent folding + inflection
+  prefix wildcards. search_documents is two-stage: raw terms first,
+  dictionary expansion merged behind them; every expansion-only hit
+  tagged cross_language; envelope carries query_expansion
+  {applied, lexicon_version, added_terms, phrases, suppressed} and a
+  limitation line naming it DICTIONARY expansion, not semantic
+  retrieval. Identifier queries NEVER expand (suppression disclosed).
+  A/B hook: GLINX_LEX_EXPAND=0.
+- EvA: deterministic extractive document-fact answering over the
+  passages retrieval actually returned: answer-type detection
+  (amount/date/role/entity-identifier/product-name), sentence choice
+  by word-prefix keyword overlap incl. SOPHiE's disclosed expansion
+  terms, title and section_path weighting (JSON nodes), year and
+  identifier-fragment noise rejection, echoed-number exclusion,
+  topical anchoring requirement, plural-aggregate questions keep the
+  listing path, document-identifier questions fetch current full text
+  of the top-2 located documents (bounded, governed view_document).
+  Extraction failure = honest passage listing, never invented values;
+  answers cite doc + sentence and label documentary assertions.
+- Frozen sets UNTOUCHED. Measured on heldout (independent labels
+  _IR_QUERIES_CD5.json, phrasing distinct from challenge): baseline
+  P@5 0.120 R@5 0.600 MRR 0.483 nDCG@5 0.513 -> expanded P@5 0.180
+  R@5 0.900 MRR 0.574 nDCG@5 0.676; negatives FP 0->1/3 ('policy'->
+  'politica' breadth, disclosed trade-off); identifier-safety OK
+  (QA-9999-999 stays no_data). Cross-language report-only case
+  IR-05: recall@5 0.00 -> 1.00. CD3 IR gates still PASS.
+- Frozen CHALLENGE: 35/47 -> 45/47 (95.7% raw, supported 100%, 0
+  disclosures, 0 evidence violations); the 10 document-content
+  questions (Q078-Q087) now pass via generalized retrieval+extraction;
+  only the 2 forecasting questions remain (abstention preserved).
+  Paraphrase 16/16 (was 15/16). deterministic 110/110, abstain 15/15,
+  ambiguity 10/10, multistep 6/6, evidence 10/10, security 11/11.
+- Two regressions found+fixed by the gate: cuántas+unidades routing
+  stole an inventory question (now defect-worded only); plural
+  aggregate document questions keep listing (Q055).
+- New tests: SOPHiE expansion 9, EvA doc-fact extraction 10.

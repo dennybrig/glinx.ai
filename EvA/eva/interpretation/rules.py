@@ -267,7 +267,20 @@ _RULES: list[tuple[str, list[re.Pattern], list[str], int]] = [
                  r"qu[eé] (dice|dicen) (el|la|los|las) "
                  r"(correo|documento|aviso|politica|nota)"),
       # CD4-002 (paraphrase track): declarative noun-phrase lookups
-      re.compile(r"^\s*(document\w*|documentos?)\s+(de|of|on|sobre)\b")],
+      re.compile(r"^\s*(document\w*|documentos?)\s+(de|of|on|sobre)\b"),
+      # CD5-006: fact-shaped questions about governed documents even
+      # when the question omits the word 'document' (who must
+      # authorize..., how many units showed defects..., which product
+      # does the non-conformity concern...)
+      re.compile(r"\b(qui[eé]n|qui[eé]nes|who|whom)\b[^.?;]*"
+                 r"(autoriz|approv|devol|return)"),
+      re.compile(r"(cu[aá]nt[oa]s?|how many)[^.?;]*(defect|defecto|"
+                 r"defectuoso|damaged|da[nñ]ad)|seg[uú]n[^.?;]*"
+                 r"(inspecci|seguimiento|revisi[oó]n|correo|email)"),
+      re.compile(r"(qu[eé] producto|what product|which product)"
+                 r"[^.?;]*(no conformidad|non.?conformity|afecta|"
+                 r"affects|complaint|queja)"),
+      re.compile(r"no conformidad[^.?;]*(producto|product)")],
      [], 26),
     ("complaint_inventory_research",
      [re.compile(r"(complaint|queja|non.?conformity|no conformidad|"
