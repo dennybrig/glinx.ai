@@ -162,12 +162,13 @@ async function loadOverview() {
   const d = res.data || {};
   const body = $("ov-body");
   body.textContent = "";
-  const cov = d.coverage || {};
+  const c = d.counts || {};
+  const dqTotal = ((d.dq || {}).by_rule || []).reduce(
+    (n, r) => n + (r.count || 0), 0);
   const stats = [
-    ["Knowledge generation", cov.generation ?? cov.knowledge_generation],
-    ["Entities", cov.entities], ["Relationships", cov.relationships],
-    ["Documents", cov.documents], ["Passages", cov.passages],
-    ["DQ findings", (d.dq && d.dq.total) ?? cov.dq_findings],
+    ["Entities", c.entities], ["Relationships", c.relationships],
+    ["Documents", c.documents], ["Passages", c.passages],
+    ["DQ findings", dqTotal],
   ];
   stats.forEach(([label, val]) => {
     if (val === undefined || val === null) return;
@@ -178,21 +179,28 @@ async function loadOverview() {
   });
   const dq = $("ov-dq");
   dq.textContent = "";
-  const cap = (d.capabilities &&
-               (d.capabilities.capabilities || d.capabilities)) || {};
-  const capBox = el("div");
-  capBox.appendChild(el("h2", null, "Declared capabilities"));
-  const ul = el("ul", "tight");
-  const caps = cap.supported || cap.operations || [];
-  (Array.isArray(caps) ? caps : Object.keys(cap))
-    .slice(0, 40)
-    .forEach((c) => ul.appendChild(el("li", null,
-                                      typeof c === "string"
-                                        ? c : JSON.stringify(c))));
-  capBox.appendChild(ul);
-  dq.appendChild(capBox);
-  const lim = d.capabilities && d.capabilities.limitations;
-  if (Array.isArray(lim) && lim.length) {
+  const byRule = ((d.dq || {}).by_rule || []);
+  if (byRule.length) {
+    const box = el("div");
+    box.appendChild(el("h2", null, "Open findings by rule"));
+    renderTable(box, byRule, ["rule_id", "severity", "status",
+                              "count"]);
+    dq.appendChild(box);
+  }
+  const ops = (d.capabilities || {}).operations || [];
+  if (ops.length) {
+    const capBox = el("div");
+    capBox.appendChild(el("h2", null,
+                          "Declared capabilities (" +
+                          ops.length + ")"));
+    const box2 = el("div");
+    ops.slice(0, 60).forEach((op) =>
+      box2.appendChild(el("span", "chip", op)));
+    capBox.appendChild(box2);
+    dq.appendChild(capBox);
+  }
+  const lim = (d.capabilities || {}).limitations || [];
+  if (lim.length) {
     const lb = el("div");
     lb.appendChild(el("h2", null, "Declared limitations"));
     const lu = el("ul", "tight");
@@ -214,11 +222,10 @@ async function loadQuality() {
   box.textContent = "";
   const res = await api("GET", "/api/quality" + entQS());
   const d = res.data || {};
-  const f = d.findings;
-  const rows = Array.isArray(f) ? f
-    : (f && (f.findings || f.data)) || [];
-  renderTable(box, rows, ["severity", "rule_id", "table",
-                          "record", "detail", "status"]);
+  const f = d.findings || {};
+  const rows = f.findings || [];
+  renderTable(box, rows, ["severity", "rule_id", "record_ref",
+                          "status", "detected_at"]);
 }
 
 async function loadAudit() {
@@ -227,10 +234,9 @@ async function loadAudit() {
   try {
     const res = await api("GET", "/api/audit" + entQS());
     const d = res.data;
-    const rows = Array.isArray(d) ? d
-      : (d && (d.events || d.data)) || [];
-    renderTable(box, rows, ["at", "engine", "kind",
-                            "enterprise_id", "detail"]);
+    const rows = Array.isArray(d) ? d : (d && d.events) || [];
+    renderTable(box, rows, ["ts", "engine", "kind",
+                            "enterprise_id", "detail_json"]);
   } catch (e) {
     if (e.status === 403) {
       $("tab-audit").hidden = true;

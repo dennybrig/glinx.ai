@@ -1631,3 +1631,33 @@ Architectural decisions:
   JSON 400, session-id injection 400, real EvA ask + follow-up
   through the CLI contract, overview shape, concurrency 503 under
   load, non-loopback bind refused.
+
+## E-10. CD5-012 first graphical GLINX application (HTML/CSS/vanilla JS)
+- app/web: single-page application against the real gateway API —
+  login (HttpOnly-cookie session; no credentials or tokens ever touch
+  JS storage), Overview (fabric counts 1819/2412/15/81 + open DQ
+  findings by rule + 58 declared capability chips + declared
+  limitations), Ask EvA (chat with session continuity, answer_status
+  badge, direct answer, facts/calculation details, evidence chips,
+  limitations chips), Sources & sync status (ops status, generations,
+  schema version), Data quality findings table, Audit event table
+  (auditor-gated; UI hides the tab on 403, server enforces anyway).
+- Security posture matches the gateway CSP: zero inline scripts or
+  styles (tested), zero innerHTML/document.write/eval (tested), every
+  backend value rendered via textContent, all fetches same-origin
+  relative, CSRF custom header sent by the client the server expects.
+- Server-side envelope unwrap point added to the gateway (the UI
+  consumes plain payloads; single place to absorb envelope changes)
+  plus enterprise-scoped fabric counts.
+- Verified in a REAL browser (not just HTTP): login -> overview
+  counts render; Ask EvA answered "SYN-PRT-9012: ALM-VZ=111" with
+  evidence + limitation chips (matches raw ground truth 111); audit,
+  quality and sources tabs render real fabric rows; follow-up
+  continuity through the namespaced session.
+- Tests (6): page/asset serving with correct types, CSP-safe
+  structure lint of JS/HTML, endpoint contracts the UI calls,
+  document-search q requirement, ask-envelope key contract (rename
+  must update app.js in the same change), CSP header on HTML.
+- Honest note: active Hermes skill library auto-updated during CD-005
+  (glinx-auth-foundations among the current skills); no claim that the
+  library is unchanged.

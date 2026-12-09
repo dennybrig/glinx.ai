@@ -406,20 +406,27 @@ class Handler(BaseHTTPRequestHandler):
         authz.require(store, ctx, ent, perm)
         api = QueryAPI(store, ent)
         if path == "/api/overview":
+            caps = _unwrap(api.capabilities())
             return self._json(200, {"ok": True, "data": {
-                "capabilities": api.capabilities(),
-                "coverage": api.coverage(),
-                "freshness": api.freshness(),
-                "dq": api.dq_summary(),
+                "counts": _counts(store, ent),
+                "capabilities": {
+                    "operations": (caps or {}).get(
+                        "operations", []),
+                    "limitations": _env_limits(
+                        api.capabilities())},
+                "coverage": _unwrap(api.coverage()),
+                "freshness": _unwrap(api.freshness()),
+                "dq": _unwrap(api.dq_summary()),
             }})
         if path == "/api/sources":
             return self._json(200, {"ok": True,
-                                    "data": api.ops_status()})
+                                    "data": _unwrap(
+                                        api.ops_status())})
         if path == "/api/quality":
             return self._json(200, {"ok": True, "data": {
-                "summary": api.dq_summary(),
-                "findings": api.dq_findings(
-                    limit=_qs_int(qs, "limit", 50)),
+                "summary": _unwrap(api.dq_summary()),
+                "findings": _unwrap(api.dq_findings(
+                    limit=_qs_int(qs, "limit", 50))),
             }})
         if path == "/api/documents":
             q = (qs.get("q") or [""])[0][:200]
@@ -429,15 +436,47 @@ class Handler(BaseHTTPRequestHandler):
                 q, limit=_qs_int(qs, "limit", 10)))
         if path == "/api/status":
             return self._json(200, {"ok": True, "data": {
-                "ops": api.ops_status(),
-                "generations": api.generations_list(),
+                "ops": _unwrap(api.ops_status()),
+                "generations": _unwrap(
+                    api.generations_list()),
             }})
         if path == "/api/audit":
             return self._json(200, {"ok": True,
-                                    "data": api.ops_events(
+                                    "data": _unwrap(api.ops_events(
                                         limit=_qs_int(qs, "limit",
-                                                      100))})
+                                                      100)))})
         return self._err(404, "no such route")
+
+
+def _unwrap(env):
+    """SOPHiE envelopes carry payloads under 'data'; the UI gets
+    plain payloads (single unwrap point, server-side)."""
+    if isinstance(env, dict) and "data" in env and "ok" in env:
+        return env["data"]
+    return env
+
+
+def _env_limits(env):
+    if isinstance(env, dict):
+        lim = env.get("limitations")
+        if isinstance(lim, list):
+            return lim
+    return []
+
+
+def _counts(store, ent: str) -> dict:
+    out = {}
+    for key, table in (("entities", "entity"),
+                       ("relationships", "relationship"),
+                       ("documents", "document"),
+                       ("passages", "doc_passage")):
+        try:
+            out[key] = store.con.execute(
+                f"SELECT COUNT(*) FROM {table}"
+                " WHERE enterprise_id=?", (ent,)).fetchone()[0]
+        except Exception:
+            out[key] = None
+    return out
 
 
 def _qs_int(qs, key, default):

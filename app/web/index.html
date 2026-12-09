@@ -2,13 +2,90 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>GLINX — placeholder</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLINX — talk to your company</title>
 <link rel="stylesheet" href="/assets/app.css">
+<script defer src="/assets/app.js"></script>
 </head>
 <body>
-<h1>GLINX gateway is running</h1>
-<p>The graphical application (CD5-012) will render here. Until then:
-API surface lives under <code>/api/*</code> (loopback only,
-synthetic data).</p>
+<header>
+  <div class="brand">GLINX<span class="tag">synthetic local</span></div>
+  <div id="whoami" class="whoami"></div>
+</header>
+<div id="banner" class="banner" hidden></div>
+
+<main id="app">
+  <!-- login -->
+  <section id="view-login" class="view">
+    <div class="card narrow">
+      <h2>Sign in</h2>
+      <p class="muted">Local synthetic workspace. Accounts are created
+        by the operator with <code>gateway.py adduser</code>; there are
+        no default credentials.</p>
+      <form id="login-form" autocomplete="off">
+        <label>Username
+          <input id="login-user" name="username" required
+                 maxlength="64" autocomplete="username">
+        </label>
+        <label>Password
+          <input id="login-pass" name="password" type="password"
+                 required maxlength="256"
+                 autocomplete="current-password">
+        </label>
+        <button type="submit" id="login-btn">Sign in</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- tabs -->
+  <nav id="tabs" class="tabs" hidden>
+    <button data-view="overview" class="tab">Overview</button>
+    <button data-view="ask" class="tab">Ask EvA</button>
+    <button data-view="sources" class="tab">Sources &amp; sync</button>
+    <button data-view="quality" class="tab">Data quality</button>
+    <button data-view="audit" class="tab" id="tab-audit">Audit</button>
+    <button id="logout-btn" class="tab right">Sign out</button>
+  </nav>
+
+  <section id="view-overview" class="view" hidden>
+    <div class="card"><h2>Enterprise overview</h2>
+      <div id="ov-body" class="grid"></div>
+      <div id="ov-dq"></div>
+    </div>
+  </section>
+
+  <section id="view-ask" class="view" hidden>
+    <div class="card">
+      <h2>Ask EvA <span id="ask-session" class="muted"></span></h2>
+      <p class="muted">Answers come from the knowledge fabric with
+        evidence, limitations and honest refusals (no invention,
+        no forecasting).</p>
+      <div id="chat" class="chat"></div>
+      <form id="ask-form" class="askrow">
+        <input id="ask-input" maxlength="4000" required
+               placeholder="e.g. What is the total value of open orders for ACME?">
+        <button type="submit">Ask</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="view-sources" class="view" hidden>
+    <div class="card"><h2>Sources &amp; synchronization</h2>
+      <div id="src-body"></div></div>
+  </section>
+
+  <section id="view-quality" class="view" hidden>
+    <div class="card"><h2>Data quality findings</h2>
+      <div id="dq-body"></div></div>
+  </section>
+
+  <section id="view-audit" class="view" hidden>
+    <div class="card"><h2>Audit events</h2>
+      <div id="audit-body"></div></div>
+  </section>
+</main>
+<footer>EDDiE discovers · SOPHiE connects · EvA understands —
+  synthetic development data only; corporate use NO-GO.</footer>
 </body>
 </html>
