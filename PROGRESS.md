@@ -1573,3 +1573,21 @@ Architectural decisions:
   housekeeping, membership upgrade, audit credential-free, tampered
   hash rejected. SOPHiE 419 OK, EvA 266 OK, evaluate 110/110|15/15|0,
   challenge 45/47 supported 100%.
+
+## E-9. CD5-010 authorization architecture (deny by default)
+- sophie/security/authz.py: versioned policy (glinx-authz-v1 recorded
+  in every deny audit), 5 roles x 14 stable operation-id permissions,
+  deny-by-default (unknown permission -> DENY, tested), roles resolved
+  from LIVE app_membership rows (a cached context cannot outlive a
+  revoked membership - tested), resolve_enterprise derives scope from
+  authenticated membership only (requested enterprise id is a
+  preference, never proof; cross-enterprise and ambiguity denied),
+  session/artifact ownership helper, denies audit-emitted with policy
+  version + user + permission.
+- Documented remaining risk (unchanged by this layer): engine CLIs/APIs
+  still accept synthetic trusted contexts directly from local code;
+  application authorization is not an OS-enforced boundary.
+- Tests (10): deny-by-default, no-context, cross-enterprise (even for
+  enterprise_admin), full role matrix, membership revocation,
+  enterprise resolution rules, session ownership, audit of denies,
+  permission-universe completeness.
