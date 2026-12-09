@@ -1661,3 +1661,22 @@ Architectural decisions:
 - Honest note: active Hermes skill library auto-updated during CD-005
   (glinx-auth-foundations among the current skills); no claim that the
   library is unchanged.
+
+## E-11. CD5-013 gateway/frontend security hardening (adversarial)
+- 14 hostile probes over real HTTP: security headers + no-store on
+  EVERY response (pages, assets, API, 404s); no server-version
+  disclosure; error bodies free of paths/tracebacks/filenames; login
+  responses never echo credentials; op_event/auth_audit/app_session
+  contain no passwords and never the plaintext session token
+  (hash-only verified through the gateway path); cookie flags
+  (HttpOnly, SameSite=Strict, Path=/, no Domain); tampered token
+  rejected; brute-force lockout enforced through the gateway (5
+  failures -> even the correct password is refused while locked);
+  CRLF-in-username cannot split response headers; XSS payloads stay
+  inert JSON data on both ask and document search; method matrix
+  (GET on POST routes 404, PUT 501, HEAD <=501); null-byte and
+  5000-char paths safely rejected without crashing the server;
+  app.js uses no localStorage/sessionStorage/document.cookie; the
+  issued token never appears in any response body.
+- No product defects found; no changes needed beyond test
+  hygiene — the CD5-011/012 posture held under every probe.
