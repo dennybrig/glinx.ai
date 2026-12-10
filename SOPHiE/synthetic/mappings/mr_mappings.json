@@ -40,6 +40,8 @@
                    "attrs": {"fecha": "invoice_date", "subtotal": "amount_subtotal",
                               "iva": "tax_amount", "total": "amount_total"}}]},
     {"rel_path": "Compras/ordenes_compra_2025.csv", "system": "ERP-CSV",
+     "match_type": "csv",
+     "match_columns": ["orden_compra_no", "supplier_id", "fecha_orden", "part_no", "cantidad", "importe_total", "status"],
      "effective_date_column": "fecha_orden",
      "entities": [{"type": "PurchaseOrder", "id_from": ["orden_compra_no"], "display": "orden_compra_no",
                    "attrs": {"fecha_orden": "order_date",

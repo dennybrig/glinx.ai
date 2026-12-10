@@ -130,8 +130,7 @@ class LiveIntegrationTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls._tmp = tempfile.TemporaryDirectory(
-            dir=os.path.expanduser("~/.hermes/cache/scratch"))
+        cls._tmp = tempfile.TemporaryDirectory(prefix="eva-test-")
         db = Path(ENV_DB) if ENV_DB else Path(cls._tmp.name) / "fabric.db"
         if not db.exists():
             r = subprocess.run(

@@ -277,6 +277,17 @@ class BuilderTests(SophieTestCase):
         self.assertTrue(any("OTRA CIUDAD" in r["value_json"] for r in chain))
         store.close()
 
+    def test_approved_register_schema_survives_rename(self):
+        corpus = self.corpus_copy()
+        (corpus / "Compras/ordenes_compra_2025.csv").rename(corpus / "register.csv")
+        store, snap = self._pipeline(corpus)
+        self.addCleanup(store.close)
+        build_knowledge(store, snap, MAPPING)
+        count = store.con.execute(
+            "SELECT COUNT(DISTINCT record_no) FROM evidence WHERE rel_path='register.csv'"
+        ).fetchone()[0]
+        self.assertEqual(count, 180)
+
     def test_full_snapshot_removal_retracts(self):
         corpus = self.corpus_copy()
         store, snap1 = self._pipeline(corpus)

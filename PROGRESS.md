@@ -1797,3 +1797,9 @@ synthetic application and honestly labeled as such.
   45/47 raw=95.7% supported=100.0%) · frozen evalset diff empty.
 - **`reports/GLINX_CONTINUOUS_DEVELOPMENT_005.md`** issued. CD-005 stops
   here for human review. GitHub untouched (`4fba467`); corporate NO-GO.
+
+## Governed local conversations
+
+The signed-in Ask path now gives a local model access to bounded, tenant-scoped analytical operations. EDDiE discovers registered synthetic exports. SOPHiE publishes versioned records, source evidence, and verified links under steward-approved mappings. The interface supports follow-ups, source suspension, and opening the underlying row, passage, or calculation. The read-only snapshot projector brought 180 purchases and 260 sales into a separate SQLite database and a retry retained all 440 records.
+
+The developer replay scored 20/20 answerable, 4/4 unanswerable and 7/7 date-semantics cases with zero observed unauthorized disclosures or evidence errors. The independent live-model and Spark gates remain open. [Commands, regression results and hardware procedure](docs/GOVERNED_ASK.md) · [Saved replay](reports/acceptance/governed-register-replay.json)

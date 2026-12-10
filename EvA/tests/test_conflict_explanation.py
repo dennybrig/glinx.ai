@@ -19,8 +19,7 @@ MAPPING = SOPHIE / "synthetic" / "mappings" / "mr_mappings.json"
 class ConflictExplanationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory(
-            dir=os.path.expanduser("~/.hermes/cache/scratch"))
+        cls.tmp = tempfile.TemporaryDirectory(prefix="eva-test-")
         cls.dir = Path(cls.tmp.name)
         cls.db = cls.dir / "fabric.db"
         r = subprocess.run(

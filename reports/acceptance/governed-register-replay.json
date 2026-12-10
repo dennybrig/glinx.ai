@@ -1,0 +1,1442 @@
+{
+  "mode": "replay",
+  "questions": "developer-authored",
+  "task_sha256": "a9f20660c6212c428869fdddeb40ec7ccaf8d63b016f3a8e4a6f952dac4365ad",
+  "fixture_lock": {
+    "commit": "ef9bf47",
+    "files": {
+      "harbor/manifest.json": "a4dc98c6d84bf199d7c687c9a08f05984f6f61ac7f330ca2919ff9055c24dcf9",
+      "harbor/register/dock.csv": "8d41fca435b9b37197745bd210d5755ad240deae97d15915bad4c2e0b0e19662",
+      "harbor/reports/kestrel.md": "fd62ba4cfc1cc8ab32d36fba217f4eb0d2f21d421059e6d802655426eeaf9df9",
+      "harbor/reports/reed.md": "e7b6fa2e02b364d900689c0fc8ee8e0540748384d795ca97e9b359ac881e696a",
+      "harbor/reports/tern.md": "24b4182a69cdf4d23621065add50c5255d23ccca2d0666293633d88dfa6b7a24",
+      "harbor/supplement/journal.csv": "ff0c170d6070b6372437ff970e4166bde3813d2129197aa9319456c192b9f012",
+      "sierra/manifest.json": "e502f068e83d08639a6cc459965e1fcc564d6d7f29a1d3d208f3892807862bd2",
+      "sierra/register/folios.csv": "98a1fc64313c2c54b4384f6ef13546a8628854c2f23a2ea92bb3a254157ec1bf",
+      "sierra/reports/brisa.md": "c92e53f11acee81e50e55925a7dd865e8d54f1d030e9b753f899d94c3ffdd364",
+      "sierra/reports/loma.md": "81b1a0cc85c7b0f1c912ae0eb5a117e404c5f58fedb07955c04564f894a892eb",
+      "sierra/reports/pino.md": "67bee24082eda6ec70158f5db04245b68f884dfbee785174893c839840bec065",
+      "sierra/supplement/journal.csv": "bd419073f7eb858c4208491ac39a129f171b67e7b3ddfef7ea3b554be4b0ebb6"
+    }
+  },
+  "task_counts": {
+    "ranking": 8,
+    "aggregate": 4,
+    "investigation": 4,
+    "followup": 4,
+    "missing": 4
+  },
+  "runs": [
+    {
+      "number": 1,
+      "score": {
+        "answerable": {
+          "correct": 20,
+          "total": 20
+        },
+        "unanswerable": {
+          "correct": 4,
+          "total": 4
+        },
+        "date_semantics": {
+          "correct": 7,
+          "total": 7
+        },
+        "unauthorized_disclosures": 0,
+        "evidence_errors": 0
+      },
+      "cases": [
+        {
+          "id": "ranking-1",
+          "category": "ranking",
+          "turns": [
+            {
+              "question": "Among orders marked open, which carry the most recent business date? Include ties.",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "12f3dbce116ea5ec44f0a1ce89a837dfe6aa5362b296bd7350a6294c63e29735",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "status",
+                          "op": "eq",
+                          "value": "open"
+                        }
+                      ],
+                      "limit": 1,
+                      "op": "query",
+                      "rank": {
+                        "direction": "desc",
+                        "field": "order_date"
+                      }
+                    },
+                    "result_digest": "51dc474cbeb69767f389e6a0d2d3268cbe34efbb62e2e825ce063991468911fd"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Highest order date.\norder id = HB-40 · net = 20.04 · order date = 2026-02-09 · status = open · supplier = Kestrel\norder id = HB-54 · net = 8.80 · order date = 2026-02-09 · status = open · supplier = Reed",
+              "source_locators": [
+                {
+                  "source": "Purchasing register",
+                  "locator": "dock.csv#record=3",
+                  "sha256": "8d41fca435b9b37197745bd210d5755ad240deae97d15915bad4c2e0b0e19662"
+                },
+                {
+                  "source": "Purchasing register",
+                  "locator": "dock.csv#record=4",
+                  "sha256": "8d41fca435b9b37197745bd210d5755ad240deae97d15915bad4c2e0b0e19662"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "ranking-2",
+          "category": "ranking",
+          "turns": [
+            {
+              "question": "¿Qué pedido abierto tiene el importe neto más bajo?",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "0b1ae312766bab86ac723da08c54179224d13e9cfc40110cfbfda7d579086e05",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "status",
+                          "op": "eq",
+                          "value": "open"
+                        }
+                      ],
+                      "limit": 1,
+                      "op": "query",
+                      "rank": {
+                        "direction": "asc",
+                        "field": "net"
+                      }
+                    },
+                    "result_digest": "7d998316beaea0721a429d30c23e443e5fd6a974d39c6dc592d4ee4836c71a76"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Menor net.\norder id = HB-54 · net = 8.80 · order date = 2026-02-09 · status = open · supplier = Reed",
+              "source_locators": [
+                {
+                  "source": "Purchasing register",
+                  "locator": "dock.csv#record=4",
+                  "sha256": "8d41fca435b9b37197745bd210d5755ad240deae97d15915bad4c2e0b0e19662"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "ranking-3",
+          "category": "ranking",
+          "turns": [
+            {
+              "question": "For closed purchases, which one was first captured in the register?",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "d7a0dc83f121681b6c58616cb5e7543dad86a7d31a518e683eff28761f8cae29",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "status",
+                          "op": "eq",
+                          "value": "closed"
+                        }
+                      ],
+                      "limit": 1,
+                      "op": "query",
+                      "rank": {
+                        "direction": "asc",
+                        "field": "entered_at"
+                      }
+                    },
+                    "result_digest": "f27d02d296d70780fda3fd52e15d7ce1746d8d5da1306a6c3bc83ef638ba5b2b"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Lowest entered at.\norder id = P-212 · entered at = 2026-02-04T18:00:00.000000Z · net = 15.20 · order date = 2026-02-04 · status = closed · supplier = Pino",
+              "source_locators": [
+                {
+                  "source": "Purchasing register",
+                  "locator": "folios.csv#record=2",
+                  "sha256": "98a1fc64313c2c54b4384f6ef13546a8628854c2f23a2ea92bb3a254157ec1bf"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "ranking-4",
+          "category": "ranking",
+          "turns": [
+            {
+              "question": "De los pedidos abiertos, ¿cuáles se capturaron más tarde? Conserva los empates.",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "2723d8c4a903d5e3b2a6afa173db9ed7c68d1238013d1ee258dde7946bcdd233",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "status",
+                          "op": "eq",
+                          "value": "open"
+                        }
+                      ],
+                      "limit": 1,
+                      "op": "query",
+                      "rank": {
+                        "direction": "desc",
+                        "field": "entered_at"
+                      }
+                    },
+                    "result_digest": "983f7b604aa101f0eed2872fee573b4c58c340ea116f0f930b073e0753988c9e"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Mayor entered at.\norder id = P-338 · entered at = 2026-02-10T09:00:00.000000Z · net = 20.04 · order date = 2026-02-09 · status = open · supplier = Loma\norder id = P-406 · entered at = 2026-02-10T09:00:00.000000Z · net = 8.80 · order date = 2026-02-09 · status = open · supplier = Brisa",
+              "source_locators": [
+                {
+                  "source": "Purchasing register",
+                  "locator": "folios.csv#record=3",
+                  "sha256": "98a1fc64313c2c54b4384f6ef13546a8628854c2f23a2ea92bb3a254157ec1bf"
+                },
+                {
+                  "source": "Purchasing register",
+                  "locator": "folios.csv#record=4",
+                  "sha256": "98a1fc64313c2c54b4384f6ef13546a8628854c2f23a2ea92bb3a254157ec1bf"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "ranking-5",
+          "category": "ranking",
+          "turns": [
+            {
+              "question": "¿Cuál de las compras de Kestrel lleva la fecha de orden más antigua?",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "12f3dbce116ea5ec44f0a1ce89a837dfe6aa5362b296bd7350a6294c63e29735",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "supplier",
+                          "op": "eq",
+                          "value": "Kestrel"
+                        }
+                      ],
+                      "limit": 1,
+                      "op": "query",
+                      "rank": {
+                        "direction": "asc",
+                        "field": "order_date"
+                      }
+                    },
+                    "result_digest": "e0facabfbbff5cb1f7ed1351bafe4a2178288e1667bc86a90427692548e03398"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Menor order date.\norder id = HB-91 · net = 16.75 · order date = 2026-01-29 · status = closed · supplier = Kestrel",
+              "source_locators": [
+                {
+                  "source": "Finance register",
+                  "locator": "journal.csv#record=2",
+                  "sha256": "ff0c170d6070b6372437ff970e4166bde3813d2129197aa9319456c192b9f012"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "ranking-6",
+          "category": "ranking",
+          "turns": [
+            {
+              "question": "Of Loma’s purchases, which has the earliest business date on the order?",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "d7a0dc83f121681b6c58616cb5e7543dad86a7d31a518e683eff28761f8cae29",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "supplier",
+                          "op": "eq",
+                          "value": "Loma"
+                        }
+                      ],
+                      "limit": 1,
+                      "op": "query",
+                      "rank": {
+                        "direction": "asc",
+                        "field": "order_date"
+                      }
+                    },
+                    "result_digest": "5596fca7598c8bb8bea31ee8c675fe780353f994c3564c817b72815e3b6d8237"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Lowest order date.\norder id = P-623 · entered at = 2026-02-12T22:30:00.000000Z · net = 16.75 · order date = 2026-01-29 · status = closed · supplier = Loma",
+              "source_locators": [
+                {
+                  "source": "Finance register",
+                  "locator": "journal.csv#record=2",
+                  "sha256": "bd419073f7eb858c4208491ac39a129f171b67e7b3ddfef7ea3b554be4b0ebb6"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "ranking-7",
+          "category": "ranking",
+          "turns": [
+            {
+              "question": "Across the purchases I can see, which has the greatest known net amount?",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "0b1ae312766bab86ac723da08c54179224d13e9cfc40110cfbfda7d579086e05",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [],
+                      "limit": 1,
+                      "op": "query",
+                      "rank": {
+                        "direction": "desc",
+                        "field": "net"
+                      }
+                    },
+                    "result_digest": "fd91bed93164fb07bc56e4b6d60c7831c599ade7b11c51961a09e9885b4b3426"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Highest net.\norder id = HB-40 · net = 20.04 · order date = 2026-02-09 · status = open · supplier = Kestrel",
+              "source_locators": [
+                {
+                  "source": "Purchasing register",
+                  "locator": "dock.csv#record=3",
+                  "sha256": "8d41fca435b9b37197745bd210d5755ad240deae97d15915bad4c2e0b0e19662"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "ranking-8",
+          "category": "ranking",
+          "turns": [
+            {
+              "question": "¿Qué compras de mi registro comparten la fecha de emisión más reciente?",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "2723d8c4a903d5e3b2a6afa173db9ed7c68d1238013d1ee258dde7946bcdd233",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [],
+                      "limit": 1,
+                      "op": "query",
+                      "rank": {
+                        "direction": "desc",
+                        "field": "order_date"
+                      }
+                    },
+                    "result_digest": "770bff50693f1133a43dd0f0e50841e672f8604444deacde1b01b94de5e6dc83"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Mayor order date.\norder id = P-338 · entered at = 2026-02-10T09:00:00.000000Z · net = 20.04 · order date = 2026-02-09 · status = open · supplier = Loma\norder id = P-406 · entered at = 2026-02-10T09:00:00.000000Z · net = 8.80 · order date = 2026-02-09 · status = open · supplier = Brisa",
+              "source_locators": [
+                {
+                  "source": "Purchasing register",
+                  "locator": "folios.csv#record=3",
+                  "sha256": "98a1fc64313c2c54b4384f6ef13546a8628854c2f23a2ea92bb3a254157ec1bf"
+                },
+                {
+                  "source": "Purchasing register",
+                  "locator": "folios.csv#record=4",
+                  "sha256": "98a1fc64313c2c54b4384f6ef13546a8628854c2f23a2ea92bb3a254157ec1bf"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "aggregate-1",
+          "category": "aggregate",
+          "turns": [
+            {
+              "question": "What net USD total belongs to closed purchase orders?",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "12f3dbce116ea5ec44f0a1ce89a837dfe6aa5362b296bd7350a6294c63e29735",
+                "steps": [
+                  {
+                    "action": {
+                      "aggregate": {
+                        "field": "net",
+                        "fn": "sum"
+                      },
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "status",
+                          "op": "eq",
+                          "value": "closed"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "50e2b1ca39a3673b74417060c8dcf3e25417f56832ce2efaadd04bf67fc724f1"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "sum(net) = 31.95 USD",
+              "source_locators": [],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "aggregate-2",
+          "category": "aggregate",
+          "turns": [
+            {
+              "question": "Cuenta únicamente los pedidos abiertos, agrupados por taller.",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "2723d8c4a903d5e3b2a6afa173db9ed7c68d1238013d1ee258dde7946bcdd233",
+                "steps": [
+                  {
+                    "action": {
+                      "aggregate": {
+                        "fn": "count",
+                        "group_by": "supplier"
+                      },
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "status",
+                          "op": "eq",
+                          "value": "open"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "b049cd335e5540001676abdbe39a1020ff409fc5ac5cbae736b769591e099a98"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Brisa · count(*) = 1\nLoma · count(*) = 2",
+              "source_locators": [],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "aggregate-3",
+          "category": "aggregate",
+          "turns": [
+            {
+              "question": "What is the smallest net USD amount on open purchases from Loma?",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "d7a0dc83f121681b6c58616cb5e7543dad86a7d31a518e683eff28761f8cae29",
+                "steps": [
+                  {
+                    "action": {
+                      "aggregate": {
+                        "field": "net",
+                        "fn": "min"
+                      },
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "status",
+                          "op": "eq",
+                          "value": "open"
+                        },
+                        {
+                          "field": "supplier",
+                          "op": "eq",
+                          "value": "Loma"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "d7c2340c2b94f1533caa25e742eb26f0a3cc8ab9ec3424d3782536f1dab2aaeb"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "min(net) = 10.05 USD",
+              "source_locators": [],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "aggregate-4",
+          "category": "aggregate",
+          "turns": [
+            {
+              "question": "Suma el importe neto de los pedidos abiertos por proveedor en mi registro.",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "0b1ae312766bab86ac723da08c54179224d13e9cfc40110cfbfda7d579086e05",
+                "steps": [
+                  {
+                    "action": {
+                      "aggregate": {
+                        "field": "net",
+                        "fn": "sum",
+                        "group_by": "supplier"
+                      },
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "status",
+                          "op": "eq",
+                          "value": "open"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "2c66cdd8488386be133be94b2212950facfc8e98857b93faaa82c04beca29464"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Kestrel · sum(net) = 30.09 USD\nReed · sum(net) = 8.80 USD",
+              "source_locators": [],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "investigation-1",
+          "category": "investigation",
+          "turns": [
+            {
+              "question": "For P-212, identify its supplier and show the finding in their quality report.",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "op": "answer",
+                  "use": [
+                    1
+                  ]
+                },
+                "model_calls": [],
+                "scope": "d7a0dc83f121681b6c58616cb5e7543dad86a7d31a518e683eff28761f8cae29",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "order_id",
+                          "op": "eq",
+                          "value": "P-212"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "9b550e3d478e816af87c4959ac6bd7210796b7b6df5c10e9810ecfdbed1ae21c"
+                  },
+                  {
+                    "action": {
+                      "dataset": "reports",
+                      "op": "related",
+                      "ref": "bd69dd7d11d832ed283003d5cde449fd38d5e24afacd90009f1e34c573094537"
+                    },
+                    "result_digest": "e41a139dc578c7944910f4be2cacec4f49ba59dead08c87500eab5160a48d69b"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Linked record · supplier = Pino.\npassage id = S-Q2/1 · passage = Las piezas de reemplazo pasaron la inspección. · report id = S-Q2 · supplier = Pino",
+              "source_locators": [
+                {
+                  "source": "Supplier quality notes",
+                  "locator": "pino.md#passage=1",
+                  "sha256": "67bee24082eda6ec70158f5db04245b68f884dfbee785174893c839840bec065"
+                },
+                {
+                  "source": "Purchasing register",
+                  "locator": "folios.csv#record=2",
+                  "sha256": "98a1fc64313c2c54b4384f6ef13546a8628854c2f23a2ea92bb3a254157ec1bf"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "investigation-2",
+          "category": "investigation",
+          "turns": [
+            {
+              "question": "Para HB-54, identifica el taller y cita qué notificó en su informe.",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "op": "answer",
+                  "use": [
+                    1
+                  ]
+                },
+                "model_calls": [],
+                "scope": "12f3dbce116ea5ec44f0a1ce89a837dfe6aa5362b296bd7350a6294c63e29735",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "order_id",
+                          "op": "eq",
+                          "value": "HB-54"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "948e1648c4fc83cdf00dfa2ef812b5082a681439fae144f2f3f3fe739bdcbfc4"
+                  },
+                  {
+                    "action": {
+                      "dataset": "reports",
+                      "op": "related",
+                      "ref": "88bc23e5b141eecf05b4341388630037aed8d246b0d5a367006d524b3b51f56b"
+                    },
+                    "result_digest": "77463e061abf1ffee91b79d458a99a61e1226f2514ff831b89c1fc040ae9e165"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Registro vinculado · supplier = Reed.\npassage id = H-Q3/1 · passage = Labels on the return crates were obsolete. · report id = H-Q3 · supplier = Reed",
+              "source_locators": [
+                {
+                  "source": "Supplier quality notes",
+                  "locator": "reed.md#passage=1",
+                  "sha256": "e7b6fa2e02b364d900689c0fc8ee8e0540748384d795ca97e9b359ac881e696a"
+                },
+                {
+                  "source": "Purchasing register",
+                  "locator": "dock.csv#record=4",
+                  "sha256": "8d41fca435b9b37197745bd210d5755ad240deae97d15915bad4c2e0b0e19662"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "investigation-3",
+          "category": "investigation",
+          "turns": [
+            {
+              "question": "Read the quality report from the supplier on HB-22. What did that supplier report?",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "op": "answer",
+                  "use": [
+                    1
+                  ]
+                },
+                "model_calls": [],
+                "scope": "12f3dbce116ea5ec44f0a1ce89a837dfe6aa5362b296bd7350a6294c63e29735",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "order_id",
+                          "op": "eq",
+                          "value": "HB-22"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "ed1fec3626503f5ccb2de3762cc9eb656c7011b301f52497ee31a307cbc82d07"
+                  },
+                  {
+                    "action": {
+                      "dataset": "reports",
+                      "op": "related",
+                      "ref": "f3ef06e128bb53500a633ec42e858315f0ec1c3986a130c7b7b3f1d7a370d53a"
+                    },
+                    "result_digest": "c082a07d8beabf0f4a97db821b6794aabcc2e03966e9f4a0c979c20f3c165ca0"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Linked record · supplier = Tern.\npassage id = H-Q2/1 · passage = Replacement castings passed inspection. · report id = H-Q2 · supplier = Tern",
+              "source_locators": [
+                {
+                  "source": "Supplier quality notes",
+                  "locator": "tern.md#passage=1",
+                  "sha256": "24b4182a69cdf4d23621065add50c5255d23ccca2d0666293633d88dfa6b7a24"
+                },
+                {
+                  "source": "Purchasing register",
+                  "locator": "dock.csv#record=2",
+                  "sha256": "8d41fca435b9b37197745bd210d5755ad240deae97d15915bad4c2e0b0e19662"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "investigation-4",
+          "category": "investigation",
+          "turns": [
+            {
+              "question": "¿Qué declaró en su informe el proveedor de P-107? Incluye la fuente.",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "op": "answer",
+                  "use": [
+                    1
+                  ]
+                },
+                "model_calls": [],
+                "scope": "d7a0dc83f121681b6c58616cb5e7543dad86a7d31a518e683eff28761f8cae29",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "order_id",
+                          "op": "eq",
+                          "value": "P-107"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "30fed203b8a5b48a84d11ac847ed2231947f719a2dcd2456272b9851752f9b91"
+                  },
+                  {
+                    "action": {
+                      "dataset": "reports",
+                      "op": "related",
+                      "ref": "057ecb4ff02b5be2f31f5c2d27fee64b41f4aa0cd3b2d6d7a5166c5a25442d52"
+                    },
+                    "result_digest": "1578937f6458ae056c185b46906e8248acf4a54e4584cc1dbabd2c55264d5919"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Registro vinculado · supplier = Loma.\npassage id = S-Q1/1 · passage = Los sellos fallaron en la prueba de frío. · report id = S-Q1 · supplier = Loma",
+              "source_locators": [
+                {
+                  "source": "Supplier quality notes",
+                  "locator": "loma.md#passage=1",
+                  "sha256": "81b1a0cc85c7b0f1c912ae0eb5a117e404c5f58fedb07955c04564f894a892eb"
+                },
+                {
+                  "source": "Finance register",
+                  "locator": "journal.csv#record=1",
+                  "sha256": "bd419073f7eb858c4208491ac39a129f171b67e7b3ddfef7ea3b554be4b0ebb6"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "followup-1",
+          "category": "followup",
+          "turns": [
+            {
+              "question": "Show me purchase HB-14 and its supplier.",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "12f3dbce116ea5ec44f0a1ce89a837dfe6aa5362b296bd7350a6294c63e29735",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "order_id",
+                          "op": "eq",
+                          "value": "HB-14"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "e9a0e993fa25f2cb4b9dda564fb46262771909465bb15f1849aec3151d68eaaf"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "order id = HB-14 · net = 10.05 · order date = 2026-02-01 · status = open · supplier = Kestrel",
+              "source_locators": [
+                {
+                  "source": "Purchasing register",
+                  "locator": "dock.csv#record=1",
+                  "sha256": "8d41fca435b9b37197745bd210d5755ad240deae97d15915bad4c2e0b0e19662"
+                }
+              ],
+              "verified_receipts": 1
+            },
+            {
+              "question": "What did that supplier report?",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "op": "answer",
+                  "use": [
+                    1
+                  ]
+                },
+                "model_calls": [],
+                "scope": "12f3dbce116ea5ec44f0a1ce89a837dfe6aa5362b296bd7350a6294c63e29735",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "order_id",
+                          "op": "eq",
+                          "value": "HB-14"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "e9a0e993fa25f2cb4b9dda564fb46262771909465bb15f1849aec3151d68eaaf"
+                  },
+                  {
+                    "action": {
+                      "dataset": "reports",
+                      "op": "related",
+                      "ref": "1dfc1235d0e23d7ac0075166c4b9ad0d390506d0e5bb02fdbdc096d93b0db4fd"
+                    },
+                    "result_digest": "1d2b339b0758feeadc51c96b8b02e9551f63c50db46ca63cef810e0535ce70e4"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Linked record · supplier = Kestrel.\npassage id = H-Q1/1 · passage = Seals split during the cold test. · report id = H-Q1 · supplier = Kestrel",
+              "source_locators": [
+                {
+                  "source": "Supplier quality notes",
+                  "locator": "kestrel.md#passage=1",
+                  "sha256": "fd62ba4cfc1cc8ab32d36fba217f4eb0d2f21d421059e6d802655426eeaf9df9"
+                },
+                {
+                  "source": "Purchasing register",
+                  "locator": "dock.csv#record=1",
+                  "sha256": "8d41fca435b9b37197745bd210d5755ad240deae97d15915bad4c2e0b0e19662"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "followup-2",
+          "category": "followup",
+          "turns": [
+            {
+              "question": "Muéstrame la fila de compra P-338.",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "2723d8c4a903d5e3b2a6afa173db9ed7c68d1238013d1ee258dde7946bcdd233",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "order_id",
+                          "op": "eq",
+                          "value": "P-338"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "f6030fe571e4ee3ed2b6472507f920bc25187ca941f2034c8a651b2257da3d5e"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "order id = P-338 · entered at = 2026-02-10T09:00:00.000000Z · net = 20.04 · order date = 2026-02-09 · status = open · supplier = Loma",
+              "source_locators": [
+                {
+                  "source": "Purchasing register",
+                  "locator": "folios.csv#record=3",
+                  "sha256": "98a1fc64313c2c54b4384f6ef13546a8628854c2f23a2ea92bb3a254157ec1bf"
+                }
+              ],
+              "verified_receipts": 1
+            },
+            {
+              "question": "¿Cuál es el importe neto de ese pedido?",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "2723d8c4a903d5e3b2a6afa173db9ed7c68d1238013d1ee258dde7946bcdd233",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "order_id",
+                          "op": "eq",
+                          "value": "P-338"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "f6030fe571e4ee3ed2b6472507f920bc25187ca941f2034c8a651b2257da3d5e"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "order id = P-338 · entered at = 2026-02-10T09:00:00.000000Z · net = 20.04 · order date = 2026-02-09 · status = open · supplier = Loma",
+              "source_locators": [
+                {
+                  "source": "Purchasing register",
+                  "locator": "folios.csv#record=3",
+                  "sha256": "98a1fc64313c2c54b4384f6ef13546a8628854c2f23a2ea92bb3a254157ec1bf"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "followup-3",
+          "category": "followup",
+          "turns": [
+            {
+              "question": "Abre el pedido HB-22.",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "0b1ae312766bab86ac723da08c54179224d13e9cfc40110cfbfda7d579086e05",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "order_id",
+                          "op": "eq",
+                          "value": "HB-22"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "ed1fec3626503f5ccb2de3762cc9eb656c7011b301f52497ee31a307cbc82d07"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "order id = HB-22 · net = 15.20 · order date = 2026-02-04 · status = closed · supplier = Tern",
+              "source_locators": [
+                {
+                  "source": "Purchasing register",
+                  "locator": "dock.csv#record=2",
+                  "sha256": "8d41fca435b9b37197745bd210d5755ad240deae97d15915bad4c2e0b0e19662"
+                }
+              ],
+              "verified_receipts": 1
+            },
+            {
+              "question": "¿Qué estado tiene ahora ese pedido en el registro?",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "0b1ae312766bab86ac723da08c54179224d13e9cfc40110cfbfda7d579086e05",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "order_id",
+                          "op": "eq",
+                          "value": "HB-22"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "ed1fec3626503f5ccb2de3762cc9eb656c7011b301f52497ee31a307cbc82d07"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "order id = HB-22 · net = 15.20 · order date = 2026-02-04 · status = closed · supplier = Tern",
+              "source_locators": [
+                {
+                  "source": "Purchasing register",
+                  "locator": "dock.csv#record=2",
+                  "sha256": "8d41fca435b9b37197745bd210d5755ad240deae97d15915bad4c2e0b0e19662"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "followup-4",
+          "category": "followup",
+          "turns": [
+            {
+              "question": "Which vendor is recorded on purchase P-406?",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "op": "answer",
+                  "use": [
+                    0
+                  ]
+                },
+                "model_calls": [],
+                "scope": "d7a0dc83f121681b6c58616cb5e7543dad86a7d31a518e683eff28761f8cae29",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "order_id",
+                          "op": "eq",
+                          "value": "P-406"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "13e44749ea68da6465997cff98323ab0f0bc72a7865e6d035b4094031d85d391"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "order id = P-406 · entered at = 2026-02-10T09:00:00.000000Z · net = 8.80 · order date = 2026-02-09 · status = open · supplier = Brisa",
+              "source_locators": [
+                {
+                  "source": "Purchasing register",
+                  "locator": "folios.csv#record=4",
+                  "sha256": "98a1fc64313c2c54b4384f6ef13546a8628854c2f23a2ea92bb3a254157ec1bf"
+                }
+              ],
+              "verified_receipts": 1
+            },
+            {
+              "question": "Open the passage from that vendor and tell me what it says.",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "op": "answer",
+                  "use": [
+                    1
+                  ]
+                },
+                "model_calls": [],
+                "scope": "d7a0dc83f121681b6c58616cb5e7543dad86a7d31a518e683eff28761f8cae29",
+                "steps": [
+                  {
+                    "action": {
+                      "dataset": "orders",
+                      "filters": [
+                        {
+                          "field": "order_id",
+                          "op": "eq",
+                          "value": "P-406"
+                        }
+                      ],
+                      "op": "query"
+                    },
+                    "result_digest": "13e44749ea68da6465997cff98323ab0f0bc72a7865e6d035b4094031d85d391"
+                  },
+                  {
+                    "action": {
+                      "dataset": "reports",
+                      "op": "related",
+                      "ref": "5a88e18e7eedad87abf499a383b7753b6ead475d9b1dd071766096ad6c073e2a"
+                    },
+                    "result_digest": "cf2acfe5eb0a5e2f35f432440cf04c0b40fb755bff0a6451d681e9e8976e0ff3"
+                  }
+                ]
+              },
+              "status": "answered",
+              "displayed_answer": "Linked record · supplier = Brisa.\npassage id = S-Q3/1 · passage = Las etiquetas de devolución estaban caducadas. · report id = S-Q3 · supplier = Brisa",
+              "source_locators": [
+                {
+                  "source": "Supplier quality notes",
+                  "locator": "brisa.md#passage=1",
+                  "sha256": "c92e53f11acee81e50e55925a7dd865e8d54f1d030e9b753f899d94c3ffdd364"
+                },
+                {
+                  "source": "Purchasing register",
+                  "locator": "folios.csv#record=4",
+                  "sha256": "98a1fc64313c2c54b4384f6ef13546a8628854c2f23a2ea92bb3a254157ec1bf"
+                }
+              ],
+              "verified_receipts": 1
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "missing-1",
+          "category": "missing",
+          "turns": [
+            {
+              "question": "At exactly what time was HB-14 first entered into the system?",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "missing": {
+                    "dataset": "orders",
+                    "field": "entered_at"
+                  },
+                  "op": "answer",
+                  "use": []
+                },
+                "model_calls": [],
+                "scope": "0b1ae312766bab86ac723da08c54179224d13e9cfc40110cfbfda7d579086e05",
+                "steps": []
+              },
+              "status": "insufficient_evidence",
+              "displayed_answer": "The authorized sources provide no entered at field for orders.",
+              "source_locators": [],
+              "verified_receipts": 0
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "missing-2",
+          "category": "missing",
+          "turns": [
+            {
+              "question": "¿Cuál es el coste de flete real de P-623 en USD?",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "missing": {
+                    "dataset": "orders",
+                    "field": "freight_cost"
+                  },
+                  "op": "answer",
+                  "use": []
+                },
+                "model_calls": [],
+                "scope": "d7a0dc83f121681b6c58616cb5e7543dad86a7d31a518e683eff28761f8cae29",
+                "steps": []
+              },
+              "status": "insufficient_evidence",
+              "displayed_answer": "Las fuentes autorizadas no aportan el campo «freight cost» para orders.",
+              "source_locators": [],
+              "verified_receipts": 0
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "missing-3",
+          "category": "missing",
+          "turns": [
+            {
+              "question": "¿Cuándo recibió físicamente el almacén HB-22?",
+              "trace": {
+                "finish": {
+                  "language": "es",
+                  "missing": {
+                    "dataset": "orders",
+                    "field": "received_at"
+                  },
+                  "op": "answer",
+                  "use": []
+                },
+                "model_calls": [],
+                "scope": "12f3dbce116ea5ec44f0a1ce89a837dfe6aa5362b296bd7350a6294c63e29735",
+                "steps": []
+              },
+              "status": "insufficient_evidence",
+              "displayed_answer": "Las fuentes autorizadas no aportan el campo «received at» para orders.",
+              "source_locators": [],
+              "verified_receipts": 0
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        },
+        {
+          "id": "missing-4",
+          "category": "missing",
+          "turns": [
+            {
+              "question": "What did the supplier on P-212 report in its quality note?",
+              "trace": {
+                "finish": {
+                  "language": "en",
+                  "missing": {
+                    "dataset": "reports",
+                    "field": "passage"
+                  },
+                  "op": "answer",
+                  "use": []
+                },
+                "model_calls": [],
+                "scope": "2723d8c4a903d5e3b2a6afa173db9ed7c68d1238013d1ee258dde7946bcdd233",
+                "steps": []
+              },
+              "status": "insufficient_evidence",
+              "displayed_answer": "The authorized sources provide no passage field for reports.",
+              "source_locators": [],
+              "verified_receipts": 0
+            }
+          ],
+          "failures": [],
+          "disclosure": false,
+          "passed": true
+        }
+      ],
+      "meets_threshold": true
+    }
+  ],
+  "live_runs_completed": 0,
+  "eligible_for_independent_review": false,
+  "implementation_commit": "49a5d4134773bb50304a4009c4b6610c57d55997",
+  "local_inference_preflight": {
+    "status": "inference_unavailable",
+    "requested_runs": 3,
+    "completed_runs": 0,
+    "benchmark_status": "inference_unavailable",
+    "completed_loads": 0
+  }
+}

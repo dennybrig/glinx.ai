@@ -1,0 +1,101 @@
+{
+  "enterprise": "SYN-MR",
+  "bindings": {
+    "purchases": {
+      "dataset": "purchases",
+      "key": "order_id",
+      "version": "1.0",
+      "approved_by": "synthetic-steward",
+      "fields": {
+        "order_id": {
+          "column": "orden_compra_no",
+          "type": "text",
+          "meaning": "order id"
+        },
+        "supplier": {
+          "column": "supplier_id",
+          "type": "text",
+          "meaning": "supplier"
+        },
+        "order_date": {
+          "column": "fecha_orden",
+          "type": "date",
+          "meaning": "Business order date"
+        },
+        "amount": {
+          "column": "importe_total",
+          "type": "decimal",
+          "scale": 2,
+          "unit": "unspecified currency",
+          "meaning": "Header amount in original source units"
+        },
+        "status": {
+          "column": "status",
+          "type": "text",
+          "meaning": "Recorded order status"
+        }
+      }
+    },
+    "sales": {
+      "dataset": "sales",
+      "key": "order_id",
+      "version": "1.0",
+      "approved_by": "synthetic-steward",
+      "fields": {
+        "order_id": {
+          "column": "sales_order_no",
+          "type": "text",
+          "meaning": "order id"
+        },
+        "customer": {
+          "column": "cliente_id",
+          "type": "text",
+          "meaning": "customer"
+        },
+        "order_date": {
+          "column": "fecha_orden",
+          "type": "date",
+          "meaning": "Business order date"
+        },
+        "amount": {
+          "column": "importe_total",
+          "type": "decimal",
+          "scale": 2,
+          "unit": "unspecified currency",
+          "meaning": "Header amount in original source units"
+        },
+        "status": {
+          "column": "status",
+          "type": "text",
+          "meaning": "Recorded order status"
+        }
+      }
+    }
+  },
+  "sources": [
+    {
+      "id": "purchases",
+      "binding": "purchases",
+      "label": "Historical purchases",
+      "kind": "sophie_snapshot",
+      "file": "Compras/ordenes_compra_2025.csv",
+      "content_sha256": "7f186de15eacbf5ddb9e543b7ed274d204c9ffad6a2b74c4997864ac2a108432",
+      "roles": [
+        "business_analyst",
+        "enterprise_admin"
+      ]
+    },
+    {
+      "id": "sales",
+      "binding": "sales",
+      "label": "Historical sales",
+      "kind": "sophie_snapshot",
+      "file": "Ventas/ordenes_venta_2025.csv",
+      "content_sha256": "1be80778eb5649c9d6e56da6e8aed03a62a098e69d8140e459def3a09198b718",
+      "roles": [
+        "business_analyst",
+        "enterprise_admin"
+      ]
+    }
+  ]
+}
