@@ -1,4 +1,5 @@
 """Discover and publish only the local synthetic exports named in an approved manifest."""
+
 import argparse
 import json
 import sys

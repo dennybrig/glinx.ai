@@ -45,7 +45,7 @@ def gpu_used():
         return None
 
 
-def measure(harness, task, pid):
+def measure(harness, task, pid, oracle):
     out = []
     for n in (1, 4):
         gate = threading.Barrier(n)
@@ -77,10 +77,6 @@ def measure(harness, task, pid):
         finally:
             stop.set()
             watcher.join()
-        from oracle import RawFixture
-        from run_registers import FIXTURE
-
-        oracle = RawFixture(FIXTURE, task["layout"], task["role"])
         timings = []
         for sid, answer, duration in turns:
             calls = harness.trace(sid, task).get("model_calls", [])
@@ -100,6 +96,7 @@ def measure(harness, task, pid):
                     "queue_ms": sum(c.get("queue_ms", 0) for c in calls)
                     if calls
                     else None,
+                    "first_token_ms": first.get("first_token_from_turn_ms"),
                     "first_call_first_token_ms": first.get("first_token_ms"),
                 }
             )

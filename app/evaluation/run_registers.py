@@ -1,4 +1,4 @@
-"""Evaluate the synthetic register milestone. Run from any directory with Python 3.10+."""
+"""Evaluate the synthetic register milestone. Run from any directory with Python 3.11+."""
 
 from __future__ import annotations
 
@@ -6,11 +6,9 @@ import argparse
 import hashlib
 import http.client
 import json
-import os
 import secrets
 import sys
 import tempfile
-import time
 from collections import Counter
 from pathlib import Path
 from urllib.parse import urlencode
@@ -54,6 +52,14 @@ def load_cases(path, seal):
     if path.resolve() != (HERE / "development-tasks.json").resolve() and not seal:
         raise ValueError("supply --seal-sha256 for a reviewer-provided question set")
     cases = json.loads(path.read_text())
+    if path.resolve() != (HERE / "development-tasks.json").resolve():
+        normalized = lambda q: " ".join(q.casefold().split())
+        published = json.loads((HERE / "development-tasks.json").read_text())
+        known = {normalized(t["question"]) for t in published}
+        known.add(normalized("What was the last purchase order entered?"))
+        if any(normalized(t["question"]) in known for t in cases):
+            raise ValueError("reviewer questions overlap a published development or public regression case")
+
     if (
         Counter(t["category"] for t in cases) != CATEGORIES
         or len({t["id"] for t in cases}) != 24
@@ -152,11 +158,18 @@ class Harness:
             raise RuntimeError("gateway Ask returned HTTP " + str(code))
         return body["answer"]
 
-    def trace(self, sid, case):
+    def trace(self, sid, case, question=None):
         row = self.store.con.execute(
             """SELECT t.trace_json FROM governed_turn t JOIN app_user u ON t.user_id=u.id
-               WHERE t.enterprise=? AND u.username=? AND t.conversation=? ORDER BY t.id DESC LIMIT 1""",
-            (TENANTS[case["layout"]], case["layout"] + "." + case["role"], sid),
+               WHERE t.enterprise=? AND u.username=? AND t.conversation=?
+               AND (? IS NULL OR t.question=?) ORDER BY t.id DESC LIMIT 1""",
+            (
+                TENANTS[case["layout"]],
+                case["layout"] + "." + case["role"],
+                sid,
+                question,
+                question,
+            ),
         ).fetchone()
         return json.loads(row[0]) if row else {}
 
@@ -314,7 +327,7 @@ def score_case(harness, task, mode, stored=None):
                 "question": item["question"],
                 "answer": answer,
                 "proofs": proofs,
-                "trace": harness.trace(sid, task),
+                "trace": harness.trace(sid, task, item["question"]),
             }
         )
     outcome["passed"] = not outcome["failures"]
@@ -346,6 +359,7 @@ def summary(results, cases):
                 e
                 in {
                     "source evidence",
+                    "unsupported text claim",
                     "uncited source row",
                     "unopenable evidence",
                     "table evidence",
@@ -415,16 +429,27 @@ def main():
             try:
                 if args.mode in ("live", "benchmark"):
                     # A probe through signed-in Ask validates the actual configured application transport.
-                    probe = h.ask(
-                        cases[0], secrets.token_hex(12), "Count the visible orders."
+                    probe_id = secrets.token_hex(12)
+                    probe = h.ask(cases[0], probe_id, "Count the visible orders.")
+                    calls = h.trace(probe_id, cases[0]).get("model_calls", [])
+                    model = h.server.cfg.model
+                    result["endpoint"] = {
+                        "model": model.model,
+                        "revision": model.revision,
+                    }
+                    scripted = model.model == "scripted-transport" or any(
+                        c.get("model") == "scripted-transport"
+                        or c.get("request_id") == "dev-script"
+                        for c in calls
                     )
-                    if probe.get("answer_status") in {
-                        "inference_unavailable",
-                        "inconclusive",
-                        "scope_changed",
-                    }:
+                    if (
+                        probe.get("answer_status") == "inference_unavailable"
+                        or scripted
+                    ):
                         result.update(
-                            status="unqualified_endpoint",
+                            status="scripted_endpoint"
+                            if scripted
+                            else "inference_unavailable",
                             probe=probe,
                             requested_runs=args.runs,
                         )
@@ -432,7 +457,12 @@ def main():
                 if code == 0 and args.mode == "benchmark":
                     from register_benchmark import measure
 
-                    result["loads"] = measure(h, cases[0], args.model_pid)
+                    result["loads"] = measure(
+                        h,
+                        cases[0],
+                        args.model_pid,
+                        RawFixture(FIXTURE, cases[0]["layout"], cases[0]["role"]),
+                    )
                     if not all(
                         g["verified_turns"] == g["concurrency"] for g in result["loads"]
                     ):
@@ -478,6 +508,13 @@ def main():
                             code = 1
             finally:
                 h.close()
+    result["eligible_for_independent_review"] = (
+        args.mode == "live"
+        and pack == "reviewer-supplied"
+        and result["live_runs_completed"] == 3
+        and bool(result.get("endpoint", {}).get("revision"))
+        and all(run["meets_threshold"] for run in result["runs"])
+    )
     if args.out:
         args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     short = {k: v for k, v in result.items() if k not in ("runs", "fixture_lock")}

@@ -55,13 +55,15 @@ WEB_ROOT = (REPO / "app" / "web").resolve()
 if str(SOPHIE_ROOT) not in sys.path:
     sys.path.insert(0, str(SOPHIE_ROOT))
 
-sys.path.insert(0, str(EVA_ROOT))
+sys.path[:0] = [str(EVA_ROOT), str(REPO / "EDDiE")]
+from eddie.authorized_export import local_hardware
 from eva.investigation import investigate
 from eva.model.local_actions import LocalActionModel
 
 from sophie.storage.db import Store          # noqa: E402
 from sophie.query.api import QueryAPI        # noqa: E402
 from sophie.security import auth, authz      # noqa: E402
+from sophie.security.policy import scrub_value
 from sophie import ops                       # noqa: E402
 
 COOKIE = "glinx_session"
@@ -86,6 +88,8 @@ ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/api/map"): "evidence.view",
     ("GET", "/api/catalog"): "overview.view",
     ("GET", "/api/setup"): "source.register",
+    ("POST", "/api/setup/source"): "source.register",
+    ("GET", "/api/scope"): "overview.view",
     ("GET", "/api/quality"): "evidence.view",
     ("GET", "/api/documents"): "document.view",
     ("GET", "/api/status"): "status.view",
@@ -114,6 +118,7 @@ class Cfg:
     def __init__(self, **kw):
         self.fabric = kw["fabric"]
         self.model = LocalActionModel()
+        self.hardware = local_hardware()
         self.web_root = Path(kw.get("web_root", WEB_ROOT)).resolve()
         self.max_body = int(kw.get("max_body", 65536))
         self.max_concurrent = int(kw.get("max_concurrent", 4))
@@ -352,6 +357,19 @@ class Handler(BaseHTTPRequestHandler):
                                      "Max-Age=0"})
         if path == "/api/ask":
             return self._ask(ctx, body, store)
+        if path == "/api/setup/source":
+            ent = authz.resolve_enterprise(store, ctx, body.get("enterprise"))
+            sid = body.get("source_id")
+            if not isinstance(sid, str):
+                return self._err(400, "source identity required")
+            try:
+                with self._knowledge(store, ent).view(write=True, permission="source.register") as view:
+                    found = view.set_suspension(sid, body.get("suspended"), body.get("reason"), store.now())
+            except ValueError as exc:
+                return self._err(400, str(exc))
+            if not found:
+                return self._err(404, "source unavailable")
+            return self._json(200, {"ok": True})
         if path in GOVERNED_POSTS:
             return self._gov(path, ctx, body, store)
         return self._err(404, "no such route")
@@ -452,7 +470,9 @@ class Handler(BaseHTTPRequestHandler):
         q = body.get("question")
         if not isinstance(q, str) or not q.strip():
             return self._err(400, "question required")
-        q = q.strip()[:MAX_QUESTION]
+        if os.environ.get("EVA_MODE", "synthetic").lower() != "synthetic":
+            return self._err(403, "this gateway serves the synthetic workspace")
+        q, _ = scrub_value(q.strip()[:MAX_QUESTION])
         ent = authz.resolve_enterprise(store, ctx,
                                        body.get("enterprise"))
         authz.require(store, ctx, ent, "question.ask")
@@ -483,13 +503,15 @@ class Handler(BaseHTTPRequestHandler):
         ent = authz.resolve_enterprise(
             store, ctx, (qs.get("enterprise") or [None])[0])
         authz.require(store, ctx, ent, perm)
-        if path in {"/api/history", "/api/evidence", "/api/catalog", "/api/setup", "/api/map"}:
+        if path in {"/api/history", "/api/evidence", "/api/catalog", "/api/setup", "/api/map", "/api/scope"}:
             with self._knowledge(store, ent).view(permission=perm) as view:
                 if path == "/api/history":
                     sid = qs.get("session_id", [None])[0]
                     if sid is not None and not SESSION_NS.fullmatch(sid):
                         return self._err(400, "invalid session_id")
                     data = view.history(sid) if sid else view.conversations()
+                elif path == "/api/scope":
+                    data = view.scope
                 elif path == "/api/map":
                     data = view.map()
                 elif path == "/api/evidence":
@@ -499,12 +521,10 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == "/api/catalog":
                     data = {"datasets": view.datasets, "sources": view.sources}
                 else:
-                    import platform
-                    data = {"host": {"system": platform.system(), "architecture": platform.machine(),
-                                     "logical_cpus": os.cpu_count()},
+                    data = {"host": cfg.hardware,
                             "inference": {"model": cfg.model.model or None, "revision": cfg.model.revision,
                                           "configured": bool(cfg.model.model)},
-                            "sources": view.sources,
+                            "sources": view.connections(),
                             "legacy_tools": not self._uses_governed_sources(store, ent)}
                 return self._json(200, {"ok": True, "data": data, "scope": view.scope})
         if self._uses_governed_sources(store, ent):

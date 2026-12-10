@@ -21,6 +21,7 @@ function el(tag, cls, text) {
 function $(id) { return document.getElementById(id); }
 
 async function api(method, path, body) {
+  const requestEpoch = state.epoch;
   const headers = {};
   if (method === "POST") {
     headers["Content-Type"] = "application/json";
@@ -35,6 +36,7 @@ async function api(method, path, body) {
   });
   let data = null;
   try { data = await r.json(); } catch (_) { /* empty */ }
+  if (requestEpoch !== state.epoch) throw new Error("Workspace changed.");
   if (r.status === 401 && state.user) {
     showLogin();
     throw new Error("session expired — sign in again");
@@ -340,6 +342,34 @@ async function loadSetup() {
                                                 Dataset: s.dataset, State: s.state })),
                   ["Source", "Connector", "Dataset", "State"]);
   box.appendChild(card);
+  data.sources.forEach((source) => {
+    const details = el("details", "card");
+    details.appendChild(el("summary", null, source.label));
+    renderValue(details, { binding: source.binding_version, steward: source.steward }, 0);
+    const form = el("form", "source-control");
+    const label = el("label", null, "Reason for access change");
+    const reason = el("input");
+    reason.required = true;
+    reason.minLength = 3;
+    reason.maxLength = 240;
+    label.appendChild(reason);
+    const suspend = source.state !== "suspended";
+    const button = el("button", "quiet", suspend ? "Suspend source" : "Resume source");
+    const feedback = el("p", "error");
+    feedback.setAttribute("role", "status");
+    form.append(label, button, feedback);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      button.disabled = true;
+      try {
+        await api("POST", "/api/setup/source", { enterprise:state.enterprise,
+                  source_id:source.id, suspended:suspend, reason:reason.value.trim() });
+        await loadSetup();
+      } catch (e) { feedback.textContent = e.message; button.disabled = false; }
+    });
+    details.appendChild(form);
+    box.appendChild(details);
+  });
   $("legacy-tools").hidden = !data.legacy_tools;
 }
 
@@ -572,6 +602,14 @@ async function boot() {
   $("history-menu").addEventListener("toggle", () => {
     if ($("history-menu").open) loadConversationList().catch((e) => banner(e.message));
   });
+  window.setInterval(async () => {
+    if (!state.user || !state.scope || document.hidden || state.asking) return;
+    const old = state.scope;
+    try {
+      await scopedGet("/api/scope");
+      if (state.user && old !== state.scope) selectView(state.view);
+    } catch (_) { /* session expiry is handled by api() */ }
+  }, 10000);
   window.addEventListener("focus", () => {
     if (state.user && !state.asking) selectView(state.view);
   });

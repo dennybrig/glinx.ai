@@ -29,3 +29,24 @@ CREATE TABLE IF NOT EXISTS governed_turn (
 CREATE INDEX IF NOT EXISTS governed_conversation
     ON governed_turn(enterprise,user_id,conversation,scope,id);
 """
+
+SCHEMA_V15 = """
+CREATE TABLE IF NOT EXISTS governed_publication (
+    enterprise TEXT NOT NULL, source_id TEXT NOT NULL, version TEXT NOT NULL,
+    binding_json TEXT, files_json TEXT NOT NULL, published_at TEXT NOT NULL,
+    PRIMARY KEY (enterprise,source_id,version),
+    FOREIGN KEY (enterprise,source_id) REFERENCES governed_source(enterprise,source_id)
+);
+CREATE TABLE IF NOT EXISTS governed_control (
+    enterprise TEXT NOT NULL, source_id TEXT NOT NULL, suspended INTEGER NOT NULL CHECK(suspended IN (0,1)),
+    PRIMARY KEY (enterprise,source_id),
+    FOREIGN KEY (enterprise,source_id) REFERENCES governed_source(enterprise,source_id)
+);
+CREATE TABLE IF NOT EXISTS governed_control_event (
+    id INTEGER PRIMARY KEY, enterprise TEXT NOT NULL, source_id TEXT NOT NULL,
+    actor TEXT NOT NULL, suspended INTEGER NOT NULL, reason TEXT NOT NULL, changed_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS governed_receipt (
+    receipt TEXT PRIMARY KEY, turn_id INTEGER NOT NULL UNIQUE REFERENCES governed_turn(id)
+);
+"""

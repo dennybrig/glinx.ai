@@ -138,10 +138,79 @@ class RawFixture:
                     "nulls": len(members) - len(vals) if field else 0,
                 }
                 if group:
-                    row[group] = key
+                    row[
+                        "group_value"
+                        if group in ("value", "nulls", "records")
+                        else group
+                    ] = key
                 result.append(row)
             return result
         return []
+
+    @staticmethod
+    def supported_prose(answer, queries):
+        """Check every displayed line against a verified row, calculation or schema assertion."""
+        allowed = set()
+        eligible_rows = []
+        for q in queries:
+            result = q["result"]
+            if not result["rows"]:
+                allowed.update(
+                    ["No matching records.", "No hay registros coincidentes."]
+                )
+            if "linked_from" in result:
+                edge = result["linked_from"]
+                for prefix in ("Linked record", "Registro vinculado"):
+                    allowed.add(f"{prefix} · {edge['field']} = {edge['value']}.")
+            rank = result.get("rank")
+            if rank:
+                labels = (
+                    ("Highest", "Mayor")
+                    if rank["direction"] == "desc"
+                    else ("Lowest", "Menor")
+                )
+                allowed.update(
+                    f"{label} {rank['field'].replace('_', ' ')}." for label in labels
+                )
+            for row in result["rows"]:
+                agg = result.get("aggregate")
+                if agg:
+                    group_column = result.get("group_column", agg.get("group_by"))
+                    prefix = f"{row[group_column]} · " if group_column else ""
+                    values = (
+                        [row["value"]]
+                        if row["value"] is not None
+                        else ["unavailable", "sin valor"]
+                    )
+                    for val in values:
+                        allowed.add(
+                            f"{prefix}{agg['fn']}({agg.get('field', '*')}) = {val} {result.get('unit', '')}".strip()
+                        )
+                else:
+                    eligible_rows.append(
+                        {
+                            f"{k.replace('_', ' ')} = {v}"
+                            for k, v in row.items()
+                            if k != "_ref" and v is not None
+                        }
+                    )
+        missing = answer.get("missing")
+        if missing:
+            field, dataset = missing["field"].replace("_", " "), missing["dataset"]
+            allowed.update(
+                [
+                    f"The authorized sources provide no {field} field for {dataset}.",
+                    f"Las fuentes autorizadas no aportan el campo «{field}» para {dataset}.",
+                    f"The matching records have no recorded value for {field}.",
+                    f"Los registros consultados no tienen valor para {field}.",
+                ]
+            )
+        lines = answer.get("direct_answer", "").splitlines()
+        return bool(lines) and all(
+            line in allowed
+            or any(set(line.split(" · ")) <= cells for cells in eligible_rows)
+            for line in lines
+        )
 
     def grade(self, answer, spec, proofs):
         """Require exact answer sets and raw source support for every selected table."""
@@ -160,6 +229,7 @@ class RawFixture:
         records = [p for p in proofs if "record" in p]
         queries = [p for p in proofs if "plan" in p and p.get("verified")]
         check(all(self.source_matches(p) for p in records), "source evidence")
+        check(self.supported_prose(answer, queries), "unsupported text claim")
         actual = answer.get("facts", [])
         plain = lambda row: {k: v for k, v in row.items() if k != "_ref"}
         canonical = lambda rows: sorted(json.dumps(r, sort_keys=True) for r in rows)

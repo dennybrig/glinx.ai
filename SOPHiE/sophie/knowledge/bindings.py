@@ -1,4 +1,5 @@
 """Versioned bindings for synthetic export layouts and exact, JSON-safe scalar types."""
+
 from __future__ import annotations
 
 import hashlib
@@ -12,7 +13,13 @@ TYPES = {"text", "date", "timestamp", "integer", "decimal"}
 
 
 def packed(value):
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
 
 
 def digest(value):
@@ -37,12 +44,17 @@ def schema(binding):
         raise ValueError("mapping requires a steward and a version")
     if not NAME.fullmatch(binding["dataset"]) or binding["key"] not in fields:
         raise ValueError("invalid dataset or primary key")
-    if len(fields) > 24 or len({f["column"] for f in binding["fields"].values()}) != len(fields):
+    if len(fields) > 24 or len(
+        {f["column"] for f in binding["fields"].values()}
+    ) != len(fields):
         raise ValueError("invalid binding width or duplicate source column")
     links = binding.get("links", [])
     for link in links:
-        if (link["field"] not in fields or not NAME.fullmatch(link["dataset"])
-                or not NAME.fullmatch(link["target"])):
+        if (
+            link["field"] not in fields
+            or not NAME.fullmatch(link["dataset"])
+            or not NAME.fullmatch(link["target"])
+        ):
             raise ValueError("invalid approved relationship")
     return {"key": binding["key"], "fields": fields, "links": links}
 
@@ -64,7 +76,11 @@ def scalar(value, field):
         dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
         if dt.tzinfo is None:
             raise ValueError("entry timestamp needs an explicit timezone")
-        return dt.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+        return (
+            dt.astimezone(timezone.utc)
+            .isoformat(timespec="microseconds")
+            .replace("+00:00", "Z")
+        )
     try:
         if not re.fullmatch(r"[+-]?\d{1,14}(?:\.\d{1,6})?", s):
             raise ValueError("invalid fixed-point number")

@@ -91,15 +91,15 @@ def build_knowledge(store, snapshot_id: int, mapping_path: Path,
     discovery_status overrides the snapshot's recorded discovery status when
     the caller knows better (e.g. re-running after invalidation)."""
     mapping = json.loads(Path(mapping_path).read_text(encoding="utf-8"))
-    onto = load_ontology()
-    register_ontology(store, onto, str(mapping_path))
-    rules = load_rules()
     snap = store.con.execute("SELECT * FROM source_snapshot WHERE id=?",
                              (snapshot_id,)).fetchone()
     if snap is None:
         raise ValueError(f"snapshot {snapshot_id} not found")
     if mapping["enterprise_id"] != snap["enterprise_id"]:
         raise ValueError("mapping enterprise does not match the snapshot")
+    onto = load_ontology()
+    register_ontology(store, onto, str(mapping_path))
+    rules = load_rules()
     ids = IdentityService(store, mapping["enterprise_id"],
                           mapping.get("id_namespaces", {}))
     gen = store.begin_generation("build")
@@ -125,6 +125,8 @@ def build_knowledge(store, snapshot_id: int, mapping_path: Path,
         with store.con:                       # ONE transaction: atomic publication
             _do_build(store, snap, mapping, rules, ids, gen, stats,
                       seen_facts, seen_rels)
+            if stats["facts_conflicted"]:
+                stats["status"] = "partial"
             store.fault("build:commit")
         stats["duration_seconds"] = round(time.perf_counter() - t0, 4)
         store.commit_generation("build", gen, stats)
@@ -659,7 +661,12 @@ def _retract_absent(store, snap, snap_id, built_paths, gen, stats,
     prior = {r["rel_path"] for r in store.con.execute(
         "SELECT DISTINCT d.rel_path FROM dataset d JOIN source_snapshot s ON s.id=d.snapshot_id"
         " WHERE s.enterprise_id=? AND s.id<?", (snap["enterprise_id"], snap_id))}
-    reobserved = built_paths | (prior - present) if snap["kind"] == "full" else built_paths
+    unbound = {r["rel_path"] for r in store.con.execute(
+        "SELECT DISTINCT d.rel_path FROM dataset d JOIN coverage c ON c.dataset_id=d.id"
+        " WHERE d.snapshot_id=? AND c.stage='build' AND c.status='mapping_required'", (snap_id,))}
+    reobserved = set(built_paths)
+    if snap["kind"] == "full" and not (unbound - prior):
+        reobserved.update(prior - present)
     if not reobserved:
         return
     rows = store.con.execute(

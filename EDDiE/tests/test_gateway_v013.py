@@ -342,10 +342,14 @@ class TestBoundaryRunner(unittest.TestCase):
             self.assertIn("digest", r.stderr)
 
     def test_valid_spec_fails_closed_at_daemon_not_at_knobs(self):
+        import os
         import tempfile
+        from unittest.mock import patch
         with tempfile.TemporaryDirectory() as td:
             p = self._render_spec(Path(td))
-            r = self._run("--spec", str(p))
+            with patch.dict(os.environ, {"DOCKER_HOST": f"unix://{td}/unavailable.sock",
+                                         "DOCKER_CONTEXT": ""}):
+                r = self._run("--spec", str(p))
             # fail closed (exit 3) either at docker CLI absence or the
             # documented daemon blocker; must NOT be a usage error and
             # must NOT launch anything else
