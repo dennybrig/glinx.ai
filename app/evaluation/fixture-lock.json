@@ -1,0 +1,17 @@
+{
+  "commit": "ef9bf47",
+  "files": {
+    "harbor/manifest.json": "a4dc98c6d84bf199d7c687c9a08f05984f6f61ac7f330ca2919ff9055c24dcf9",
+    "harbor/register/dock.csv": "8d41fca435b9b37197745bd210d5755ad240deae97d15915bad4c2e0b0e19662",
+    "harbor/reports/kestrel.md": "fd62ba4cfc1cc8ab32d36fba217f4eb0d2f21d421059e6d802655426eeaf9df9",
+    "harbor/reports/reed.md": "e7b6fa2e02b364d900689c0fc8ee8e0540748384d795ca97e9b359ac881e696a",
+    "harbor/reports/tern.md": "24b4182a69cdf4d23621065add50c5255d23ccca2d0666293633d88dfa6b7a24",
+    "harbor/supplement/journal.csv": "ff0c170d6070b6372437ff970e4166bde3813d2129197aa9319456c192b9f012",
+    "sierra/manifest.json": "e502f068e83d08639a6cc459965e1fcc564d6d7f29a1d3d208f3892807862bd2",
+    "sierra/register/folios.csv": "98a1fc64313c2c54b4384f6ef13546a8628854c2f23a2ea92bb3a254157ec1bf",
+    "sierra/reports/brisa.md": "c92e53f11acee81e50e55925a7dd865e8d54f1d030e9b753f899d94c3ffdd364",
+    "sierra/reports/loma.md": "81b1a0cc85c7b0f1c912ae0eb5a117e404c5f58fedb07955c04564f894a892eb",
+    "sierra/reports/pino.md": "67bee24082eda6ec70158f5db04245b68f884dfbee785174893c839840bec065",
+    "sierra/supplement/journal.csv": "bd419073f7eb858c4208491ac39a129f171b67e7b3ddfef7ea3b554be4b0ebb6"
+  }
+}

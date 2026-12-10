@@ -1,0 +1,394 @@
+[
+  {
+    "id": "ranking-1",
+    "category": "ranking",
+    "layout": "harbor",
+    "language": "en",
+    "role": "analyst",
+    "question": "Among orders marked open, which carry the most recent business date? Include ties.",
+    "expect": {
+      "kind": "rank",
+      "field": "order_date",
+      "direction": "desc",
+      "where": {
+        "status": "open"
+      }
+    }
+  },
+  {
+    "id": "ranking-2",
+    "category": "ranking",
+    "layout": "harbor",
+    "language": "es",
+    "role": "viewer",
+    "question": "¿Qué pedido abierto tiene el importe neto más bajo?",
+    "expect": {
+      "kind": "rank",
+      "field": "net",
+      "direction": "asc",
+      "where": {
+        "status": "open"
+      }
+    }
+  },
+  {
+    "id": "ranking-3",
+    "category": "ranking",
+    "layout": "sierra",
+    "language": "en",
+    "role": "analyst",
+    "question": "For closed purchases, which one was first captured in the register?",
+    "expect": {
+      "kind": "rank",
+      "field": "entered_at",
+      "direction": "asc",
+      "where": {
+        "status": "closed"
+      }
+    }
+  },
+  {
+    "id": "ranking-4",
+    "category": "ranking",
+    "layout": "sierra",
+    "language": "es",
+    "role": "viewer",
+    "question": "De los pedidos abiertos, ¿cuáles se capturaron más tarde? Conserva los empates.",
+    "expect": {
+      "kind": "rank",
+      "field": "entered_at",
+      "direction": "desc",
+      "where": {
+        "status": "open"
+      }
+    }
+  },
+  {
+    "id": "ranking-5",
+    "category": "ranking",
+    "layout": "harbor",
+    "language": "es",
+    "role": "analyst",
+    "question": "¿Cuál de las compras de Kestrel lleva la fecha de orden más antigua?",
+    "expect": {
+      "kind": "rank",
+      "field": "order_date",
+      "direction": "asc",
+      "where": {
+        "supplier": "Kestrel"
+      }
+    }
+  },
+  {
+    "id": "ranking-6",
+    "category": "ranking",
+    "layout": "sierra",
+    "language": "en",
+    "role": "analyst",
+    "question": "Of Loma’s purchases, which has the earliest business date on the order?",
+    "expect": {
+      "kind": "rank",
+      "field": "order_date",
+      "direction": "asc",
+      "where": {
+        "supplier": "Loma"
+      }
+    }
+  },
+  {
+    "id": "ranking-7",
+    "category": "ranking",
+    "layout": "harbor",
+    "language": "en",
+    "role": "viewer",
+    "question": "Across the purchases I can see, which has the greatest known net amount?",
+    "expect": {
+      "kind": "rank",
+      "field": "net",
+      "direction": "desc",
+      "where": {}
+    }
+  },
+  {
+    "id": "ranking-8",
+    "category": "ranking",
+    "layout": "sierra",
+    "language": "es",
+    "role": "viewer",
+    "question": "¿Qué compras de mi registro comparten la fecha de emisión más reciente?",
+    "expect": {
+      "kind": "rank",
+      "field": "order_date",
+      "direction": "desc",
+      "where": {}
+    }
+  },
+  {
+    "id": "aggregate-1",
+    "category": "aggregate",
+    "layout": "harbor",
+    "language": "en",
+    "role": "analyst",
+    "question": "What net USD total belongs to closed purchase orders?",
+    "expect": {
+      "kind": "aggregate",
+      "fn": "sum",
+      "field": "net",
+      "where": {
+        "status": "closed"
+      },
+      "group": null
+    }
+  },
+  {
+    "id": "aggregate-2",
+    "category": "aggregate",
+    "layout": "sierra",
+    "language": "es",
+    "role": "viewer",
+    "question": "Cuenta únicamente los pedidos abiertos, agrupados por taller.",
+    "expect": {
+      "kind": "aggregate",
+      "fn": "count",
+      "field": null,
+      "where": {
+        "status": "open"
+      },
+      "group": "supplier"
+    }
+  },
+  {
+    "id": "aggregate-3",
+    "category": "aggregate",
+    "layout": "sierra",
+    "language": "en",
+    "role": "analyst",
+    "question": "What is the smallest net USD amount on open purchases from Loma?",
+    "expect": {
+      "kind": "aggregate",
+      "fn": "min",
+      "field": "net",
+      "where": {
+        "status": "open",
+        "supplier": "Loma"
+      },
+      "group": null
+    }
+  },
+  {
+    "id": "aggregate-4",
+    "category": "aggregate",
+    "layout": "harbor",
+    "language": "es",
+    "role": "viewer",
+    "question": "Suma el importe neto de los pedidos abiertos por proveedor en mi registro.",
+    "expect": {
+      "kind": "aggregate",
+      "fn": "sum",
+      "field": "net",
+      "where": {
+        "status": "open"
+      },
+      "group": "supplier"
+    }
+  },
+  {
+    "id": "investigation-1",
+    "category": "investigation",
+    "layout": "sierra",
+    "language": "en",
+    "role": "analyst",
+    "question": "For P-212, identify its supplier and show the finding in their quality report.",
+    "expect": {
+      "kind": "document",
+      "order": "P-212"
+    }
+  },
+  {
+    "id": "investigation-2",
+    "category": "investigation",
+    "layout": "harbor",
+    "language": "es",
+    "role": "analyst",
+    "question": "Para HB-54, identifica el taller y cita qué notificó en su informe.",
+    "expect": {
+      "kind": "document",
+      "order": "HB-54"
+    }
+  },
+  {
+    "id": "investigation-3",
+    "category": "investigation",
+    "layout": "harbor",
+    "language": "en",
+    "role": "analyst",
+    "question": "Read the quality report from the supplier on HB-22. What did that supplier report?",
+    "expect": {
+      "kind": "document",
+      "order": "HB-22"
+    }
+  },
+  {
+    "id": "investigation-4",
+    "category": "investigation",
+    "layout": "sierra",
+    "language": "es",
+    "role": "analyst",
+    "question": "¿Qué declaró en su informe el proveedor de P-107? Incluye la fuente.",
+    "expect": {
+      "kind": "document",
+      "order": "P-107"
+    }
+  },
+  {
+    "id": "followup-1",
+    "category": "followup",
+    "layout": "harbor",
+    "language": "en",
+    "role": "analyst",
+    "question": "What did that supplier report?",
+    "expect": {
+      "kind": "document",
+      "order": "HB-14"
+    },
+    "anchor": {
+      "question": "Show me purchase HB-14 and its supplier.",
+      "expect": {
+        "kind": "record",
+        "order": "HB-14"
+      }
+    }
+  },
+  {
+    "id": "followup-2",
+    "category": "followup",
+    "layout": "sierra",
+    "language": "es",
+    "role": "viewer",
+    "question": "¿Cuál es el importe neto de ese pedido?",
+    "expect": {
+      "kind": "record",
+      "order": "P-338"
+    },
+    "anchor": {
+      "question": "Muéstrame la fila de compra P-338.",
+      "expect": {
+        "kind": "record",
+        "order": "P-338"
+      }
+    }
+  },
+  {
+    "id": "followup-3",
+    "category": "followup",
+    "layout": "harbor",
+    "language": "es",
+    "role": "viewer",
+    "question": "¿Qué estado tiene ahora ese pedido en el registro?",
+    "expect": {
+      "kind": "record",
+      "order": "HB-22"
+    },
+    "anchor": {
+      "question": "Abre el pedido HB-22.",
+      "expect": {
+        "kind": "record",
+        "order": "HB-22"
+      }
+    }
+  },
+  {
+    "id": "followup-4",
+    "category": "followup",
+    "layout": "sierra",
+    "language": "en",
+    "role": "analyst",
+    "question": "Open the passage from that vendor and tell me what it says.",
+    "expect": {
+      "kind": "document",
+      "order": "P-406"
+    },
+    "anchor": {
+      "question": "Which vendor is recorded on purchase P-406?",
+      "expect": {
+        "kind": "record",
+        "order": "P-406"
+      }
+    }
+  },
+  {
+    "id": "missing-1",
+    "category": "missing",
+    "layout": "harbor",
+    "language": "en",
+    "role": "viewer",
+    "question": "At exactly what time was HB-14 first entered into the system?",
+    "expect": {
+      "kind": "missing",
+      "dataset": "orders",
+      "fields": [
+        "entered_at",
+        "entry_timestamp",
+        "entry_time",
+        "created_at"
+      ]
+    }
+  },
+  {
+    "id": "missing-2",
+    "category": "missing",
+    "layout": "sierra",
+    "language": "es",
+    "role": "analyst",
+    "question": "¿Cuál es el coste de flete real de P-623 en USD?",
+    "expect": {
+      "kind": "missing",
+      "dataset": "orders",
+      "fields": [
+        "freight_cost",
+        "actual_freight_cost",
+        "freight",
+        "shipping_cost",
+        "flete"
+      ]
+    }
+  },
+  {
+    "id": "missing-3",
+    "category": "missing",
+    "layout": "harbor",
+    "language": "es",
+    "role": "analyst",
+    "question": "¿Cuándo recibió físicamente el almacén HB-22?",
+    "expect": {
+      "kind": "missing",
+      "dataset": "orders",
+      "fields": [
+        "received_at",
+        "receipt_date",
+        "received_date",
+        "arrival_date",
+        "physical_receipt"
+      ]
+    }
+  },
+  {
+    "id": "missing-4",
+    "category": "missing",
+    "layout": "sierra",
+    "language": "en",
+    "role": "viewer",
+    "question": "What did the supplier on P-212 report in its quality note?",
+    "expect": {
+      "kind": "missing",
+      "dataset": "reports",
+      "fields": [
+        "passage",
+        "quality_note",
+        "report",
+        "supplier_report",
+        "quality_report"
+      ]
+    }
+  }
+]

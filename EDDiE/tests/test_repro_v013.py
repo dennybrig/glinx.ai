@@ -40,6 +40,7 @@ from tests.test_cli_v013 import _CliCase, PROJECT, BIN
 # clone must not require creating .venv first).
 _VENV_PY = PROJECT / ".venv" / "bin" / "python"
 PY = str(_VENV_PY) if _VENV_PY.exists() else sys.executable
+SYNTHETIC_CORPUS = PROJECT.parent / "SOPHiE" / "synthetic" / "corpus"
 
 
 class TestInventoryEventRepros(_CliCase):
@@ -128,7 +129,7 @@ class TestPersistentKeyAcrossProcesses(_CliCase):
             con.close()
 
     def test_same_key_stable_pseudonyms_across_processes(self):
-        corpus = str(PROJECT / "synthetic" / "MR-sample")  # has entities
+        corpus = str(SYNTHETIC_CORPUS)  # has entities
         # run 1 (process A)
         rc, _, _ = self.clij("--quiet", "discover", "--source",
                              corpus, "--full",
@@ -258,7 +259,7 @@ class TestRawValueAuditSubprocess(unittest.TestCase):
         out = self.ws / "rep"
         r = subprocess.run(
             [str(BIN), "--db", str(db), "--json", "--quiet", "discover",
-             "--source", str(PROJECT / "synthetic" / "MR-sample"),
+             "--source", str(SYNTHETIC_CORPUS),
              "--full", "--report-format", "all", "--out", str(out)],
             capture_output=True, text=True, env=self.env, timeout=300,
             cwd=PROJECT)
@@ -266,7 +267,7 @@ class TestRawValueAuditSubprocess(unittest.TestCase):
         aud = subprocess.run(
             [PY,
              str(PROJECT / "scripts" / "audit_raw_values.py"),
-             "--db", str(db), "--corpus", "synthetic",
+             "--db", str(db), "--corpus", str(SYNTHETIC_CORPUS),
              "--reports", str(out)],
             capture_output=True, text=True, timeout=300, cwd=PROJECT)
         # exit 0 = PASS with controls proven live
