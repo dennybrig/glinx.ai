@@ -28,8 +28,7 @@ E, U = "SYN-MR", "tester"
 
 class StoreMemoryTests(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.TemporaryDirectory(
-            dir=os.path.expanduser("~/.hermes/cache/scratch"))
+        self.dir = tempfile.TemporaryDirectory(prefix="eva-test-")
         self.path = Path(self.dir.name) / "s.db"
         self.st = SessionStore(self.path)
 
@@ -196,8 +195,7 @@ class StoreMemoryTests(unittest.TestCase):
 class _Fabric(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory(
-            dir=os.path.expanduser("~/.hermes/cache/scratch"))
+        cls.tmp = tempfile.TemporaryDirectory(prefix="eva-test-")
         cls.dir = Path(cls.tmp.name)
         cls.db = cls.dir / "fabric.db"
         r = subprocess.run(

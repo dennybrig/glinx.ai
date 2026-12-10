@@ -24,8 +24,7 @@ MAPPING = SOPHIE / "synthetic" / "mappings" / "mr_mappings.json"
 class _Fabric(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory(
-            dir=os.path.expanduser("~/.hermes/cache/scratch"))
+        cls.tmp = tempfile.TemporaryDirectory(prefix="eva-test-")
         cls.dir = Path(cls.tmp.name)
         env_db = os.environ.get("EVA_TEST_DB")
         if env_db and Path(env_db).exists():

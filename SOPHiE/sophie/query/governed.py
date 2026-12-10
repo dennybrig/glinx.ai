@@ -45,19 +45,22 @@ def keys(obj, allowed, required=()):
 class GovernedKnowledge:
     """Constructed by the gateway with its session verifier, never from model input."""
 
+    Changed = ScopeChanged
+    result_digest = staticmethod(digest)
+
     def __init__(self, store, enterprise, verify):
         self.store = store
         self.enterprise = enterprise
         self.verify = verify
 
     @contextmanager
-    def view(self, expected=None, write=False):
+    def view(self, expected=None, write=False, permission="question.ask"):
         with self.store.con as con:
             con.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             ctx = self.verify()
             if ctx is None:
                 raise auth.AuthError("session expired")
-            authz.require(self.store, ctx, self.enterprise, "question.ask")
+            authz.require(self.store, ctx, self.enterprise, permission)
             view = AnalyticalView(con, self.enterprise, ctx["user_id"])
             if expected is not None and view.scope != expected:
                 raise ScopeChanged("source access or data changed during the turn")
@@ -252,6 +255,41 @@ class AnalyticalView:
                                             for s in self.sources)
         return result
 
+    def conversations(self):
+        rows = self.con.execute(
+            """SELECT conversation,question,created_at FROM governed_turn WHERE id IN
+               (SELECT MAX(id) FROM governed_turn WHERE enterprise=? AND user_id=? AND scope=?
+                GROUP BY conversation) ORDER BY id DESC LIMIT 20""", (*self.identity, self.scope))
+        return [dict(r) for r in rows]
+
+    def map(self):
+        nodes, edges, limitations = {}, [], []
+        for dataset, definition in self.datasets.items():
+            try:
+                batch = self.execute({"op": "query", "dataset": dataset, "limit": 8})
+                if batch["truncated"]:
+                    limitations.append(f"Showing the first eight {dataset} records.")
+                for row in batch["rows"]:
+                    ref = row["_ref"]
+                    nodes[ref] = {"ref": ref, "dataset": dataset, "label": row[definition["key"]]}
+                    for link in definition["links"]:
+                        linked = self.execute({"op": "related", "ref": ref, "dataset": link["dataset"]})
+                        target_key = self.datasets[link["dataset"]]["key"]
+                        for target in linked["rows"]:
+                            if len(nodes) >= 80 or len(edges) >= 80:
+                                return {"nodes": list(nodes.values()), "edges": edges,
+                                        "limitations": limitations + ["Graph display limit reached."]}
+                            dest = target["_ref"]
+                            nodes[dest] = {"ref": dest, "dataset": link["dataset"], "label": target[target_key]}
+                            edges.append({"from": ref, "to": dest, "field": link["field"],
+                                          "value": row[link["field"]], "status": "verified"})
+                    if len(nodes) >= 80:
+                        return {"nodes":list(nodes.values()), "edges":edges,
+                                "limitations":limitations + ["Graph display limit reached."]}
+            except InvalidAction as exc:
+                limitations.append(str(exc))
+        return {"nodes":list(nodes.values()), "edges":edges, "limitations":limitations}
+
     def history(self, conversation):
         rows = self.con.execute(
             """SELECT question,answer_json FROM governed_turn
@@ -265,12 +303,26 @@ class AnalyticalView:
             """INSERT INTO governed_turn(enterprise,user_id,conversation,scope,question,answer_json,
                trace_json,created_at) VALUES(?,?,?,?,?,'{}',?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))""",
             (*self.identity, conversation, self.scope, question, packed(trace))).lastrowid
+        if answer.get("missing"):
+            answer["evidence_refs"].append({"ref": f"schema-{turn}", "kind": "schema",
+                                            "locator": "Authorized schema"})
         for i in selected:
             answer["evidence_refs"].append({"ref": f"run-{turn}-{i}", "kind": "query",
                                              "locator": f"Verified query {i + 1}"})
         self.con.execute("UPDATE governed_turn SET answer_json=? WHERE id=?", (packed(answer), turn))
 
     def evidence(self, ref):
+        schema_ref = re.fullmatch(r"schema-(\d{1,16})", ref)
+        if schema_ref:
+            row = self.con.execute(
+                "SELECT answer_json FROM governed_turn WHERE id=? AND enterprise=? AND user_id=? AND scope=?",
+                (int(schema_ref[1]), *self.identity, self.scope)).fetchone()
+            if not row:
+                return None
+            missing = json.loads(row[0]).get("missing")
+            if not missing:
+                return None
+            return {"missing": missing, "authorized_schema": self.datasets, "visible_snapshot": self.scope}
         replay = REPLAY_REF.fullmatch(ref)
         if replay is None:
             return self.record(ref)

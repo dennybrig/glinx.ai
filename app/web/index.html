@@ -9,7 +9,8 @@
 </head>
 <body>
 <header>
-  <div class="brand">GLINX<span class="tag">synthetic local</span></div>
+  <div class="brand"><i aria-hidden="true"></i>GLINX<span>.ai</span></div>
+  <label id="workspace-picker" hidden>Workspace <select id="enterprise-select"></select></label>
   <div id="whoami" class="whoami"></div>
 </header>
 <div id="banner" class="banner" hidden></div>
@@ -19,9 +20,7 @@
   <section id="view-login" class="view">
     <div class="card narrow">
       <h2>Sign in</h2>
-      <p class="muted">Local synthetic workspace. Accounts are created
-        by the operator with <code>gateway.py adduser</code>; there are
-        no default credentials.</p>
+      <p class="muted">Use your local synthetic workspace account.</p>
       <form id="login-form" autocomplete="off">
         <label>Username
           <input id="login-user" name="username" required
@@ -38,17 +37,30 @@
     </div>
   </section>
 
-  <!-- tabs -->
-  <nav id="tabs" class="tabs" hidden>
-    <button data-view="overview" class="tab">Overview</button>
-    <button data-view="ask" class="tab">Ask EvA</button>
-    <button data-view="sources" class="tab">Sources &amp; sync</button>
-    <button data-view="quality" class="tab">Data quality</button>
-    <button data-view="review" class="tab">Review</button>
-    <button data-view="audit" class="tab" id="tab-audit">Audit</button>
-    <button id="logout-btn" class="tab right">Sign out</button>
+  <nav id="tabs" class="tabs" aria-label="Workspace" hidden>
+    <button data-view="ask" class="tab"><strong>EvA</strong><small>Conversation</small></button>
+    <button data-view="map" class="tab"><strong>SOPHiE</strong><small>Knowledge map</small></button>
+    <button data-view="discovery" class="tab"><strong>EDDiE</strong><small>Discovery</small></button>
+    <button data-view="setup" class="tab"><strong>Setup</strong><small>Infrastructure</small></button>
+    <button id="logout-btn" class="quiet">Sign out</button>
   </nav>
-
+  <section id="view-map" class="view" hidden>
+    <h1>Knowledge map</h1><p class="muted">Select a record or a linked passage to inspect its source.</p>
+    <div id="map-body"></div>
+  </section>
+  <section id="view-discovery" class="view" hidden>
+    <h1>Source inventory</h1><div id="discovery-body"></div>
+  </section>
+  <section id="view-setup" class="view" hidden>
+    <h1>Infrastructure</h1><div id="setup-body"></div>
+    <details id="legacy-tools" hidden><summary>Earlier workspace tools</summary>
+      <div class="tool-links">
+        <button data-view="overview">Overview</button><button data-view="sources">Synchronization</button>
+        <button data-view="quality">Data quality</button><button data-view="review">Review</button>
+        <button data-view="audit" id="tab-audit">Audit</button>
+      </div>
+    </details>
+  </section>
   <section id="view-overview" class="view" hidden>
     <div class="card"><h2>Enterprise overview</h2>
       <div id="ov-body" class="grid"></div>
@@ -57,18 +69,15 @@
   </section>
 
   <section id="view-ask" class="view" hidden>
-    <div class="card">
-      <h2>Ask EvA <span id="ask-session" class="muted"></span></h2>
-      <p class="muted">Answers come from the knowledge fabric with
-        evidence, limitations and honest refusals (no invention,
-        no forecasting).</p>
-      <div id="chat" class="chat"></div>
-      <form id="ask-form" class="askrow">
-        <input id="ask-input" maxlength="4000" required
-               placeholder="e.g. What is the total value of open orders for ACME?">
-        <button type="submit">Ask</button>
-      </form>
-    </div>
+    <div class="section-head"><h1>Ask your company</h1><button id="new-chat" class="quiet">New conversation</button></div>
+    <details id="history-menu"><summary>Conversation history</summary><div id="history-list"></div></details>
+    <div id="chat" class="chat" role="log" aria-live="polite"></div>
+    <form id="ask-form" class="composer">
+      <label for="ask-input">Ask EvA</label>
+      <textarea id="ask-input" maxlength="4000" rows="2" required
+        placeholder="Ask a business question in English or Spanish"></textarea>
+      <div class="composer-actions"><span id="ask-session" class="muted"></span><button type="submit">Ask</button></div>
+    </form>
   </section>
 
   <section id="view-sources" class="view" hidden>
@@ -124,7 +133,11 @@
       <div id="audit-body"></div></div>
   </section>
 </main>
-<footer>EDDiE discovers · SOPHiE connects · EvA understands —
-  synthetic development data only; corporate use NO-GO.</footer>
+<dialog id="evidence-dialog" aria-labelledby="evidence-heading">
+  <div class="section-head"><h2 id="evidence-heading">Supporting evidence</h2>
+    <button id="close-evidence" class="quiet">Close</button></div>
+  <div id="evidence-body"></div>
+</dialog>
+<footer>GLINX.ai · Local synthetic workspace</footer>
 </body>
 </html>

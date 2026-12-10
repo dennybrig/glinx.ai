@@ -1,7 +1,7 @@
 """GLINX restricted application gateway (CD5-011).
 
 Loopback-only HTTP gateway exposing an allowlist of operations over the
-SOPHiE fabric and the EvA public CLI. It is DISABLED BY DEFAULT: the
+SOPHiE fabric and EvA's bounded local inference supervisor. It is DISABLED BY DEFAULT: the
 process binds nothing until an operator explicitly runs it with a
 fabric path and a port, and it refuses any non-loopback bind address.
 
@@ -23,10 +23,9 @@ Security posture (tested in tests/test_gateway_cd511.py):
   * error envelopes never contain stack traces, filesystem paths or
     engine internals; the raw failure goes to the audit detail
     (redacted) and the operator's stderr only
-  * EvA is invoked ONLY as the public CLI subprocess contract
-    (EVA_MODE=synthetic, --json), never imported; conversation session
-    ids are namespaced per authenticated user server-side, so one
-    user can never address another user's EvA session.
+  * Ask executes typed actions against the authenticated SOPHiE tool surface.
+    Source grants govern every read. History belongs to a user, enterprise
+    and visible snapshot. The historical EvA CLI remains an offline reference.
 
 Honest limits: local synthetic single-tenant development grade.
 Application-level controls only — not an OS-enforced boundary, no TLS
@@ -42,10 +41,8 @@ import os
 import re
 import secrets
 import socketserver
-import subprocess
 import sys
 import threading
-from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -53,10 +50,14 @@ from urllib.parse import urlparse, parse_qs
 
 REPO = Path(__file__).resolve().parents[2]
 SOPHIE_ROOT = REPO / "SOPHiE"
-EVA_BIN = REPO / "EvA" / "bin" / "eva"
+EVA_ROOT = REPO / "EvA"
 WEB_ROOT = (REPO / "app" / "web").resolve()
 if str(SOPHIE_ROOT) not in sys.path:
     sys.path.insert(0, str(SOPHIE_ROOT))
+
+sys.path.insert(0, str(EVA_ROOT))
+from eva.investigation import investigate
+from eva.model.local_actions import LocalActionModel
 
 from sophie.storage.db import Store          # noqa: E402
 from sophie.query.api import QueryAPI        # noqa: E402
@@ -80,6 +81,11 @@ ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/api/overview"): "overview.view",
     ("GET", "/api/sources"): "overview.view",
     ("POST", "/api/ask"): "question.ask",
+    ("GET", "/api/history"): "question.ask",
+    ("GET", "/api/evidence"): "evidence.view",
+    ("GET", "/api/map"): "evidence.view",
+    ("GET", "/api/catalog"): "overview.view",
+    ("GET", "/api/setup"): "source.register",
     ("GET", "/api/quality"): "evidence.view",
     ("GET", "/api/documents"): "document.view",
     ("GET", "/api/status"): "status.view",
@@ -107,7 +113,7 @@ STATIC_EXT = {".html": "text/html; charset=utf-8",
 class Cfg:
     def __init__(self, **kw):
         self.fabric = kw["fabric"]
-        self.eva_bin = str(kw.get("eva_bin", EVA_BIN))
+        self.model = LocalActionModel()
         self.web_root = Path(kw.get("web_root", WEB_ROOT)).resolve()
         self.max_body = int(kw.get("max_body", 65536))
         self.max_concurrent = int(kw.get("max_concurrent", 4))
@@ -296,17 +302,17 @@ class Handler(BaseHTTPRequestHandler):
     # ---- static -------------------------------------------------------
     def _static(self, path: str):
         rel = "index.html" if path == "/" else path[len("/assets/"):]
-        candidate = (self.server.cfg.web_root / rel).resolve()
-        if not str(candidate).startswith(str(self.server.cfg.web_root)
-                                         + os.sep) and \
-           candidate != self.server.cfg.web_root:
-            self._audit("traversal_blocked", {"path": path})
+        ext = Path(rel).suffix.lower()
+        if ext not in STATIC_EXT:
             return self._err(404, "no such file")
-        ext = candidate.suffix.lower()
-        if (candidate.is_dir() or not candidate.is_file()
-                or ext not in STATIC_EXT):
+        try:
+            root = self.server.cfg.web_root
+            candidate = (root / rel).resolve()
+            if not candidate.is_relative_to(root) or not candidate.is_file():
+                return self._err(404, "no such file")
+            data = candidate.read_bytes()
+        except (OSError, RuntimeError):
             return self._err(404, "no such file")
-        data = candidate.read_bytes()
         self._headers(200, data, STATIC_EXT[ext])
 
     # ---- POST routes --------------------------------------------------
@@ -351,10 +357,17 @@ class Handler(BaseHTTPRequestHandler):
         return self._err(404, "no such route")
 
     # ---- governed human review (CD5-014) --------------------------------
+    @staticmethod
+    def _uses_governed_sources(store, enterprise):
+        return bool(store.con.execute("SELECT 1 FROM governed_source WHERE enterprise=? LIMIT 1",
+                                      (enterprise,)).fetchone())
+
     def _gov(self, path: str, ctx, body: dict, store):
         ent = authz.resolve_enterprise(store, ctx,
                                        body.get("enterprise"))
         authz.require(store, ctx, ent, ROUTES[("POST", path)])
+        if self._uses_governed_sources(store, ent):
+            return self._err(404, "use the governed workspace for this enterprise")
         api = QueryAPI(store, ent)
         reason = body.get("reason")
         if not isinstance(reason, str) or not (3 <= len(
@@ -443,95 +456,17 @@ class Handler(BaseHTTPRequestHandler):
         ent = authz.resolve_enterprise(store, ctx,
                                        body.get("enterprise"))
         authz.require(store, ctx, ent, "question.ask")
-        # Conversation continuity: the CLIENT keeps its own stable
-        # session id; the gateway maps it (per authenticated user) to
-        # the engine's opaque session uuid in a local state db. The
-        # engine independently partitions sessions by (enterprise,
-        # user), so a guessed id can never read another user's turns.
-        raw_sid = body.get("session_id")
-        if raw_sid is not None and (
-                not isinstance(raw_sid, str) or
-                not SESSION_NS.match(raw_sid)):
+        sid = body.get("session_id", secrets.token_hex(16))
+        if not isinstance(sid, str) or not SESSION_NS.fullmatch(sid):
             return self._err(400, "invalid session_id")
-        eng_sid = self._engine_session(ctx["username"], raw_sid)
-        env = dict(os.environ)
-        env.update({"EVA_MODE": "synthetic",
-                    "EVA_SOPHIE_DB": str(cfg.fabric),
-                    "EVA_SOPHIE_ROOT": str(SOPHIE_ROOT),
-                    "EVA_SESSION_DB": str(Path(cfg.fabric).parent
-                                          / "eva-sessions.db"),
-                    "EVA_AUDIT_PATH": str(Path(cfg.fabric).parent
-                                          / "eva-audit.jsonl")})
-        cmd = [cfg.eva_bin, "--json", "--db", str(cfg.fabric),
-               "--user", ctx["username"]]
-        if eng_sid:
-            cmd += ["--session", eng_sid]
-        cmd += ["ask", q]
-        try:
-            proc = subprocess.run(cmd, capture_output=True,
-                                  text=True, timeout=cfg.ask_timeout,
-                                  env=env)
-        except subprocess.TimeoutExpired:
-            self._audit("ask_timeout", ent=ent, user=ctx["username"])
-            return self._err(504, "engine timeout")
-        except FileNotFoundError:
-            return self._err(500, "engine unavailable")
-        try:
-            payload = json.loads(proc.stdout)
-        except Exception:
-            self._audit("ask_bad_engine_output", ent=ent,
-                        out=proc.stdout[:200],
-                        err=proc.stderr[:200])
-            return self._err(502, "engine output unreadable")
-        if raw_sid and payload.get("session_id"):
-            self._remember_session(ctx["username"], raw_sid,
-                                   str(payload["session_id"]))
-        self._audit("ask", ent=ent, user=ctx["username"],
-                    status=str(payload.get("answer_status") or
-                               payload.get("status") or "?"))
-        return self._json(200, {"ok": True, "rid": self._rid,
-                                "engine_exit": proc.returncode,
-                                "answer": payload})
+        knowledge = self._knowledge(store, ent)
+        payload = investigate(q, sid, cfg.model, knowledge, cfg.ask_timeout)
+        self._audit("ask", ent=ent, user=ctx["username"], status=payload["answer_status"])
+        return self._json(200, {"ok": True, "rid": self._rid, "answer": payload})
 
-    def _state_db(self):
-        import sqlite3
-        srv = self.server
-        assert isinstance(srv, Server)
-        path = str(Path(srv.cfg.fabric).parent / "gateway-state.db")
-        con = sqlite3.connect(path, timeout=10)
-        con.execute("CREATE TABLE IF NOT EXISTS gw_session("
-                    "user TEXT, client TEXT, engine TEXT,"
-                    "PRIMARY KEY(user, client))")
-        return con
-
-    def _engine_session(self, user: str, client_sid):
-        if not client_sid:
-            return None
-        con = self._state_db()
-        try:
-            row = con.execute(
-                "SELECT engine FROM gw_session WHERE user=? AND"
-                " client=?", (user, client_sid)).fetchone()
-            if row:
-                return row[0]
-        finally:
-            con.close()
-        # first contact with this client id: hand the engine a
-        # user-namespaced seed; the engine creates its own uuid and
-        # an unknown foreign id can never belong to another user
-        return f"{user}@{client_sid}"
-
-    def _remember_session(self, user, client_sid, engine_sid):
-        if engine_sid == f"{user}@{client_sid}":
-            return  # engine echoed/failed; nothing new learned
-        con = self._state_db()
-        try:
-            con.execute("INSERT OR REPLACE INTO gw_session"
-                        "(user,client,engine) VALUES(?,?,?)",
-                        (user, client_sid, engine_sid))
-            con.commit()
-        finally:
-            con.close()
+    def _knowledge(self, store, ent):
+        token = self._session_token()
+        return QueryAPI(store, ent).governed(lambda: auth.verify_session(store, token, touch=False))
 
     # ---- GET routes ---------------------------------------------------
     def _get(self, path: str, perm: str, ctx, store):
@@ -548,6 +483,34 @@ class Handler(BaseHTTPRequestHandler):
         ent = authz.resolve_enterprise(
             store, ctx, (qs.get("enterprise") or [None])[0])
         authz.require(store, ctx, ent, perm)
+        if path in {"/api/history", "/api/evidence", "/api/catalog", "/api/setup", "/api/map"}:
+            with self._knowledge(store, ent).view(permission=perm) as view:
+                if path == "/api/history":
+                    sid = qs.get("session_id", [None])[0]
+                    if sid is not None and not SESSION_NS.fullmatch(sid):
+                        return self._err(400, "invalid session_id")
+                    data = view.history(sid) if sid else view.conversations()
+                elif path == "/api/map":
+                    data = view.map()
+                elif path == "/api/evidence":
+                    data = view.evidence(qs.get("ref", [""])[0])
+                    if data is None:
+                        return self._err(404, "evidence unavailable")
+                elif path == "/api/catalog":
+                    data = {"datasets": view.datasets, "sources": view.sources}
+                else:
+                    import platform
+                    data = {"host": {"system": platform.system(), "architecture": platform.machine(),
+                                     "logical_cpus": os.cpu_count()},
+                            "inference": {"model": cfg.model.model or None, "revision": cfg.model.revision,
+                                          "configured": bool(cfg.model.model)},
+                            "sources": view.sources,
+                            "legacy_tools": not self._uses_governed_sources(store, ent)}
+                return self._json(200, {"ok": True, "data": data, "scope": view.scope})
+        if self._uses_governed_sources(store, ent):
+            # Historical dashboard queries use enterprise-wide projections.
+            # A scoped fabric exposes its catalog and governed reads instead.
+            return self._err(404, "use the governed workspace for this enterprise")
         api = QueryAPI(store, ent)
         if path == "/api/overview":
             caps = _unwrap(api.capabilities())

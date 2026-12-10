@@ -6,7 +6,7 @@
 "use strict";
 
 const state = { user: null, memberships: [], enterprise: null,
-                 sessionId: null };
+                 sessionId: null, view: null, scope: null, epoch: 0, asking: false };
 
 /* ---------- helpers ---------- */
 function el(tag, cls, text) {
@@ -126,7 +126,13 @@ function renderTable(container, rows, cols) {
 
 /* ---------- views ---------- */
 function showLogin() {
+  state.epoch++;
   state.user = null;
+  window.history.replaceState(null, "");
+  state.scope = null;
+  state.asking = false;
+  clearPrivateViews();
+  $("workspace-picker").hidden = true;
   $("view-login").hidden = false;
   $("tabs").hidden = true;
   document.querySelectorAll(".view").forEach((v) => {
@@ -135,27 +141,206 @@ function showLogin() {
   $("whoami").textContent = "";
 }
 
+function clearPrivateViews() {
+  ["chat", "history-list", "map-body", "discovery-body", "setup-body", "evidence-body",
+   "ov-body", "ov-dq", "src-body", "dq-body", "review-body", "audit-body",
+   "ask-session", "rev-result", "dq-result"].forEach((id) => { $(id).textContent = ""; });
+  ["ask-input", "dq-finding", "dq-note", "rev-id", "rev-reason"].forEach((id) => { $(id).value = ""; });
+  $("evidence-dialog").close();
+  $("ask-form").querySelector("button").disabled = false;
+  $("legacy-tools").hidden = true;
+  banner("");
+}
+
+function setConversation(id) {
+  state.epoch++;
+  state.sessionId = id || crypto.randomUUID();
+  window.history.replaceState({workspace: state.enterprise, conversation: state.sessionId}, "");
+  state.asking = false;
+  $("ask-form").querySelector("button").disabled = false;
+  $("chat").textContent = "";
+  $("history-menu").open = false;
+  $("evidence-dialog").close();
+}
+
 function showApp() {
+  state.epoch++;
+  state.scope = null;
+  clearPrivateViews();
   $("view-login").hidden = true;
   $("tabs").hidden = false;
-  const roles = state.memberships.map(
-    (m) => `${m.role}@${m.enterprise_id}`).join(", ");
-  $("whoami").textContent = `${state.user} · ${roles}`;
-  selectView("overview");
+  const picker = $("enterprise-select");
+  picker.textContent = "";
+  const domains = [...new Set(state.memberships.map((m) => m.enterprise_id))];
+  domains.forEach((name) => {
+    const option = el("option", null, name);
+    option.value = name;
+    picker.appendChild(option);
+  });
+  const saved = window.history.state || {};
+  const preferred = state.enterprise || saved.workspace;
+  state.enterprise = domains.includes(preferred) ? preferred : domains[0];
+  picker.value = state.enterprise || "";
+  $("workspace-picker").hidden = domains.length < 2;
+  $("whoami").textContent = [state.user, state.enterprise].filter(Boolean).join(" · ");
+  setConversation(saved.workspace === state.enterprise ? saved.conversation : null);
+  selectView("ask");
 }
 
 function selectView(name) {
-  document.querySelectorAll(".view").forEach((v) => {
-    v.hidden = v.id !== ("view-" + name);
-  });
+  state.view = name;
+  banner("");
+  document.querySelectorAll(".view").forEach((v) => { v.hidden = v.id !== ("view-" + name); });
   document.querySelectorAll(".tab").forEach((t) => {
     t.classList.toggle("active", t.dataset.view === name);
+    if (t.dataset.view === name) t.setAttribute("aria-current", "page");
+    else t.removeAttribute("aria-current");
   });
-  const loader = { overview: loadOverview, sources: loadSources,
-                   quality: loadQuality, audit: loadAudit,
-                   review: loadReview };
-  if (loader[name]) loader[name]().catch(
-    (e) => banner("Load failed: " + e.message));
+  const loaders = { ask: loadHistory, map: loadMap, discovery: loadDiscovery, setup: loadSetup,
+                    overview: loadOverview, sources: loadSources, quality: loadQuality,
+                    audit: loadAudit, review: loadReview };
+  if (loaders[name]) loaders[name]().catch((e) => banner(e.message));
+}
+
+async function scopedGet(path, params = {}) {
+  const epoch = state.epoch;
+  const query = new URLSearchParams(params);
+  if (state.enterprise) query.set("enterprise", state.enterprise);
+  const result = await api("GET", path + "?" + query);
+  if (epoch !== state.epoch) return null;
+  if (state.scope && result.scope && result.scope !== state.scope) clearPrivateViews();
+  if (result.scope) state.scope = result.scope;
+  return result.data;
+}
+
+function evidenceButton(ref, label) {
+  const button = el("button", "citation", label);
+  button.type = "button";
+  button.addEventListener("click", async () => {
+    const dialog = $("evidence-dialog");
+    const target = $("evidence-body");
+    target.textContent = "Loading evidence…";
+    if (!dialog.open) dialog.showModal();
+    try {
+      const data = await scopedGet("/api/evidence", { ref });
+      if (!data || !dialog.open) return;
+      target.textContent = "";
+      if (data.locator) {
+        target.appendChild(el("h3", null, data.source));
+        target.appendChild(el("p", null, data.locator));
+        renderValue(target, data.record, 0);
+        target.appendChild(el("p", "muted", "Source SHA-256 · " + data.file_sha256));
+      } else {
+        renderValue(target, data, 0);
+      }
+    } catch (e) { target.textContent = e.message; }
+  });
+  return button;
+}
+
+async function loadHistory() {
+  if (state.asking) return;
+  const turns = await scopedGet("/api/history", { session_id: state.sessionId });
+  if (!turns || state.asking) return;
+  const box = $("chat");
+  box.textContent = "";
+  if (!turns.length) box.appendChild(el("p", "muted", "Start a conversation with a question about your sources."));
+  turns.forEach((t) => {
+    box.appendChild(el("div", "turn q", t.question));
+    const response = el("div", "turn");
+    renderAnswer(response, t.answer);
+    box.appendChild(response);
+  });
+  $("ask-session").textContent = turns.length ? "Follow up in this conversation" : "";
+}
+
+async function loadConversationList() {
+  const list = $("history-list");
+  list.textContent = "";
+  const sessions = await scopedGet("/api/history");
+  if (!sessions) return;
+  if (!sessions.length) list.appendChild(el("p", "muted", "No saved conversations."));
+  sessions.forEach((s) => {
+    const b = el("button", "quiet", s.question);
+    b.addEventListener("click", () => { setConversation(s.conversation); selectView("ask"); });
+    list.appendChild(b);
+  });
+}
+
+async function loadMap() {
+  const box = $("map-body");
+  box.textContent = "";
+  const graph = await scopedGet("/api/map");
+  if (!graph) return;
+  const nodes = new Map(graph.nodes.map((n) => [n.ref, n]));
+  const card = el("div", "card");
+  card.appendChild(el("h2", null, "Verified relationships"));
+  if (!graph.edges.length) card.appendChild(el("p", "muted", "No verified relationships in your visible sources."));
+  graph.edges.forEach((edge) => {
+    const line = el("div", "map-edge");
+    line.appendChild(evidenceButton(edge.from, nodes.get(edge.from).label));
+    line.appendChild(el("span", null, edge.field + " · " + edge.value + " →"));
+    line.appendChild(evidenceButton(edge.to, nodes.get(edge.to).label));
+    card.appendChild(line);
+  });
+  box.appendChild(card);
+  const records = el("details", "card");
+  records.appendChild(el("summary", null, "Visible records (" + nodes.size + ")"));
+  nodes.forEach((n) => records.appendChild(evidenceButton(n.ref, n.dataset + " · " + n.label)));
+  box.appendChild(records);
+  graph.limitations.forEach((l) => box.appendChild(el("p", "muted", l)));
+}
+
+async function loadDiscovery() {
+  const box = $("discovery-body");
+  box.textContent = "";
+  const data = await scopedGet("/api/catalog");
+  if (!data) return;
+  if (!data.sources.length) box.appendChild(el("p", "muted", "No sources are available to this account."));
+  data.sources.forEach((s) => {
+    const card = el("div", "card");
+    card.appendChild(el("h2", null, s.label));
+    card.appendChild(el("p", "muted", s.state.replaceAll("_", " ") + " · " + s.checked_at));
+    renderTable(card, [{ Discovered: s.discovered_files, Readable: s.readable_files,
+                         Parsed: s.parsed_records, Mapped: s.mapped_records, Queryable: s.queryable_records }],
+                      ["Discovered", "Readable", "Parsed", "Mapped", "Queryable"]);
+    card.appendChild(el("p", "muted", "Discovered and readable count files. Parsed, mapped and queryable count records."));
+    const details = el("details");
+    details.appendChild(el("summary", null, "Source fields and version"));
+    renderValue(details, { fields: s.columns, bytes: s.bytes, version: s.version }, 0);
+    card.appendChild(details);
+    box.appendChild(card);
+  });
+}
+
+async function loadSetup() {
+  const box = $("setup-body");
+  box.textContent = "";
+  $("legacy-tools").hidden = true;
+  let data;
+  try { data = await scopedGet("/api/setup"); }
+  catch (e) {
+    if (e.status !== 403) throw e;
+    box.appendChild(el("p", "muted", "Infrastructure is available to workspace administrators and data stewards."));
+    return;
+  }
+  if (!data) return;
+  function section(title, fields) {
+    const card = el("div", "card");
+    card.appendChild(el("h2", null, title));
+    renderValue(card, fields, 0);
+    box.appendChild(card);
+  }
+  section("Gateway host", data.host);
+  section("Local inference", { Model: data.inference.model || "Awaiting configuration",
+                               Revision: data.inference.revision || "Unspecified" });
+  const card = el("div", "card");
+  card.appendChild(el("h2", null, "Approved connections"));
+  renderTable(card, data.sources.map((s) => ({ Source: s.label, Connector: s.kind,
+                                                Dataset: s.dataset, State: s.state })),
+                  ["Source", "Connector", "Dataset", "State"]);
+  box.appendChild(card);
+  $("legacy-tools").hidden = !data.legacy_tools;
 }
 
 async function loadOverview() {
@@ -306,11 +491,13 @@ function renderAnswer(turn, a) {
   const text = a.direct_answer || a.answer || "";
   if (text) turn.appendChild(el("p", null, text));
   if (Array.isArray(a.facts) && a.facts.length) {
-    const box = el("details");
-    box.appendChild(el("summary", null,
-                       `Facts (${a.facts.length})`));
-    renderValue(box, a.facts, 2);
-    turn.appendChild(box);
+    a.facts.forEach((fact) => {
+      if (!Array.isArray(fact.rows)) return;
+      const box = el("details");
+      box.appendChild(el("summary", null, fact.dataset + " · " + fact.rows.length + " rows"));
+      renderTable(box, fact.rows, Object.keys(fact.rows[0] || {}));
+      turn.appendChild(box);
+    });
   }
   if (Array.isArray(a.calculations) && a.calculations.length) {
     const box = el("details");
@@ -321,10 +508,8 @@ function renderAnswer(turn, a) {
   if (Array.isArray(a.evidence_refs) && a.evidence_refs.length) {
     const ev = el("div");
     ev.appendChild(el("b", null, "Evidence: "));
-    a.evidence_refs.slice(0, 12).forEach((r) => {
-      ev.appendChild(el("span", "chip",
-                        typeof r === "string"
-                          ? r : JSON.stringify(r)));
+    a.evidence_refs.forEach((r) => {
+      if (r.ref) ev.appendChild(evidenceButton(r.ref, r.locator));
     });
     turn.appendChild(ev);
   }
@@ -338,6 +523,12 @@ function renderAnswer(turn, a) {
 }
 
 async function askEvA(question) {
+  if (state.asking) return;
+  await loadHistory();
+  if (!state.user || state.asking) return;
+  const epoch = state.epoch;
+  state.asking = true;
+  $("ask-form").querySelector("button").disabled = true;
   const chat = $("chat");
   const q = el("div", "turn q");
   q.appendChild(el("b", null, "You: "));
@@ -352,25 +543,41 @@ async function askEvA(question) {
       session_id: state.sessionId,
       enterprise: state.enterprise || undefined,
     });
+    if (epoch !== state.epoch) return;
     if (res.answer && res.answer.session_id) {
-      // the engine's uuid stays server-side (gateway map); the UI
-      // keeps ITS stable client id and just shows a continuity chip
-      $("ask-session").textContent =
-        "· session " + state.sessionId.slice(0, 8);
+      $("ask-session").textContent = "Follow up in this conversation";
     }
     a.textContent = "";
     renderAnswer(a, res.answer || {});
   } catch (e) {
+    if (epoch !== state.epoch) return;
     a.textContent = "";
     a.appendChild(el("span", "error", "Error: " + e.message));
   }
-  chat.scrollTop = chat.scrollHeight;
+  if (epoch === state.epoch) {
+    state.asking = false;
+    $("ask-form").querySelector("button").disabled = false;
+    chat.scrollTop = chat.scrollHeight;
+  }
 }
 
 /* ---------- boot ---------- */
 async function boot() {
-  state.sessionId = (crypto.randomUUID
-    ? crypto.randomUUID() : String(Date.now()));
+  $("close-evidence").addEventListener("click", () => $("evidence-dialog").close());
+  $("enterprise-select").addEventListener("change", (event) => {
+    state.enterprise = event.target.value;
+    showApp();
+  });
+  $("new-chat").addEventListener("click", () => { setConversation(); selectView("ask"); });
+  $("history-menu").addEventListener("toggle", () => {
+    if ($("history-menu").open) loadConversationList().catch((e) => banner(e.message));
+  });
+  window.addEventListener("focus", () => {
+    if (state.user && !state.asking) selectView(state.view);
+  });
+  $("legacy-tools").addEventListener("click", (e) => {
+    if (e.target.dataset.view) selectView(e.target.dataset.view);
+  });
   $("login-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     $("login-error").textContent = "";
@@ -397,8 +604,8 @@ async function boot() {
     showLogin();
   });
   $("tabs").addEventListener("click", (ev) => {
-    const v = ev.target.dataset && ev.target.dataset.view;
-    if (v) selectView(v);
+    const tab = ev.target.closest("button[data-view]");
+    if (tab) selectView(tab.dataset.view);
   });
   $("review-form").addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -427,7 +634,7 @@ async function boot() {
     const q = $("ask-input").value.trim();
     if (!q) return;
     $("ask-input").value = "";
-    askEvA(q);
+    askEvA(q).catch((e) => banner(e.message));
   });
 
   try {
