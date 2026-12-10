@@ -98,6 +98,8 @@ def build_knowledge(store, snapshot_id: int, mapping_path: Path,
                              (snapshot_id,)).fetchone()
     if snap is None:
         raise ValueError(f"snapshot {snapshot_id} not found")
+    if mapping["enterprise_id"] != snap["enterprise_id"]:
+        raise ValueError("mapping enterprise does not match the snapshot")
     ids = IdentityService(store, mapping["enterprise_id"],
                           mapping.get("id_namespaces", {}))
     gen = store.begin_generation("build")
@@ -107,7 +109,7 @@ def build_knowledge(store, snapshot_id: int, mapping_path: Path,
                    "relationships_verified": 0, "relationships_superseded": 0,
                    "reference_gaps": 0, "rows_processed": 0, "rows_no_id": 0,
                    "datasets_built": 0, "datasets_deduped": 0,
-                   "datasets_deferred": 0, "restricted_columns_excluded": 0,
+                   "datasets_mapping_required": 0, "datasets_deferred": 0, "restricted_columns_excluded": 0,
                    "absent_in_partial_not_retracted": 0}
     seen_facts: set[tuple[int, str]] = set()
     seen_rels: set[tuple[str, int, int]] = set()
@@ -132,6 +134,24 @@ def build_knowledge(store, snapshot_id: int, mapping_path: Path,
     return BuildResult(stats)
 
 
+def _dataset_binding(store, dataset, specs):
+    """A portable binding requires an explicitly approved, exact schema."""
+    named = next((spec for spec in specs if spec["rel_path"] == dataset["rel_path"]), None)
+    if named and "match_columns" not in named:
+        return named
+    row = store.con.execute(
+        "SELECT payload_json FROM extracted_record WHERE dataset_id=? AND status='ok'"
+        " ORDER BY record_no LIMIT 1", (dataset["id"],)).fetchone()
+    if row is None:
+        # An empty new layout supplies no evidence for a schema match.
+        return None
+    columns = set(json.loads(row["payload_json"]))
+    candidates = [spec for spec in specs if "match_columns" in spec
+                  and spec.get("match_type") == dataset["detected_type"]
+                  and set(spec["match_columns"]) == columns]
+    return candidates[0] if len(candidates) == 1 else None
+
+
 def _do_build(store, snap, mapping, rules, ids, gen, stats, seen_facts, seen_rels):
     snap_id = snap["id"]
     rel_rules: dict[str, list] = {}
@@ -150,8 +170,15 @@ def _do_build(store, snap, mapping, rules, ids, gen, stats, seen_facts, seen_rel
 
     for ds in datasets:
         rel = ds["rel_path"]
-        dspec = next((d for d in mapping["datasets"] if d["rel_path"] == rel), None)
+        dspec = _dataset_binding(store, ds, mapping["datasets"])
         if dspec is None:
+            if ds["status"] == "ok":
+                stats["datasets_mapping_required"] += 1
+                stats["status"] = "partial"
+                store.con.execute(
+                    "INSERT INTO coverage(stage,dataset_id,status,reasons_json)"
+                    " VALUES('build',?,'mapping_required',?)",
+                    (ds["id"], json.dumps({"reason": "no unique approved binding"})))
             continue
         if dspec.get("deferred_reason"):
             stats["datasets_deferred"] += 1
@@ -258,7 +285,7 @@ def _do_build(store, snap, mapping, rules, ids, gen, stats, seen_facts, seen_rel
                             continue
                         asserts.setdefault((ent_id, canon_attr), []).append(
                             (nv, ev_id))
-            row_ctx.append((rel, row, payload, ev_id, row_ent))
+            row_ctx.append((dspec["rel_path"], rel, row, payload, ev_id, row_ent))
 
     # Resolve fact assertions deterministically BEFORE writing: within one
     # build, all sources for (entity,attr) are aggregated, a stable winner is
@@ -325,8 +352,9 @@ def _do_build(store, snap, mapping, rules, ids, gen, stats, seen_facts, seen_rel
 
     # PASS 2 — relationship rules, after ALL entities exist (dataset order
     # must not decide whether a cross-file join resolves).
-    for rel, row, payload, ev_id, row_ent in row_ctx:
-        for rule in rel_rules.get(rel, []):
+    for binding_path, rel, row, payload, ev_id, row_ent in row_ctx:
+        for rule in rel_rules.get(binding_path, []):
+            rule = dict(rule, dataset=rel)
             table = rule.get("table")
             if table and not any(k.startswith(table + ".") for k in payload):
                 continue
@@ -629,18 +657,18 @@ def _retract_absent(store, snap, snap_id, built_paths, gen, stats,
     present = {r["rel_path"] for r in store.con.execute(
         "SELECT DISTINCT rel_path FROM dataset WHERE snapshot_id=?", (snap_id,))}
     prior = {r["rel_path"] for r in store.con.execute(
-        "SELECT DISTINCT rel_path FROM dataset WHERE snapshot_id!=?", (snap_id,))}
-    if snap["kind"] == "full":
-        reobserved = present | (prior - present)
-    else:
-        reobserved = present
+        "SELECT DISTINCT d.rel_path FROM dataset d JOIN source_snapshot s ON s.id=d.snapshot_id"
+        " WHERE s.enterprise_id=? AND s.id<?", (snap["enterprise_id"], snap_id))}
+    reobserved = built_paths | (prior - present) if snap["kind"] == "full" else built_paths
     if not reobserved:
         return
     rows = store.con.execute(
         "SELECT f.id, f.entity_id, f.attr, d.rel_path FROM fact f"
         " JOIN evidence e ON f.provenance_id=e.id"
         " JOIN dataset d ON e.dataset_id=d.id"
-        " WHERE f.status='current' AND f.generation<?", (gen,)).fetchall()
+        " JOIN entity en ON en.id=f.entity_id"
+        " WHERE en.enterprise_id=? AND f.status='current' AND f.generation<?",
+        (snap["enterprise_id"], gen)).fetchall()
     for r in rows:
         if r["rel_path"] not in reobserved:
             continue
@@ -656,8 +684,8 @@ def _retract_absent(store, snap, snap_id, built_paths, gen, stats,
             stats["absent_in_partial_not_retracted"] += 1
     rels = store.con.execute(
         "SELECT r.id, r.rel_type, r.src_entity, r.dst_entity, r.dataset_ref"
-        " FROM relationship r WHERE r.status='verified' AND r.generation<?",
-        (gen,)).fetchall()
+        " FROM relationship r WHERE r.enterprise_id=? AND r.status='verified' AND r.generation<?",
+        (snap["enterprise_id"], gen)).fetchall()
     for r in rels:
         if r["dataset_ref"] not in reobserved:
             continue
