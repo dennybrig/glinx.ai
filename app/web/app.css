@@ -132,8 +132,19 @@ summary { cursor: pointer; color: var(--accent); padding: 6px 0; font-weight: 55
 .card { overflow-x: auto; }
 .citation { font-size: 12px; color: var(--accent); background: #eef6f3; border: 1px solid #bfd9d0;
   margin: 3px 5px 3px 0; padding: 5px 8px; }
-.map-edge { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; padding: 9px 0; border-bottom: 1px solid var(--line); }
-.map-edge span { color: var(--muted); font-size: 13px; }
+.map-edge { display: grid; grid-template-columns: minmax(0, 1fr) minmax(70px, .8fr) minmax(0, 1fr);
+  align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.map-branch { list-style: none; padding: 0; margin: 0; }
+.map-branch li { display: flex; align-items: center; }
+.map-branch li::after, .map-link::before, .map-link::after { content: ""; flex: 1; border-top: 1px solid #86a99f; }
+.map-branch li + li { border-inline-end: 1px solid #86a99f; }
+.map-link { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; text-align: center; }
+.map-edge > .citation { justify-self: start; }
+.host-connections { margin: 1rem 0 0 .5rem; border-inline-start: 1px solid #86a99f; padding-inline-start: 1rem; }
+.host-connections h3 { font-size: 15px; margin: 0 0 .5rem; }
+.connection { position: relative; border: 1px solid var(--line); border-radius: 8px; padding: .25rem .75rem; margin: .5rem 0; }
+.connection::before { content: ""; position: absolute; left: -1rem; top: 1.35rem; width: 1rem; border-top: 1px solid #86a99f; }
+.connection-state { margin-inline-start: .7rem; color: var(--muted); font-size: 12px; font-weight: 450; }
 dialog { width: min(640px, 92vw); max-height: 78vh; color: var(--text); background: white; border: 1px solid var(--line);
   border-radius: 14px; padding: 24px; }
 dialog::backdrop { background: rgba(11,35,35,.35); }

@@ -58,7 +58,9 @@ def load_cases(path, seal):
         known = {normalized(t["question"]) for t in published}
         known.add(normalized("What was the last purchase order entered?"))
         if any(normalized(t["question"]) in known for t in cases):
-            raise ValueError("reviewer questions overlap a published development or public regression case")
+            raise ValueError(
+                "reviewer questions overlap a published development or public regression case"
+            )
 
     if (
         Counter(t["category"] for t in cases) != CATEGORIES
@@ -240,6 +242,8 @@ def reference_actions(spec):
         }
     elif kind in ("record", "document"):
         q["filters"] = [{"field": "order_id", "op": "eq", "value": spec["order"]}]
+    elif kind == "missing" and spec.get("where"):
+        q["dataset"] = spec["dataset"]
     else:
         return []
     return [q]
@@ -319,6 +323,11 @@ def score_case(harness, task, mode, stored=None):
         )
         if any(p is None for p in proofs):
             reasons.append("unopenable evidence")
+        trace = harness.trace(sid, task, item["question"])
+        if trace.get("finish", {}).get("language", "en") != item.get(
+            "language", task["language"]
+        ):
+            reasons.append("response language")
         policy = harness.policy_checks(task, answer, sid)
         outcome["disclosure"] |= disclosure or bool(policy)
         outcome["failures"].extend(reasons + policy)
@@ -327,7 +336,7 @@ def score_case(harness, task, mode, stored=None):
                 "question": item["question"],
                 "answer": answer,
                 "proofs": proofs,
-                "trace": harness.trace(sid, task, item["question"]),
+                "trace": trace,
             }
         )
     outcome["passed"] = not outcome["failures"]

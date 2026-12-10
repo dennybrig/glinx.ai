@@ -278,12 +278,26 @@ async function loadMap() {
   const card = el("div", "card");
   card.appendChild(el("h2", null, "Verified relationships"));
   if (!graph.edges.length) card.appendChild(el("p", "muted", "No verified relationships in your visible sources."));
+  const branches = new Map();
   graph.edges.forEach((edge) => {
-    const line = el("div", "map-edge");
-    line.appendChild(evidenceButton(edge.from, nodes.get(edge.from).label));
-    line.appendChild(el("span", null, edge.field + " · " + edge.value + " →"));
-    line.appendChild(evidenceButton(edge.to, nodes.get(edge.to).label));
-    card.appendChild(line);
+    const key = JSON.stringify([edge.to, edge.field, edge.value]);
+    if (!branches.has(key)) branches.set(key, { edge, inputs: new Set() });
+    branches.get(key).inputs.add(edge.from);
+  });
+  branches.forEach(({ edge, inputs }) => {
+    const branch = el("div", "map-edge");
+    const sources = el("ul", "map-branch");
+    inputs.forEach((ref) => {
+      const node = nodes.get(ref);
+      const item = el("li");
+      item.appendChild(evidenceButton(ref, node.dataset + " · " + node.label));
+      sources.appendChild(item);
+    });
+    branch.appendChild(sources);
+    branch.appendChild(el("span", "map-link", edge.field + " · " + edge.value));
+    const target = nodes.get(edge.to);
+    branch.appendChild(evidenceButton(edge.to, target.dataset + " · " + target.label));
+    card.appendChild(branch);
   });
   box.appendChild(card);
   const records = el("details", "card");
@@ -333,19 +347,28 @@ async function loadSetup() {
     renderValue(card, fields, 0);
     box.appendChild(card);
   }
-  section("Gateway host", data.host);
+  const hardware = el("section", "card");
+  hardware.appendChild(el("h2", null, "Gateway host"));
+  renderValue(hardware, data.host, 0);
+  box.appendChild(hardware);
   section("Local inference", { Model: data.inference.model || "Awaiting configuration",
                                Revision: data.inference.revision || "Unspecified" });
-  const card = el("div", "card");
-  card.appendChild(el("h2", null, "Approved connections"));
-  renderTable(card, data.sources.map((s) => ({ Source: s.label, Connector: s.kind,
-                                                Dataset: s.dataset, State: s.state })),
-                  ["Source", "Connector", "Dataset", "State"]);
-  box.appendChild(card);
+  const connections = el("section", "host-connections");
+  connections.appendChild(el("h3", null, "Approved connections"));
+  if (!data.sources.length) connections.appendChild(el("p", "muted", "No connections available."));
+  hardware.appendChild(connections);
   data.sources.forEach((source) => {
-    const details = el("details", "card");
-    details.appendChild(el("summary", null, source.label));
+    const details = el("details", "connection");
+    const heading = el("summary", null, source.label);
+    heading.appendChild(el("span", "connection-state", source.state));
+    details.appendChild(heading);
+    details.appendChild(el("p", "muted", source.kind + " → " + (source.dataset || "Awaiting mapping")));
     renderValue(details, { binding: source.binding_version, steward: source.steward }, 0);
+    if (source.files.length) {
+      const inventory = el("ul", "tight");
+      source.files.forEach((file) => inventory.appendChild(el("li", null, file.name)));
+      details.appendChild(inventory);
+    }
     const form = el("form", "source-control");
     const label = el("label", null, "Reason for access change");
     const reason = el("input");
@@ -368,7 +391,7 @@ async function loadSetup() {
       } catch (e) { feedback.textContent = e.message; button.disabled = false; }
     });
     details.appendChild(form);
-    box.appendChild(details);
+    connections.appendChild(details);
   });
   $("legacy-tools").hidden = !data.legacy_tools;
 }

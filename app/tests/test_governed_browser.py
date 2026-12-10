@@ -288,9 +288,8 @@ class BrowserPathTests(unittest.TestCase):
         self.assertEqual(control(steward, True), 200)
         publish_manifest(self.fabric, self.manifest)
         self.assertNotIn("reports", self.get(analyst, "/api/catalog")[1]["datasets"])
-        self.assertEqual(
-            self.get(steward, "/api/setup")[1]["sources"][0]["state"], "suspended"
-        )
+        suspended = self.get(steward, "/api/setup")[1]["sources"][0]
+        self.assertEqual((suspended["state"], suspended["files"]), ("suspended", []))
         self.assertEqual(control(steward, False), 200)
         self.assertIn("reports", self.get(analyst, "/api/catalog")[1]["datasets"])
         self.assertEqual(
@@ -366,6 +365,11 @@ class BrowserPathTests(unittest.TestCase):
             page.get_by_role("button", name="S-Q1/1", exact=True).wait_for()
             page.locator('[data-view="map"]').click()
             page.locator("#map-body .map-edge").first.wait_for()
+            page.locator("#map-body .map-edge").get_by_role(
+                "button", name="reports · S-Q1/1", exact=True
+            ).click()
+            page.locator("#evidence-dialog").get_by_text("loma.md#passage=1").wait_for()
+            page.locator("#close-evidence").click()
             page.locator('[data-view="discovery"]').click()
             page.locator("#discovery-body").get_by_text(
                 "Purchasing register"
@@ -376,6 +380,7 @@ class BrowserPathTests(unittest.TestCase):
                 has_text="Supplier quality notes"
             )
             quality.locator("summary").click()
+            quality.get_by_text("loma.md", exact=True).wait_for()
             quality.get_by_label("Reason for access change").fill(
                 "Pause quality note access"
             )

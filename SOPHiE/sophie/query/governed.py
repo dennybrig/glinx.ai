@@ -386,7 +386,7 @@ class AnalyticalView:
     def connections(self):
         rows = self.con.execute(
             "SELECT s.source_id,s.label,s.kind,s.dataset,s.state,s.version,g.role,"
-            " COALESCE(c.suspended,0) suspended,p.binding_json"
+            " COALESCE(c.suspended,0) suspended,p.binding_json,p.files_json"
             + VISIBLE.replace(
                 " WHERE",
                 " LEFT JOIN governed_publication p ON p.enterprise=s.enterprise"
@@ -407,6 +407,9 @@ class AnalyticalView:
                     "state": "suspended" if r["suspended"] else r["state"],
                     "binding_version": binding.get("version"),
                     "steward": binding.get("approved_by"),
+                    "files": []
+                    if r["suspended"]
+                    else json.loads(r["files_json"] or "[]"),
                 }
             )
         return connections

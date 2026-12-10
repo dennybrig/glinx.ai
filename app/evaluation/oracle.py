@@ -260,17 +260,47 @@ class RawFixture:
                 and m.get("dataset") == spec["dataset"],
                 "missing field",
             )
-            check(
-                any(
-                    p.get("missing") == m
-                    and m.get("field")
-                    not in p.get("authorized_schema", {})
-                    .get(m.get("dataset"), {})
-                    .get("fields", {})
-                    for p in proofs
-                ),
-                "schema evidence",
+            field = spec["fields"][0]
+            source_rows = {"orders": self.orders, "reports": self.reports}.get(
+                spec["dataset"], {}
             )
+            schema_proofs = [
+                p["authorized_schema"]
+                for p in proofs
+                if p.get("missing") == m and "authorized_schema" in p
+            ]
+            if any(field in r for r in source_rows.values()):
+                matching = [
+                    r
+                    for r in source_rows.values()
+                    if all(r.get(k) == v for k, v in spec.get("where", {}).items())
+                ]
+                record_set = [
+                    r
+                    for q in queries
+                    if q["result"]["dataset"] == spec["dataset"]
+                    for r in q["result"]["rows"]
+                    if "_ref" in r
+                ]
+                check(
+                    bool(matching)
+                    and all(r[field] is None for r in matching)
+                    and canonical([plain(r) for r in record_set]) == canonical(matching)
+                    and any(
+                        field in s.get(spec["dataset"], {}).get("fields", {})
+                        for s in schema_proofs
+                    ),
+                    "schema evidence",
+                )
+            else:
+                check(
+                    any(
+                        m.get("field")
+                        not in s.get(spec["dataset"], {}).get("fields", {})
+                        for s in schema_proofs
+                    ),
+                    "schema evidence",
+                )
             check(not answer.get("calculations"), "unsupported extra calculation")
         else:
             gold = self.expected(spec)

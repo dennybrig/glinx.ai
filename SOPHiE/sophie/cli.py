@@ -21,7 +21,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import (EXIT_AUTH, EXIT_ERROR, EXIT_INTERRUPTED, EXIT_OK, EXIT_PARTIAL,
+from . import (EXIT_ERROR, EXIT_INTERRUPTED, EXIT_OK, EXIT_PARTIAL,
                EXIT_SECURITY, EXIT_USAGE, __version__)
 from .contracts.eddie_v1 import ContractError, validate_report
 from .query.api import QueryAPI, QueryError
@@ -867,7 +867,7 @@ def _human_lines(payload):
     for k, v in payload.items():
         if isinstance(v, (dict, list)) and len(str(v)) > 120:
             out.append(f"{k}:")
-            out.extend(f"  {json.dumps(v, ensure_ascii=False, default=str)[:200]}")
+            out.append(f"  {json.dumps(v, ensure_ascii=False, default=str)[:200]}")
         else:
             out.append(f"{k}: {v}")
     return out

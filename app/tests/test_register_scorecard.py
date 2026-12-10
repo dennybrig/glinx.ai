@@ -31,6 +31,42 @@ class ScorecardTests(unittest.TestCase):
                 self.assertFalse(
                     truth.grade(turn["answer"], task["expect"], [])[0] == []
                 )
+                wrong_language = copy.deepcopy(scored)
+                wrong_language["turns"][0]["trace"]["finish"]["language"] = "es"
+                self.assertIn(
+                    "response language",
+                    score_case(harness, task, "replay", wrong_language)["failures"],
+                )
+            finally:
+                harness.close()
+
+    def test_missing_value_needs_matching_raw_records(self):
+        task = {
+            "id": "registered-null",
+            "layout": "sierra",
+            "role": "analyst",
+            "category": "missing",
+            "language": "en",
+            "question": "When was P-519 entered?",
+            "expect": {
+                "kind": "missing",
+                "dataset": "orders",
+                "fields": ["entered_at"],
+                "where": {"order_id": "P-519"},
+            },
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            harness = Harness(Path(temp))
+            try:
+                scored = score_case(harness, task, "replay")
+                self.assertTrue(scored["passed"], scored["failures"])
+                turn = scored["turns"][0]
+                wrong_order = dict(task["expect"], where={"order_id": "P-107"})
+                truth = RawFixture(FIXTURE, task["layout"], task["role"])
+                self.assertIn(
+                    "schema evidence",
+                    truth.grade(turn["answer"], wrong_order, turn["proofs"])[0],
+                )
             finally:
                 harness.close()
 
