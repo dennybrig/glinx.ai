@@ -1,0 +1,112 @@
+{
+  "enterprise": "SYN-HARBOR",
+  "bindings": {
+    "register": {
+      "version": "1.0",
+      "approved_by": "synthetic-steward",
+      "dataset": "orders",
+      "key": "order_id",
+      "fields": {
+        "order_id": {
+          "column": "Ticket",
+          "type": "text",
+          "meaning": "Native purchase order number"
+        },
+        "supplier": {
+          "column": "Workshop",
+          "type": "text",
+          "meaning": "Approved supplier identifier"
+        },
+        "order_date": {
+          "column": "Dated",
+          "type": "date",
+          "meaning": "Business date on the order"
+        },
+        "net": {
+          "column": "NetUSD",
+          "type": "decimal",
+          "meaning": "Order net amount in US dollars",
+          "unit": "USD",
+          "scale": 2
+        },
+        "status": {
+          "column": "Stage",
+          "type": "text",
+          "meaning": "Procurement status"
+        }
+      },
+      "links": [
+        {
+          "field": "supplier",
+          "dataset": "reports",
+          "target": "supplier"
+        }
+      ]
+    },
+    "quality": {
+      "version": "1.0",
+      "approved_by": "synthetic-steward",
+      "dataset": "reports",
+      "key": "passage_id",
+      "document_key": "Report",
+      "fields": {
+        "passage_id": {
+          "column": "@passage",
+          "type": "text",
+          "meaning": "Unique source passage"
+        },
+        "supplier": {
+          "column": "Supplier",
+          "type": "text",
+          "meaning": "Approved supplier identifier"
+        },
+        "report_id": {
+          "column": "Report",
+          "type": "text",
+          "meaning": "Supplier quality report"
+        },
+        "passage": {
+          "column": "@text",
+          "type": "text",
+          "meaning": "Verbatim supplier report passage"
+        }
+      }
+    }
+  },
+  "sources": [
+    {
+      "id": "register",
+      "label": "Purchasing register",
+      "directory": "register",
+      "kind": "csv",
+      "binding": "register",
+      "roles": [
+        "enterprise_admin",
+        "business_analyst",
+        "read_only_viewer"
+      ]
+    },
+    {
+      "id": "supplement",
+      "label": "Finance register",
+      "directory": "supplement",
+      "kind": "csv",
+      "binding": "register",
+      "roles": [
+        "enterprise_admin",
+        "business_analyst"
+      ]
+    },
+    {
+      "id": "quality",
+      "label": "Supplier quality notes",
+      "directory": "reports",
+      "kind": "markdown",
+      "binding": "quality",
+      "roles": [
+        "enterprise_admin",
+        "business_analyst"
+      ]
+    }
+  ]
+}

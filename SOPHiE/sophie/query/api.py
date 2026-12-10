@@ -51,6 +51,11 @@ class QueryAPI(MetricsApiBase):
         self.store = store
         self.ent = enterprise_id
 
+    def governed(self, verify_session):
+        """Open a policy-checked analytical tool surface for a signed-in request."""
+        from .governed import GovernedKnowledge
+        return GovernedKnowledge(self.store, self.ent, verify_session)
+
     # ---------- envelope --------------------------------------------------
     def _env(self, operation, data, status="ok", limitations=None):
         return {"ok": status in ("ok", "no_data", "partial"),
